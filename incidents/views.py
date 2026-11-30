@@ -1,36 +1,35 @@
-import csv
 import html
 import logging
+from collections import defaultdict
 from datetime import date
 from functools import partial
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
 import pytz
+from celery.exceptions import CeleryError
 from django import forms
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.admin.models import LogEntry
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import Group
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import CharField, F, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import FileResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.dateparse import parse_datetime
 from django.utils.html import strip_tags
-from django.utils.translation import get_language, override
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import override
 from django.views.decorators.http import require_http_methods
 from django_countries import countries
 from django_otp.decorators import otp_required
 from formtools.wizard.views import SessionWizardView
-from openpyxl import Workbook
+from kombu.exceptions import OperationalError
 
 from governanceplatform.async_pdf import discard_pdf, forget_pdf_task, get_pdf_task, pdf_error_response, queue_pdf_task, serve_pdf
 from governanceplatform.decorators import check_user_is_correct, regulator_role_required
@@ -38,6 +37,7 @@ from governanceplatform.globals import PER_PAGE_CHOICES
 from governanceplatform.helpers import (
     annotate_translated_field_from_related_models,
     bind_applicable_filters,
+    celery_health_check,
     default_sort_key,
     get_active_company_from_session,
     get_by_public_id,
@@ -45,10 +45,7 @@ from governanceplatform.helpers import (
     is_user_operator,
     is_user_regulator,
     render_error_messages,
-    render_to_string_multi_languages,
-    sanitize_spreadsheet_cell,
     sort_queryset_by_field,
-    translated_queryset,
     update_list_params,
     user_in_group,
 )
@@ -69,9 +66,10 @@ from .access_control import (
     can_create_incident_report,
     can_edit_incident_report,
     can_export_incidents,
+    get_exportable_incidents,
     get_observer_incidents,
 )
-from .email import send_email, send_html_email
+from .email import send_email
 from .filters import IncidentFilter
 from .forms import ContactForm, ExportIncidentsForm, IncidentStatusForm, RegulatorIncidentWorkflowCommentForm, get_forms_list
 from .globals import (
@@ -86,13 +84,13 @@ from .helpers import (
     create_entry_log,
     extract_ids,
     get_workflow_categories,
-    group_keys_by_index,
     is_deadline_exceeded,
     save_answers,
 )
 from .models import (
     Impact,
     Incident,
+    IncidentExport,
     IncidentWorkflow,
     LogReportRead,
     ReportTimeline,
@@ -100,7 +98,7 @@ from .models import (
     SectorRegulationWorkflow,
     Workflow,
 )
-from .tasks import generate_incident_pdf_task
+from .tasks import generate_incident_export_task, generate_incident_pdf_task, get_latest_reports
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -697,21 +695,11 @@ def delete_incident(request, incident_id: UUID):
     return redirect("incidents")
 
 
-@login_required
-@otp_required
-@check_user_is_correct
-def export_incidents(request):
-    user = request.user
-
-    if not can_export_incidents(user):
-        messages.error(request, _("Forbidden"))
-        return JsonResponse({"error": "Forbidden"}, status=403)
-
+def get_incident_export_choices(user: User) -> dict:
+    """What the export form may offer, and which workflows and reports each choice leads to."""
     regulation_ids = []
     sectorregulation_ids = []
     workflows_ids = []
-    regulator = None
-    observer = None
 
     if user_in_group(user, "RegulatorAdmin"):
         regulator = user.regulators.first()
@@ -731,11 +719,9 @@ def export_incidents(request):
             workflows_ids = sectorregulations.values_list("workflows", flat=True).distinct()
 
     regulation_qs = Regulation.objects.filter(id__in=regulation_ids).order_by("id")
-
     sectorregulation_qs = SectorRegulation.objects.filter(id__in=sectorregulation_ids).order_by("id")
-
-    # A workflow can be reused by several sector regulations, so every id the user
-    # may see is aggregated and the template exposes them all to the report filter.
+    # A workflow can be reused by several sector regulations, so every id the user may see
+    # is aggregated and the report filter offers it under each of them.
     workflow_qs = (
         Workflow.objects.filter(id__in=workflows_ids)
         .annotate(
@@ -748,246 +734,124 @@ def export_incidents(request):
         .order_by("id")
     )
 
+    sectorregulations_by_regulation = defaultdict(list)
+    for sectorregulation_id, regulation_id in sectorregulation_qs.values_list("id", "regulation"):
+        sectorregulations_by_regulation[str(regulation_id)].append(sectorregulation_id)
+
+    reports_by_sectorregulation = defaultdict(list)
+    for workflow in workflow_qs:
+        for sectorregulation_id in workflow.sectorregulation_ids:
+            reports_by_sectorregulation[str(sectorregulation_id)].append(workflow.id)
+
+    return {
+        "regulation_qs": regulation_qs,
+        "sectorregulation_qs": sectorregulation_qs,
+        "workflow_qs": workflow_qs,
+        "sectorregulations_by_regulation": dict(sectorregulations_by_regulation),
+        "reports_by_sectorregulation": dict(reports_by_sectorregulation),
+    }
+
+
+@login_required
+@otp_required
+@check_user_is_correct
+@require_http_methods(["GET", "POST"])
+def export_incidents(request):
+    user = request.user
+
+    if not can_export_incidents(user):
+        messages.error(request, _("Forbidden"))
+        return JsonResponse({"error": "Forbidden"}, status=403)
+
+    choices = get_incident_export_choices(user)
+    querysets = {key: choices[key] for key in ("regulation_qs", "sectorregulation_qs", "workflow_qs")}
+
     if request.method == "POST":
-        form = ExportIncidentsForm(
-            request.POST,
-            regulation_qs=regulation_qs,
-            sectorregulation_qs=sectorregulation_qs,
-            workflow_qs=workflow_qs,
-        )
+        form = ExportIncidentsForm(request.POST, **querysets)
         if form.is_valid():
-            incidents = Incident.objects.none()
-            regulation = form.cleaned_data["regulation"]
-            sectorregulation = form.cleaned_data["sectorregulation"]
-            workflow = form.cleaned_data["workflow"]
-            from_date = form.cleaned_data["from_date"]
-            to_date = form.cleaned_data["to_date"]
-            file_format = form.cleaned_data["file_format"]
-            are_incidents = False
+            filters = form.get_filters()
+            incidents = get_exportable_incidents(user, filters)
+            has_rows = incidents.exists() if filters["mode"] == "summary" else get_latest_reports(incidents, filters["workflows"]).exists()
 
-            if user_in_group(user, "RegulatorAdmin"):
-                incidents = (
-                    Incident.objects.filter(
-                        sector_regulation=sectorregulation,
-                        sector_regulation__regulation=regulation,
-                        sector_regulation__regulator__in=user.regulators.all(),
-                        incident_notification_date__date__gte=from_date,
-                        incident_notification_date__date__lte=to_date,
-                    )
-                    .prefetch_related(
-                        "affected_sectors",
-                        "incidentworkflow_set__answer_set__question_options__question",
-                        "incidentworkflow_set__answer_set__predefined_answers",
-                        "incidentworkflow_set__impacts__sectors",
-                    )
-                    .order_by("-incident_notification_date")
-                )
-
-                are_incidents = incidents.exists()
-
-            if is_observer_user(user):
-                all_incidents = get_observer_incidents(user.observers.first()).order_by("-incident_notification_date")
-
-                incidents = [
-                    i
-                    for i in all_incidents
-                    if i.sector_regulation.regulation == regulation
-                    and i.sector_regulation == sectorregulation
-                    and from_date <= i.incident_notification_date.date() <= to_date
-                ]
-
-                are_incidents = bool(incidents)
-
-            if not are_incidents:
+            if not has_rows:
                 messages.error(request, _("No incidents available for export."))
-                rendered_messages = render_error_messages(request)
-                return JsonResponse({"messages": rendered_messages}, status=400)
+                return JsonResponse({"messages": render_error_messages(request)}, status=400)
 
-            data = []
-
-            for incident in incidents:
-                last_report = incident.get_latest_incident_workflow_by_workflow(workflow)
-
-                if last_report is None:
-                    continue
-
-                incident_data = {
-                    "Name of operator": (incident.company.name if incident.company else incident.company_name),
-                    "Reference": incident.incident_id,
-                    "Incident notification creation date": (
-                        incident.incident_notification_date.strftime("%d-%m-%Y %H:%M:%S") if incident.incident_notification_date else ""
-                    ),
-                    "Incident detection date": (
-                        last_report.report_timeline.incident_detection_date.strftime("%d-%m-%Y %H:%M:%S")
-                        if last_report.report_timeline and last_report.report_timeline.incident_detection_date
-                        else ""
-                    ),
-                    "Incident start date": (
-                        last_report.report_timeline.incident_starting_date.strftime("%d-%m-%Y %H:%M:%S")
-                        if last_report.report_timeline and last_report.report_timeline.incident_starting_date
-                        else ""
-                    ),
-                    "Incident resolution date": (
-                        last_report.report_timeline.incident_resolution_date.strftime("%d-%m-%Y %H:%M:%S")
-                        if last_report.report_timeline and last_report.report_timeline.incident_resolution_date
-                        else ""
-                    ),
-                    "Legal basis": str(incident.sector_regulation.regulation),
-                    "Significative impact": ("yes" if incident.is_significative_impact else "no"),
-                    "Incident Status": incident.get_incident_status_display(),
-                    "Contact Information": ", ".join(
-                        [
-                            f"{incident.contact_firstname} {incident.contact_lastname}",
-                            incident.contact_email,
-                            incident.contact_telephone,
-                        ]
-                    ),
-                    "Technical Contact Information": ", ".join(
-                        [
-                            f"{incident.technical_firstname} {incident.technical_lastname}",
-                            incident.technical_email,
-                            incident.technical_telephone,
-                        ]
-                    ),
-                    "Report": (str(last_report.workflow) if last_report.workflow else ""),
-                    "Report status": (last_report.get_review_status_display() if last_report.review_status else ""),
-                    "Report creation date": (last_report.timestamp.strftime("%d-%m-%Y %H:%M:%S") if last_report.timestamp else ""),
-                }
-
-                length_fixed_values = len(incident_data)
-
-                for idx, sector in enumerate(incident.affected_sectors.all(), start=1):
-                    incident_data[f"Impacted sectors {idx}"] = str(sector).replace(" → ", " -> ")
-
-                for answer in last_report.answer_set.all():
-                    question = answer.question_options.question
-                    str_answer = str(answer).replace(";", ",")
-                    if answer.predefined_answers.exists():
-                        for idx, pa in enumerate(answer.predefined_answers.all(), start=1):
-                            pa_answer = str(pa).replace(";", ",")
-                            if question.question_type == "SO":
-                                incident_data[f"{question}"] = pa_answer
-                            elif question.question_type == "ST":
-                                if str_answer != "":
-                                    incident_data[f"{question}"] = f"{pa_answer} Details: {str_answer}"
-                                else:
-                                    incident_data[f"{question}"] = pa_answer
-                            else:
-                                incident_data[f"{question} {idx}"] = pa_answer
-                    elif question.question_type == "CL" or question.question_type == "RL":
-                        for idx, item in enumerate(str_answer.split(","), start=1):
-                            incident_data[f"{question} {idx}"] = item.strip()
-                    else:
-                        incident_data[f"{question}"] = str_answer
-
-                lang = get_language() or "en"
-
-                impacts = translated_queryset(
-                    last_report.impacts,
-                    lang,
-                    PARLER_DEFAULT_LANGUAGE_CODE,
-                    ["label"],
-                    True,
-                ).order_by("_label_sort")
-
-                for idx, impact in enumerate(impacts, start=1):
-                    for sector in impact.sectors.all():
-                        incident_data[f"{sector.get_safe_translation()} Impact {idx}"] = impact.label
-
-                data.append(incident_data)
-
-            if not data:
-                messages.error(request, _("No incidents available for export."))
-                rendered_messages = render_error_messages(request)
-                return JsonResponse({"messages": rendered_messages}, status=400)
-
-            keys = []
-            for entry in data:
-                for k in entry.keys():
-                    if k not in keys:
-                        keys.append(k)
-
-            keys = group_keys_by_index(keys, length_fixed_values)
-
-            if file_format == "xlsx":
-                wb = Workbook()
-                ws = wb.active
-                ws.title = "Incidents"
-
-                headers = [sanitize_spreadsheet_cell(key) for key in keys]
-                ws.append(headers)
-                for entry in data:
-                    row = [sanitize_spreadsheet_cell(entry.get(key, "")) for key in keys]
-                    ws.append(row)
-
-                for column_cells in ws.columns:
-                    length = max(len(str(cell.value)) if cell.value else 0 for cell in column_cells)
-                    ws.column_dimensions[column_cells[0].column_letter].width = min(length + 2, 60)
-
-                response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                response["Content-Disposition"] = 'attachment; filename="export.xlsx"'
-                wb.save(response)
-
-            else:
-                response = HttpResponse(content_type="text/csv")
-                response["Content-Disposition"] = 'attachment; filename="export.csv"'
-
-                writer = csv.writer(
-                    response,
-                    quoting=csv.QUOTE_ALL,
-                )
-                writer.writerow([sanitize_spreadsheet_cell(key) for key in keys])
-                for entry in data:
-                    row = [sanitize_spreadsheet_cell(entry.get(key, "")) for key in keys]
-                    writer.writerow(row)
-
-            change_message = (  # noqa: UP032
-                "A total of {count} incidents were exported from regulation "
-                "{regulation} [{sectorregulation} - ({workflow})] within date range ({from_date} - {to_date}.)"
-            ).format(
-                count=len(data),
-                regulation=regulation,
-                sectorregulation=sectorregulation,
-                workflow=workflow,
-                from_date=from_date,
-                to_date=to_date,
-            )
-
-            LogEntry.objects.log_actions(
-                user_id=user.id,
-                queryset=incidents,
-                action_flag=7,
-                change_message=change_message,
+            extension = "xlsx" if filters["file_format"] == "xlsx" else "zip"
+            export = IncidentExport.objects.create(
+                user=user,
+                regulation_id=filters["regulation"],
+                filename=f"incidents_export_{timezone.localtime().strftime('%Y%m%d-%H%M')}.{extension}",
             )
 
             try:
-                platformAdmin_group = Group.objects.get(name="PlatformAdmin")
-            except Group.DoesNotExist:
-                platformAdmin_group = None
+                task = generate_incident_export_task.delay(export.id, user.id, filters, translation.get_language())
+            except OperationalError, CeleryError, ConnectionError:
+                # Nothing was produced, so the job row would only ever sit at RUNNING.
+                export.delete()
+                logger.exception("Failed to queue the incident export", extra={"user_id": user.id})
+                messages.error(request, _("The export could not be started. Please try again later."))
+                return JsonResponse({"messages": render_error_messages(request)}, status=400)
 
-            if platformAdmin_group:
-                email_list = User.objects.filter(groups=platformAdmin_group).values_list("email", flat=True)
-                html_message = render_to_string_multi_languages(
-                    "emails/incident_mass_export.html",
-                    {"regulation": str(regulation), "site_name": SITE_NAME},
-                )
-                with translation.override(settings.LANGUAGE_CODE):
-                    subject = _("[{site}] New incident mass export").format(site=SITE_NAME)
+            IncidentExport.objects.filter(id=export.id).update(task_id=task.id)
 
-                send_html_email(
-                    subject,
-                    html_message,
-                    email_list,
-                )
+            return JsonResponse({"export_uuid": export.file_uuid})
 
-            return response
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, error)
+        return JsonResponse({"messages": render_error_messages(request)}, status=400)
 
-    form = ExportIncidentsForm(
-        regulation_qs=regulation_qs,
-        sectorregulation_qs=sectorregulation_qs,
-        workflow_qs=workflow_qs,
+    form = ExportIncidentsForm(**querysets)
+    return render(
+        request,
+        "modals/export_incidents.html",
+        {
+            "form": form,
+            "sectorregulations_by_regulation": choices["sectorregulations_by_regulation"],
+            "reports_by_sectorregulation": choices["reports_by_sectorregulation"],
+        },
     )
-    return render(request, "modals/export_incidents.html", {"form": form})
+
+
+@login_required
+@otp_required
+@require_http_methods(["GET"])
+def incident_export_status(request, file_uuid: UUID):
+    export = get_object_or_404(IncidentExport, file_uuid=file_uuid, user=request.user)
+
+    # A queued job whose worker or broker is gone would never change status, leaving the
+    # browser polling for it forever.
+    if export.task_status == "RUNNING" and not celery_health_check(settings.INTERACTIVE_QUEUE):
+        export.task_status = "FAIL"
+        export.save()
+
+    response = {"status": export.task_status}
+
+    if export.task_status == "DONE":
+        response["download_uuid"] = export.file_uuid
+
+    if export.task_status == "FAIL":
+        messages.error(request, _("The export failed."))
+        response["messages"] = render_error_messages(request)
+
+    return JsonResponse(response)
+
+
+@login_required
+@otp_required
+@require_http_methods(["GET"])
+def download_incident_export(request, file_uuid: UUID):
+    user = request.user
+
+    # The right can be revoked between the export and its download, so it is checked again
+    # rather than trusted from the moment the file was produced.
+    if not can_export_incidents(user):
+        return JsonResponse({"error": "Forbidden"}, status=403)
+
+    export = get_object_or_404(IncidentExport, file_uuid=file_uuid, user=user)
+
+    return FileResponse(open(export.get_file_path(), "rb"), as_attachment=True, filename=export.filename)
 
 
 def is_incidents_report_limit_reached(request):
