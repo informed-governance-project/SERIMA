@@ -1,7 +1,9 @@
+import os
 import uuid
 from datetime import datetime, timedelta
 
 import pytz
+from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
@@ -10,12 +12,14 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel, TranslatedFields
 
+from governanceplatform.globals import EXPORT_STATUS
 from governanceplatform.helpers import build_crockford_token
 from governanceplatform.settings import TIME_ZONE
 
 from .globals import (
     CONDITIONAL_QUESTION_TYPES,
     INCIDENT_EMAIL_TRIGGER_EVENT,
+    INCIDENT_EXPORT_DIRECTORY,
     INCIDENT_STATUS,
     QUESTION_TYPES,
     REFERENCE_PREFIX,
@@ -1274,6 +1278,45 @@ class Answer(models.Model):
     class Meta:
         verbose_name_plural = _("Answer")
         verbose_name = _("Answers")
+
+
+class IncidentExport(models.Model):
+    user = models.ForeignKey(
+        "governanceplatform.User",
+        on_delete=models.SET_NULL,
+        verbose_name=_("User"),
+        null=True,
+    )
+    # Empty when the export spans every regulation the user may export.
+    regulation = models.ForeignKey(
+        "governanceplatform.Regulation",
+        on_delete=models.SET_NULL,
+        verbose_name=_("Regulation"),
+        null=True,
+        blank=True,
+    )
+    # The download is addressed by this rather than by the primary key, so the URL says
+    # nothing about how many exports the platform has produced.
+    file_uuid = models.UUIDField(default=uuid.uuid4, unique=True, verbose_name=_("uuid"))
+    filename = models.CharField(max_length=255, verbose_name=_("Filename"))
+    task_id = models.CharField(max_length=255, blank=True, default="", verbose_name=_("Task id"))
+    task_status = models.CharField(
+        max_length=10,
+        choices=EXPORT_STATUS,
+        default=EXPORT_STATUS[0][0],
+        verbose_name=_("Status"),
+    )
+    timestamp = models.DateTimeField(verbose_name=_("Timestamp"), default=timezone.now)
+
+    class Meta:
+        verbose_name = _("Incident export")
+        verbose_name_plural = _("Incident exports")
+
+    def __str__(self):
+        return self.filename
+
+    def get_file_path(self) -> str:
+        return os.path.join(settings.PRIVATE_FILES_ROOT, INCIDENT_EXPORT_DIRECTORY, str(self.file_uuid))
 
 
 class ConnectorDelivery(models.Model):
