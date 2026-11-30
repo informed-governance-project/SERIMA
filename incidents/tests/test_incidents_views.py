@@ -424,9 +424,10 @@ def test_export_incidents_reports_list_every_sector_regulation(otp_client, popul
     response = otp_client(regulator_admin).get("/incidents/export_incidents")
 
     assert response.status_code == 200
-    report = next(wf for wf in response.context["form"].fields["workflow"].queryset if wf.pk == shared_report.pk)
-    assert sorted(report.sectorregulation_ids) == sorted([own_sector_regulation.pk, other_sector_regulation.pk])
-    assert f'data-sectorregulation="{own_sector_regulation.pk},{other_sector_regulation.pk}"' in response.content.decode()
+    reports_by_sectorregulation = response.context["reports_by_sectorregulation"]
+    assert shared_report.pk in reports_by_sectorregulation[str(own_sector_regulation.pk)]
+    assert shared_report.pk in reports_by_sectorregulation[str(other_sector_regulation.pk)]
+    assert str(foreign_sector_regulation.pk) not in reports_by_sectorregulation
 
 
 def start_declaration(otp_client, populate_incident_db):
