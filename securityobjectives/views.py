@@ -1347,7 +1347,8 @@ def download_security_objectives_export(request, file_uuid):
     if not can_export_security_objectives(user):
         return JsonResponse({"error": "Forbidden"}, status=403)
 
-    export = get_object_or_404(SecurityObjectiveExport, file_uuid=file_uuid, user=user)
+    # Until the task succeeds there is no complete file to send.
+    export = get_object_or_404(SecurityObjectiveExport, file_uuid=file_uuid, user=user, task_status="DONE")
 
     return FileResponse(open(export.get_file_path(), "rb"), as_attachment=True, filename=export.filename)
 

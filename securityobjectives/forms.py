@@ -314,7 +314,7 @@ class ExportSecurityObjectivesForm(forms.Form):
     )
 
     file_format = forms.ChoiceField(
-        choices=[("xlsx", "Excel (.xlsx)"), ("csv", "CSV (.csv)")],
+        choices=[("xlsx", "Excel (.xlsx)"), ("csv", "CSV (.zip)")],
         required=True,
         label=_("File format"),
         initial="xlsx",

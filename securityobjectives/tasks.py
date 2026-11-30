@@ -80,12 +80,8 @@ def get_export_metadata(user, filters, sector_ids, row_count) -> list[list[str]]
     ]
 
 
-def write_export_xlsx(file_path, headers, rows, metadata):
-    write_tables_xlsx(file_path, [(str(_("Declarations")), [headers, *rows]), (str(_("Metadata")), metadata)])
-
-
-def write_export_zip(file_path, headers, rows, metadata):
-    write_tables_zip(file_path, [("declarations", [headers, *rows]), ("metadata", metadata)])
+def get_export_tables(headers, rows, metadata) -> list[tuple[str, list[list]]]:
+    return [(str(_("Declarations")), [headers, *rows]), (str(_("Metadata")), metadata)]
 
 
 def log_so_export(user, declarations, regulation, filters, row_count):
@@ -133,13 +129,16 @@ def generate_so_export_task(export_id: int, user_id: int, filters: dict, languag
             file_path = export.get_file_path()
             os.makedirs(os.path.dirname(file_path), exist_ok=True)
 
+            tables = get_export_tables(headers, rows, metadata)
             if filters["file_format"] == "xlsx":
-                write_export_xlsx(file_path, headers, rows, metadata)
+                write_tables_xlsx(file_path, tables)
             else:
-                write_export_zip(file_path, headers, rows, metadata)
+                write_tables_zip(file_path, tables)
     except Exception:
         export.task_status = "FAIL"
         export.save()
+        # A failed export can leave a partial file, which must not outlive a successful one.
+        cleanup_so_export_file.apply_async(kwargs={"export_id": export.id}, countdown=3600)
         raise
 
     export.task_status = "DONE"
