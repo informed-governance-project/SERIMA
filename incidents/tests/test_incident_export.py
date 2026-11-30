@@ -16,6 +16,7 @@ from kombu.exceptions import OperationalError
 from governanceplatform.globals import EXPORT
 from governanceplatform.helpers import get_export_table_names
 from governanceplatform.models import ObserverUser, RegulatorUser
+from incidents.forms import ExportIncidentsForm
 from incidents.models import (
     Answer,
     Incident,
@@ -97,7 +98,7 @@ def build_filters(**overrides):
 def run_export(user, filters, settings, tmp_path, language="en"):
     """Run the task in-process, as CI has no broker to hand it to."""
     settings.PRIVATE_FILES_ROOT = str(tmp_path)
-    export = IncidentExport.objects.create(user=user, filename="incidents_export.xlsx")
+    export = IncidentExport.objects.create(user=user, filename="NI_export.xlsx")
     with patch("incidents.tasks.cleanup_incident_export_file.apply_async"):
         generate_incident_export_task(export.id, user.id, filters, language)
     export.refresh_from_db()
@@ -161,7 +162,7 @@ def test_export_is_forbidden_without_the_right(otp_client, populate_incident_db)
 @pytest.mark.django_db
 def test_operator_cannot_reach_the_export_status(otp_client, populate_incident_db):
     user = get_user(populate_incident_db, "opadmin@com1.lu")
-    export = IncidentExport.objects.create(user=user, filename="incidents_export.xlsx")
+    export = IncidentExport.objects.create(user=user, filename="NI_export.xlsx")
 
     response = otp_client(user).get(reverse("incident_export_status", args=[export.file_uuid]))
 
@@ -179,6 +180,7 @@ def test_export_dispatches_the_task_with_every_filter_left_open(otp_client, regu
     assert response.status_code == 200
     export = IncidentExport.objects.get(file_uuid=response.json()["export_uuid"])
     assert export.task_id == "task-id"
+    assert export.filename.startswith("NI_export_")
     filters = delay.call_args.args[2]
     assert (filters["regulation"], filters["sectorregulations"], filters["workflows"]) == (None, [], [])
 
@@ -436,15 +438,76 @@ def test_export_logs_each_exported_incident_and_warns_the_platform_admins(regula
 
 
 @pytest.mark.django_db
-def test_a_failed_export_is_marked_failed_and_logs_nothing(regulator_admin, incident, settings, tmp_path):
+def test_a_failed_export_is_marked_failed_logs_nothing_and_is_cleaned_up(regulator_admin, incident, settings, tmp_path):
     submit_report(incident, REPORT_PRELIMINARY)
+    settings.PRIVATE_FILES_ROOT = str(tmp_path)
+    export = IncidentExport.objects.create(user=regulator_admin, filename="NI_export.xlsx")
 
-    with patch("incidents.tasks.write_tables_xlsx", side_effect=OSError), pytest.raises(OSError):
-        run_export(regulator_admin, build_filters(), settings, tmp_path)
+    with (
+        patch("incidents.tasks.write_tables_xlsx", side_effect=OSError),
+        patch("incidents.tasks.cleanup_incident_export_file.apply_async") as cleanup,
+        pytest.raises(OSError),
+    ):
+        generate_incident_export_task(export.id, regulator_admin.id, build_filters(), "en")
 
     assert IncidentExport.objects.get().task_status == "FAIL"
     assert not LogEntry.objects.filter(action_flag=EXPORT).exists()
     assert not mail.outbox
+    cleanup.assert_called_once_with(kwargs={"export_id": export.id}, countdown=3600)
+
+
+@pytest.mark.django_db
+def test_an_unfinished_export_cannot_be_downloaded(otp_client, regulator_admin):
+    export = IncidentExport.objects.create(user=regulator_admin, filename="NI_export.xlsx")
+
+    response = otp_client(regulator_admin).get(reverse("download_incident_export", args=[export.file_uuid]))
+
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_versions_of_a_deleted_report_are_left_out(regulator_admin, incident, settings, tmp_path):
+    submit_report(incident, REPORT_PRELIMINARY)
+    orphan = submit_report(incident, REPORT_FINAL)
+    IncidentWorkflow.objects.filter(pk=orphan.pk).update(workflow=None)
+
+    export = run_export(regulator_admin, build_filters(), settings, tmp_path)
+
+    assert load_workbook(export).sheetnames == [PRELI_SHEET, "Metadata"]
+
+
+@pytest.mark.django_db
+def test_an_answer_longer_than_an_excel_cell_is_cut_and_marked(regulator_admin, incident, settings, tmp_path):
+    report = submit_report(incident, REPORT_PRELIMINARY)
+    answer(report, MT_QUESTION, text="x" * 40000, option_ids=[MT_OPTION_YES])
+
+    export = run_export(regulator_admin, build_filters(), settings, tmp_path)
+
+    details = sheet_as_dicts(load_workbook(export)[PRELI_SHEET])[0][f"{MT_QUESTION_LABEL} - Details"]
+    assert len(details) == 32767
+    assert details.endswith("…")
+
+
+@pytest.mark.django_db
+def test_a_csv_export_keeps_an_answer_longer_than_an_excel_cell(regulator_admin, incident, settings, tmp_path):
+    report = submit_report(incident, REPORT_PRELIMINARY)
+    answer(report, MT_QUESTION, text="x" * 40000, option_ids=[MT_OPTION_YES])
+
+    export = run_export(regulator_admin, build_filters(file_format="csv"), settings, tmp_path)
+
+    with zipfile.ZipFile(export.get_file_path()) as archive:
+        content = archive.read("asectorial workflow - Reg 1 preli.csv").decode("utf-8-sig")
+    assert "x" * 40000 in content
+
+
+def test_the_multiselect_label_points_to_the_select():
+    field = ExportIncidentsForm()["sectorregulations"]
+
+    select_tag = str(field).split(">")[0]
+
+    assert field.id_for_label == "sectorregulations"
+    assert select_tag.count(" id=") == 1
+    assert 'id="sectorregulations"' in select_tag
 
 
 @pytest.mark.django_db
