@@ -56,7 +56,8 @@ def generate_incident_pdf_task(self, incident_id: int, incident_workflow_id: int
 
 def get_latest_reports(incidents: QuerySet[Incident], workflow_ids: list | None = None) -> QuerySet[IncidentWorkflow]:
     """The latest version of each report of the incidents, the one the dashboard links to."""
-    queryset = IncidentWorkflow.objects.filter(incident__in=incidents.values("id"))
+    # A deleted report leaves its versions behind with no report, and nothing to export them under.
+    queryset = IncidentWorkflow.objects.filter(incident__in=incidents.values("id"), workflow__isnull=False)
     if workflow_ids:
         queryset = queryset.filter(workflow_id__in=workflow_ids)
     return queryset.order_by("incident_id", "workflow_id", "-timestamp").distinct("incident_id", "workflow_id")
@@ -341,6 +342,8 @@ def generate_incident_export_task(export_id: int, user_id: int, filters: dict, l
     except Exception:
         export.task_status = "FAIL"
         export.save()
+        # A failed export can leave a partial file, which must not outlive a successful one.
+        cleanup_incident_export_file.apply_async(kwargs={"export_id": export.id}, countdown=3600)
         raise
 
     export.task_status = "DONE"

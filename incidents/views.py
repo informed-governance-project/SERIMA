@@ -781,7 +781,7 @@ def export_incidents(request):
             export = IncidentExport.objects.create(
                 user=user,
                 regulation_id=filters["regulation"],
-                filename=f"incidents_export_{timezone.localtime().strftime('%Y%m%d-%H%M')}.{extension}",
+                filename=f"NI_export_{timezone.localtime().strftime('%Y%m%d-%H%M')}.{extension}",
             )
 
             try:
@@ -849,7 +849,8 @@ def download_incident_export(request, file_uuid: UUID):
     if not can_export_incidents(user):
         return JsonResponse({"error": "Forbidden"}, status=403)
 
-    export = get_object_or_404(IncidentExport, file_uuid=file_uuid, user=user)
+    # Until the task succeeds there is no complete file to send.
+    export = get_object_or_404(IncidentExport, file_uuid=file_uuid, user=user, task_status="DONE")
 
     return FileResponse(open(export.get_file_path(), "rb"), as_attachment=True, filename=export.filename)
 
