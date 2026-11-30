@@ -10,6 +10,7 @@ from governanceplatform.helpers import celery_health_check
 EXPECTED_QUEUES = {
     # A user is waiting on a spinner.
     "incidents.tasks.generate_incident_pdf_task": "interactive",
+    "incidents.tasks.generate_incident_export_task": "interactive",
     "securityobjectives.tasks.generate_declaration_pdf_task": "interactive",
     "securityobjectives.tasks.generate_so_export_task": "interactive",
     "reporting.tasks.import_risk_analysis_task": "interactive",
@@ -34,6 +35,7 @@ EXPECTED_QUEUES = {
     "governanceplatform.tasks.cleanup_async_pdf_file": "celery",
     "reporting.tasks.cleanup_ra_tmp_file_task": "celery",
     "reporting.tasks.delete_project_task": "celery",
+    "incidents.tasks.cleanup_incident_export_file": "celery",
     "securityobjectives.tasks.cleanup_old_export_files": "celery",
     "securityobjectives.tasks.cleanup_so_export_file": "celery",
     "securityobjectives.tasks.cleanup_unconfirmed_import_file": "celery",

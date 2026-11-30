@@ -181,3 +181,30 @@ def can_export_incidents(user: User) -> bool:
         )
         or (observer and user.observeruser_set.filter(observer=observer, can_export_incidents=True).exists())
     )
+
+
+def get_export_scope(user: User) -> QuerySet[Incident]:
+    """The incidents an export may draw from, before the submitted filters narrow them."""
+    if user_in_group(user, "RegulatorAdmin"):
+        return Incident.objects.filter(sector_regulation__regulator__in=user.regulators.all())
+    observer = user.observers.first()
+    if is_observer_user(user) and observer:
+        return get_observer_incidents(observer)
+    return Incident.objects.none()
+
+
+def get_exportable_incidents(user: User, filters: dict) -> QuerySet[Incident]:
+    """The incidents the user may export, narrowed by the submitted filters.
+
+    The scope is rebuilt from the user on every call, including inside the Celery task, so
+    the filters can only narrow what the user may already see.
+    """
+    queryset = get_export_scope(user).filter(
+        incident_notification_date__date__gte=filters["from_date"],
+        incident_notification_date__date__lte=filters["to_date"],
+    )
+    if filters["regulation"]:
+        queryset = queryset.filter(sector_regulation__regulation_id=filters["regulation"])
+    if filters["sectorregulations"]:
+        queryset = queryset.filter(sector_regulation_id__in=filters["sectorregulations"])
+    return queryset
