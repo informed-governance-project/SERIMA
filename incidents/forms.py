@@ -108,13 +108,25 @@ class ServicesListCheckboxSelectMultiple(ChoiceWidget):
 
 
 class DropdownCheckboxSelectMultiple(ChoiceWidget):
+    """A multiple select the multiselect plugin turns into a dropdown of checkboxes.
+
+    The select is identified by the field name rather than by Django's id_<name>, which the
+    scripts selecting it rely on, so the label has to point to that name to describe it.
+    """
+
     allow_multiple_selected = True
     input_type = "select"
     template_name = "django/forms/widgets/dropdown_checkbox_select.html"
     option_template_name = "django/forms/widgets/dropdown_checkbox_option.html"
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        context["widget"]["attrs"]["id"] = name
+        return context
+
+    def id_for_label(self, id_, index=None):
+        # Django builds the id as id_<html name>, and the select carries the html name.
+        return id_.removeprefix("id_") if id_ else id_
 
 
 class ConditionalChoiceWidgetMixin:
