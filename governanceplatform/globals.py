@@ -39,6 +39,8 @@ EXPORT_STATUS = [
 
 # Excel refuses a longer sheet name.
 EXCEL_SHEET_NAME_MAX_LENGTH = 31
+# Excel refuses to open a file holding a longer cell without repairing it.
+EXCEL_CELL_MAX_LENGTH = 32767
 
 # Functionalities list
 FUNCTIONALITIES = {

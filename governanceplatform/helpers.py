@@ -36,6 +36,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from .globals import (
     CROCKFORD_ALPHABET,
     DEFAULT_PER_PAGE,
+    EXCEL_CELL_MAX_LENGTH,
     EXCEL_SHEET_NAME_MAX_LENGTH,
     LIST_PREFERENCE_PAGES,
     PER_PAGE_CHOICES,
@@ -646,6 +647,13 @@ def write_export_csv(rows: list[list]) -> str:
     return "﻿" + buffer.getvalue()
 
 
+def fit_excel_cell(value: object) -> object:
+    """Cut a text Excel could not hold in one cell, marking that it was cut."""
+    if isinstance(value, str) and len(value) > EXCEL_CELL_MAX_LENGTH:
+        return value[: EXCEL_CELL_MAX_LENGTH - 1] + "…"
+    return value
+
+
 def write_tables_xlsx(file_path: str, tables: list[tuple[str, list[list]]]) -> None:
     """Write each (title, rows) table on a sheet of its own."""
     workbook = Workbook()
@@ -654,7 +662,7 @@ def write_tables_xlsx(file_path: str, tables: list[tuple[str, list[list]]]) -> N
     for name, (_title, rows) in zip(names, tables, strict=True):
         worksheet = workbook.create_sheet(name)
         for row in rows:
-            worksheet.append([sanitize_spreadsheet_cell(value) for value in row])
+            worksheet.append([fit_excel_cell(sanitize_spreadsheet_cell(value)) for value in row])
         for column_cells in worksheet.columns:
             length = max(len(str(cell.value)) if cell.value else 0 for cell in column_cells)
             worksheet.column_dimensions[column_cells[0].column_letter].width = min(length + 2, 60)
