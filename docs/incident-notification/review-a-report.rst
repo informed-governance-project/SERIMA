@@ -149,7 +149,7 @@ when the platform administrator has ticked the box on their account (see :ref:`p
       :target: ../_static/images/incident-notification/workflow-regulator-11.png
 
 3. Click **Export**. The file is prepared in the background while a spinner is displayed, then it downloads as
-   ``incidents_export_<date>-<time>.xlsx`` or ``.zip``. It stays available for one hour.
+   ``NI_export_<date>-<time>.xlsx`` or ``.zip``. It stays available for one hour.
 
 **Detailed export.** Each report of each workflow gets its own table, since each report asks its own questions: a
 sheet of the Excel file, or a CSV file in the ZIP archive, named ``<workflow> - <report>``. The tables of a workflow

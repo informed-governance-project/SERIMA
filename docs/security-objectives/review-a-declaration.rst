@@ -281,7 +281,7 @@ The **Export** link appears in the top-right corner of the module once a regulat
 
 1. Click **Export**.
 2. In the **Export security objectives** pop-up, select the **Regulation**, then the **Evaluation Framework**, **Year**,
-   **Sectors** and **Status** of the declarations to export, and the **File format**: **Excel (.xlsx)** or **CSV (.csv)**.
+   **Sectors** and **Status** of the declarations to export, and the **File format**: **Excel (.xlsx)** or **CSV (.zip)**.
 3. Click **Export**. The file downloads when it is ready.
 
 The file lists the declarations of your dashboard that match your choices, one row each, with the columns of the
