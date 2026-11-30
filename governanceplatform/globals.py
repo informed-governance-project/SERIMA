@@ -30,6 +30,16 @@ ACTION_FLAG_CHOICES = {
     EXPORT: _("Export"),
 }
 
+# Status of an export built in the background, shared by every module that offers one.
+EXPORT_STATUS = [
+    ("RUNNING", "Running"),
+    ("DONE", "Successful"),
+    ("FAIL", "Failed"),
+]
+
+# Excel refuses a longer sheet name.
+EXCEL_SHEET_NAME_MAX_LENGTH = 31
+
 # Functionalities list
 FUNCTIONALITIES = {
     "securityobjectives": _("Security Objective"),

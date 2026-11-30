@@ -28,12 +28,6 @@ SO_EMAIL_VARIABLES = [
 ]
 
 # Internal state of the export job, polled by the browser and never shown to a user.
-SO_EXPORT_STATUS = [
-    ("RUNNING", "Running"),
-    ("DONE", "Successful"),
-    ("FAIL", "Failed"),
-]
-
 SO_EXPORT_DIRECTORY = "security_objectives_exports"
 
 # Columns of the export, in the order and with the labels the dashboard uses.

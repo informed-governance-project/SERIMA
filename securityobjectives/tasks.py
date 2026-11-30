@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 
-import csv
-import io
 import os
-import zipfile
 from pathlib import Path
 
 from celery import shared_task
@@ -12,10 +9,9 @@ from django.template.defaultfilters import floatformat
 from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
 from import_export_extensions.models import ExportJob, ImportJob
-from openpyxl import Workbook
 
 from governanceplatform.globals import EXPORT
-from governanceplatform.helpers import delete_file_and_parents, sanitize_spreadsheet_cell
+from governanceplatform.helpers import delete_file_and_parents, format_export_datetime, write_tables_xlsx, write_tables_zip
 from governanceplatform.models import Regulation, Sector, User
 from governanceplatform.tasks import store_async_pdf
 from securityobjectives.scripts import so_declarations_cleaning  # noqa: F401
@@ -40,13 +36,6 @@ def cleanup_old_export_files(job_pk: int):
     delete_file_and_parents(job.data_file, f"export data_file (job {job_pk})")
     if job:
         job.delete()
-
-
-def format_export_datetime(value) -> str:
-    """Render a timestamp the way the dashboard does, so the two can be compared."""
-    if not value:
-        return ""
-    return timezone.localtime(value).strftime("%d/%m/%y %H:%M")
 
 
 def get_export_rows(queryset) -> list[list]:
@@ -91,41 +80,12 @@ def get_export_metadata(user, filters, sector_ids, row_count) -> list[list[str]]
     ]
 
 
-def write_csv(rows) -> str:
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, quoting=csv.QUOTE_ALL)
-    for row in rows:
-        writer.writerow([sanitize_spreadsheet_cell(value) for value in row])
-    return "\ufeff" + buffer.getvalue()
-
-
-def set_column_widths(worksheet):
-    for column_cells in worksheet.columns:
-        length = max(len(str(cell.value)) if cell.value else 0 for cell in column_cells)
-        worksheet.column_dimensions[column_cells[0].column_letter].width = min(length + 2, 60)
-
-
 def write_export_xlsx(file_path, headers, rows, metadata):
-    workbook = Workbook()
-    declarations_sheet = workbook.active
-    declarations_sheet.title = str(_("Declarations"))
-    declarations_sheet.append([sanitize_spreadsheet_cell(header) for header in headers])
-    for row in rows:
-        declarations_sheet.append([sanitize_spreadsheet_cell(value) for value in row])
-    set_column_widths(declarations_sheet)
-
-    metadata_sheet = workbook.create_sheet(str(_("Metadata")))
-    for row in metadata:
-        metadata_sheet.append([sanitize_spreadsheet_cell(value) for value in row])
-    set_column_widths(metadata_sheet)
-
-    workbook.save(file_path)
+    write_tables_xlsx(file_path, [(str(_("Declarations")), [headers, *rows]), (str(_("Metadata")), metadata)])
 
 
 def write_export_zip(file_path, headers, rows, metadata):
-    with zipfile.ZipFile(file_path, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("declarations.csv", write_csv([headers, *rows]))
-        archive.writestr("metadata.csv", write_csv(metadata))
+    write_tables_zip(file_path, [("declarations", [headers, *rows]), ("metadata", metadata)])
 
 
 def log_so_export(user, declarations, regulation, filters, row_count):
