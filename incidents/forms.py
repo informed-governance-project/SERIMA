@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytz
@@ -21,7 +21,7 @@ from governanceplatform.helpers import (
 from governanceplatform.models import Regulation, Regulator, Sector, Service
 from governanceplatform.settings import TIME_ZONE
 
-from .globals import CONDITIONAL_QUESTION_TYPES, REGIONAL_AREA
+from .globals import CONDITIONAL_QUESTION_TYPES, INCIDENT_EXPORT_MODES, REGIONAL_AREA
 from .helpers import get_workflow_categories
 from .models import (
     Answer,
@@ -1295,25 +1295,34 @@ class QuestionOptionsInlineForm(forms.ModelForm):
 
 
 class ExportIncidentsForm(forms.Form):
+    mode = forms.ChoiceField(
+        choices=INCIDENT_EXPORT_MODES,
+        initial=INCIDENT_EXPORT_MODES[0][0],
+        widget=forms.RadioSelect,
+        label=_("Export type"),
+    )
     regulation = forms.ModelChoiceField(
         queryset=Regulation.objects.none(),
+        required=False,
+        empty_label=_("All"),
         label=_("Regulation"),
-        required=True,
     )
-    sectorregulation = forms.ModelChoiceField(
+    sectorregulations = forms.ModelMultipleChoiceField(
         queryset=SectorRegulation.objects.none(),
+        required=False,
+        widget=DropdownCheckboxSelectMultiple(),
         label=_("Workflow"),
-        required=True,
     )
-
-    workflow = forms.ModelChoiceField(
+    workflows = forms.ModelMultipleChoiceField(
         queryset=Workflow.objects.none(),
+        required=False,
+        widget=DropdownCheckboxSelectMultiple(),
         label=_("Report"),
-        required=True,
     )
-
+    from_date = forms.DateField(label=_("From"))
+    to_date = forms.DateField(label=_("To"))
     file_format = forms.ChoiceField(
-        choices=[("xlsx", "Excel (.xlsx)"), ("csv", "CSV (.csv)")],
+        choices=[("xlsx", "Excel (.xlsx)"), ("csv", "CSV (.zip)")],
         required=True,
         label=_("File format"),
         initial="xlsx",
@@ -1321,34 +1330,39 @@ class ExportIncidentsForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         regulation_qs = kwargs.pop("regulation_qs", Regulation.objects.none())
-        sectorregulation_qs = kwargs.pop("sectorregulation_qs", Regulation.objects.none())
+        sectorregulation_qs = kwargs.pop("sectorregulation_qs", SectorRegulation.objects.none())
         workflow_qs = kwargs.pop("workflow_qs", Workflow.objects.none())
         super().__init__(*args, **kwargs)
-        # initialize date
-        max_dt = datetime.today().date()
-        try:
-            min_dt = max_dt.replace(year=max_dt.year - 2)
-        except ValueError:
-            min_dt = max_dt - timedelta(days=730)
-        self.fields["from_date"] = forms.DateField(
-            required=True,
-            widget=TempusDominusV6Widget(
-                min_date=min_dt,
-                max_date=max_dt,
-            ),
-            label=_("From"),
-        )
-        self.fields["to_date"] = forms.DateField(
-            required=True,
-            widget=TempusDominusV6Widget(
-                min_date=min_dt,
-                max_date=max_dt,
-            ),
-            label=_("To"),
-        )
+        today = datetime.today().date()
+        self.fields["from_date"].widget = TempusDominusV6Widget(max_date=today)
+        self.fields["to_date"].widget = TempusDominusV6Widget(max_date=today)
         self.fields["regulation"].queryset = regulation_qs
-        self.fields["sectorregulation"].queryset = sectorregulation_qs
-        self.fields["workflow"].queryset = workflow_qs
+        self.fields["sectorregulations"].queryset = sectorregulation_qs
+        self.fields["workflows"].queryset = workflow_qs
+
+    def clean(self):
+        super().clean()
+        from_date = self.cleaned_data.get("from_date")
+        to_date = self.cleaned_data.get("to_date")
+        if from_date and to_date and from_date > to_date:
+            self.add_error("to_date", _("The end date must be on or after the start date."))
+        return self.cleaned_data
+
+    def get_filters(self) -> dict:
+        """The submitted filters, in the form the Celery task receives them."""
+        data = self.cleaned_data
+        regulation = data["regulation"]
+        return {
+            "mode": data["mode"],
+            "regulation": regulation.id if regulation else None,
+            "sectorregulations": [sector_regulation.id for sector_regulation in data["sectorregulations"]],
+            # A summary has one row per incident whatever its reports, so a report filter
+            # would only hide incidents without saying so.
+            "workflows": [workflow.id for workflow in data["workflows"]] if data["mode"] == "detailed" else [],
+            "from_date": data["from_date"].isoformat(),
+            "to_date": data["to_date"].isoformat(),
+            "file_format": data["file_format"],
+        }
 
 
 class QuestionOptionsModelChoiceIterator(forms.models.ModelChoiceIterator):
