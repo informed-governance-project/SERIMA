@@ -148,21 +148,19 @@ def test_approve_upgrades_the_incident_user_role(otp_client, operator_admin_with
 
 
 @pytest.mark.django_db
-def test_approve_associates_the_already_notified_incidents(otp_client, operator_admin_with_pending_link):
-    """The consequence the confirmation dialog warns about."""
+def test_approve_leaves_the_already_notified_incidents_with_their_notifier(otp_client, operator_admin_with_pending_link):
+    """They may concern another legal entity: the notifier assigns each one (#924)."""
     from incidents.models import Incident
 
     context = operator_admin_with_pending_link
-    incident = Incident.objects.create(contact_user=context["incident_user"])
-    reference = incident.incident_id
+    incident = Incident.objects.create(contact_user=context["incident_user"], company_name="Declared Entity", is_awaiting_assignment=True)
 
     post_action(otp_client, context, "approve-company-link", context["incident_user"])
 
     incident.refresh_from_db()
-    assert incident.company == context["company"]
-    assert incident.company_name == context["company"].name
-    # the reference an operator already received must survive the association
-    assert incident.incident_id == reference
+    assert incident.company is None
+    assert incident.is_awaiting_assignment
+    assert incident.company_name == "Declared Entity"
 
 
 @pytest.mark.django_db
