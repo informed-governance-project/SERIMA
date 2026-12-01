@@ -116,7 +116,7 @@ def get_summary_table(incidents: QuerySet[Incident]) -> tuple[list[list], set[in
                 format_export_datetime(timeline.incident_starting_date if timeline else None),
                 format_export_datetime(timeline.incident_resolution_date if timeline else None),
                 str(incident.company_or_regulator_acronym),
-                incident.company_or_regulator_name,
+                str(incident.company_or_regulator_name),
                 str(incident.sector_regulation.regulation),
                 str(incident.sector_regulation),
                 incident.incident_id,
@@ -169,7 +169,7 @@ def get_detailed_row(report: IncidentWorkflow) -> DetailedRow:
     incident = report.incident
     timeline = report.report_timeline
     values = [
-        incident.company.name if incident.company else incident.company_name,
+        incident.company.name if incident.company else str(incident.legal_entity_name),
         incident.incident_id,
         format_export_datetime(incident.incident_notification_date),
         format_export_datetime(timeline.incident_detection_date if timeline else None),

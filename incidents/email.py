@@ -201,7 +201,7 @@ def render_notification(email_template: Email, context: EmailContext) -> tuple[s
         "emails/notification.html",
         {
             "content": None,
-            "company_name": incident.company_name,
+            "company_name": incident.legal_entity_name,
             "incident_contact_title": incident.contact_title,
             "incident_contact_firstname": incident.contact_firstname,
             "incident_contact_lastname": incident.contact_lastname,
