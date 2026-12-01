@@ -95,25 +95,6 @@ def update_user_groups(sender, instance, created, **kwargs):
         set_operator_user_permissions(user)
 
 
-# Update incidents from IncidentUser
-@receiver(pre_save, sender=CompanyUser)
-def update_user_incidents(sender, instance, **kwargs):
-    user = instance.user
-    company = instance.company
-    if (
-        user
-        and instance.approved
-        and user_in_group(user, "IncidentUser")
-        and company
-        and company.identifier
-        and not user.companyuser_set.exclude(pk=instance.pk).exclude(approved=False).exists()
-    ):
-        user.incident_set.filter(company__isnull=True, regulator__isnull=True).update(
-            company=company,
-            company_name=company.name,
-        )
-
-
 @receiver(pre_save, sender=RegulatorUser)
 def force_logout_regulator_user(sender, instance, **kwargs):
     user = instance.user
