@@ -1,4 +1,5 @@
 import html
+import json
 import logging
 from collections import defaultdict
 from datetime import date
@@ -62,16 +63,27 @@ from governanceplatform.settings import (
 )
 
 from .access_control import (
+    approved_companies_by_user,
+    assignable_companies,
     can_access_incident,
+    can_assign_incident,
     can_create_incident_report,
     can_edit_incident_report,
     can_export_incidents,
     get_exportable_incidents,
     get_observer_incidents,
+    regulator_assignable_companies,
 )
 from .email import send_email
 from .filters import IncidentFilter
-from .forms import ContactForm, ExportIncidentsForm, IncidentStatusForm, RegulatorIncidentWorkflowCommentForm, get_forms_list
+from .forms import (
+    AssignIncidentForm,
+    ContactForm,
+    ExportIncidentsForm,
+    IncidentStatusForm,
+    RegulatorIncidentWorkflowCommentForm,
+    get_forms_list,
+)
 from .globals import (
     ALLOWED_SORT_FIELDS,
     CONNECTOR_LOG_ROLE,
@@ -144,12 +156,13 @@ def get_incidents(request):
         html_view = "observer/incidents.html"
         incidents = get_observer_incidents(user.observers.first())
     elif is_user_operator(user):
-        # OperatorAdmin/User can see all the reports of the selected company.
-        incidents = incidents.filter(
-            company__id=request.session.get("company_in_use"),
-            company__companyuser__user=user,
-            company__companyuser__approved=True,
-        )
+        # OperatorAdmin/User can see all the reports of the selected company, and the notifier
+        # their own incidents that no operator holds yet, whichever company is selected.
+        visible = Q(is_awaiting_assignment=True, contact_user=user)
+        company_id = request.session.get("company_in_use")
+        if company_id and user.companyuser_set.filter(company__id=company_id, approved=True).exists():
+            visible |= Q(company__id=company_id)
+        incidents = incidents.filter(visible)
     else:
         # IncidentUser can see only their reports.
         incidents = incidents.filter(contact_user=user)
@@ -219,6 +232,39 @@ def get_incidents(request):
     page_number = incidents_filter_params.get("page")
     paginator = Paginator(incident_list, per_page)
     page_obj = paginator.get_page(page_number)
+
+    awaiting_on_page = [incident for incident in page_obj.object_list if incident.is_awaiting_assignment]
+    companies_by_notifier = approved_companies_by_user({incident.contact_user_id for incident in awaiting_on_page})
+    all_companies = None
+    # An incident user keeps reaching their incidents whoever holds them; an operator user does not.
+    incident_user_ids = set(
+        User.objects.filter(id__in={incident.contact_user_id for incident in awaiting_on_page}, groups__name="IncidentUser").values_list(
+            "id", flat=True
+        )
+    )
+    for incident in awaiting_on_page:
+        if not can_assign_incident(user, incident):
+            continue
+        notifier_companies = companies_by_notifier.get(incident.contact_user_id, [])
+        choices = notifier_companies
+        if not incident.is_notified_by(user):
+            if all_companies is None:
+                all_companies = list(regulator_assignable_companies(user))
+            # The notifier's operators come first: assigning elsewhere takes the incident out of their reach.
+            notifier_companies = [company for company in notifier_companies if company in all_companies]
+            choices = notifier_companies + [company for company in all_companies if company not in notifier_companies]
+        if choices:
+            incident.assignable_companies = json.dumps(
+                [
+                    {
+                        "id": company.id,
+                        "name": company.name,
+                        "notifier_is_member": company in notifier_companies,
+                        "notifier_loses_access": company not in notifier_companies and incident.contact_user_id not in incident_user_ids,
+                    }
+                    for company in choices
+                ]
+            )
 
     for incident in page_obj.object_list:
         incident.all_reports = []
@@ -301,6 +347,9 @@ def get_incidents(request):
             "preference_page": preference_page,
             "visible_columns": list_preferences.columns,
             "show_legend": list_preferences.legend,
+            "awaiting_assignment_count": (
+                incidents.filter(is_awaiting_assignment=True, contact_user=user).count() if is_user_operator(user) else 0
+            ),
         },
     )
 
@@ -695,6 +744,45 @@ def delete_incident(request, incident_id: UUID):
     return redirect("incidents")
 
 
+@login_required
+@otp_required
+@check_user_is_correct
+@require_http_methods(["POST"])
+def assign_incident(request, incident_id: UUID):
+    """Give an operator an incident notified without one; all its users then see it."""
+    incident = Incident.objects.select_related("sector_regulation__regulator", "contact_user").filter(public_id=incident_id).first()
+    if incident is None:
+        messages.error(request, _("Incident not found"))
+        return redirect("incidents")
+
+    if not can_assign_incident(request.user, incident):
+        messages.error(request, _("Forbidden"))
+        return redirect("incidents")
+
+    form = AssignIncidentForm(request.POST, companies=assignable_companies(request.user, incident))
+    if not form.is_valid():
+        messages.error(request, _("Select one of the operators listed."))
+        return redirect("incidents")
+
+    company = form.cleaned_data["company"]
+    with transaction.atomic():
+        # Of two assignments racing for the same incident, the second must not overwrite the first.
+        awaiting = Incident.objects.filter(pk=incident.pk, is_awaiting_assignment=True)
+        assigned = awaiting.update(company=company, is_awaiting_assignment=False)
+        if assigned:
+            create_entry_log(request.user, incident, None, f"ASSIGN {company.name}", request)
+
+    if not assigned:
+        messages.error(request, _("The incident has already been assigned to an operator."))
+        return redirect("incidents")
+
+    messages.success(
+        request,
+        _("Incident %(reference)s has been assigned to %(operator)s.") % {"reference": incident.incident_id, "operator": company.name},
+    )
+    return redirect("incidents")
+
+
 def get_incident_export_choices(user: User) -> dict:
     """What the export form may offer, and which workflows and reports each choice leads to."""
     regulation_ids = []
@@ -905,7 +993,19 @@ class FormWizardView(SessionWizardView):
         ]
         context["action"] = "Create"
         context["is_regulator_incidents"] = self.request.session.get("is_regulator_incidents", False)
+        if is_user_operator(self.request.user):
+            context["active_company"] = get_active_company_from_session(self.request)
         return context
+
+    def get_form(self, step=None, data=None, files=None):
+        form = super().get_form(step=step, data=data, files=files)
+        # An operator user notifies for the operator in use unless they chose another legal entity.
+        # Disabled, the field keeps its initial value whatever is posted; it has to be enabled when
+        # that choice was made, or the name typed would be dropped.
+        if (step or self.steps.current) == "0" and is_user_operator(self.request.user) and get_active_company_from_session(self.request):
+            other_entity = form.fields["notify_for_other_entity"].to_python(form.data.get(form.add_prefix("notify_for_other_entity")))
+            form.fields["company_name"].disabled = not other_entity
+        return form
 
     def render_goto_step(self, goto_step, **kwargs):
         form = self.get_form(self.steps.current, data=self.request.POST)
@@ -970,14 +1070,19 @@ class FormWizardView(SessionWizardView):
 
         user = self.request.user
         data = self.get_all_cleaned_data()
-        company = get_active_company_from_session(self.request) if not is_user_regulator(user) else None
         regulator = user.regulators.first() if is_user_regulator(user) else None
+        company = None
+        if not regulator and not data.get("notify_for_other_entity"):
+            company = get_active_company_from_session(self.request)
         sectors_id = extract_ids(data.get("sectors", []))
         regulators_id = extract_ids(data.get("regulators", []))
         regulations_id = extract_ids(data.get("regulations", []))
-        company_name = f"{data.get('company_name')} ({_('Not verified')})"
-        if company or regulator:
-            company_name = company.name if company else str(regulator)
+        if regulator:
+            company_name = str(regulator)
+        elif company:
+            company_name = company.name
+        else:
+            company_name = data.get("company_name")
 
         sector_regulations = (
             SectorRegulation.objects.filter(
@@ -1003,6 +1108,7 @@ class FormWizardView(SessionWizardView):
             local_dt = local_tz.localize(incident_detection_date.replace(tzinfo=None))
             incident_detection_date = local_dt.astimezone(pytz.utc)
 
+        created_incidents = []
         for sector_regulation in sector_regulations:
             opening_email_to_send = None
             with transaction.atomic():
@@ -1023,12 +1129,14 @@ class FormWizardView(SessionWizardView):
                     contact_user=user,
                     company=company,
                     regulator=regulator,
+                    is_awaiting_assignment=not company and not regulator,
                     company_name=company_name,
                     sector_regulation=sector_regulation,
                     incident_timezone=data.get("incident_timezone", TIME_ZONE),
                     incident_detection_date=incident_detection_date,
                 )
                 if incident:
+                    created_incidents.append(incident)
                     # Detect if a regulator is submitting the incident
                     is_regulator_incidents = self.request.session.get("is_regulator_incidents", False)
 
@@ -1052,6 +1160,17 @@ class FormWizardView(SessionWizardView):
                     incident,
                     send_to_observers=True,
                 )
+
+        if not company and not regulator:
+            messages.success(
+                self.request,
+                _(
+                    "Your notification %(references)s has been submitted. It is not linked to any operator: "
+                    "only you and the regulator can see it. To be attached to the legal entity concerned, "
+                    "please contact the regulator using Contact at the top right of the screen."
+                )
+                % {"references": ", ".join(i.incident_id for i in created_incidents)},
+            )
 
         if sector_regulations.count() > 1:
             return redirect("regulator_incidents") if self.is_regulator_incident else redirect("incidents")

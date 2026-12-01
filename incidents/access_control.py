@@ -1,5 +1,6 @@
 """Who may read, create and edit a given incident report."""
 
+from collections import defaultdict
 from typing import TYPE_CHECKING
 
 from django.db.models import Exists, OuterRef, Q
@@ -10,7 +11,7 @@ from governanceplatform.helpers import (
     is_user_regulator,
     user_in_group,
 )
-from governanceplatform.models import Company
+from governanceplatform.models import Company, CompanyUser
 
 from .models import Incident
 
@@ -68,6 +69,10 @@ def observer_can_access_incident(observer: Observer, incident: Incident) -> bool
     return get_observer_incidents(observer).filter(pk=incident.pk).exists()
 
 
+def is_own_unassigned_incident(user: User, incident: Incident) -> bool:
+    return incident.is_awaiting_assignment and incident.is_notified_by(user)
+
+
 def can_access_incident(user: User, incident: Incident, company_id: int | None = None) -> bool:
     # if it's regulator incident
     if (
@@ -105,6 +110,10 @@ def can_access_incident(user: User, incident: Incident, company_id: int | None =
     # IncidentUser can access their reports.
     if user_in_group(user, "IncidentUser") and Incident.objects.filter(pk=incident.id, contact_user=user).exists():
         return True
+    # Attachment to an operator replaces the IncidentUser role, so the notifier needs this rule
+    # to keep the incidents no operator holds yet.
+    if is_own_unassigned_incident(user, incident):
+        return True
     if is_observer_user(user) and observer_can_access_incident(user.observers.first(), incident):
         return True
 
@@ -115,6 +124,9 @@ def can_access_incident(user: User, incident: Incident, company_id: int | None =
 def can_create_incident_report(user: User, incident: Incident, company_id: int | None = None) -> bool:
     # if it's incident user
     if user_in_group(user, "IncidentUser") and Incident.objects.filter(pk=incident.id, contact_user=user).exists():
+        return True
+
+    if is_own_unassigned_incident(user, incident):
         return True
 
     # if it's the incident of the user he can create
@@ -165,6 +177,44 @@ def can_edit_incident_report(user: User, incident: Incident, company_id: int | N
         return incident.affected_sectors.filter(id__in=user.get_sectors().all()).exists()
 
     return False
+
+
+def regulator_assignable_companies(user: User) -> QuerySet[Company]:
+    """The operators a regulator may assign an incident to, at the request of the operator concerned,
+    which need not count the notifier among its users: all of them for a regulator administrator,
+    those of their sectors for a regulator user, the reach they have on incidents."""
+    if user_in_group(user, "RegulatorUser"):
+        return Company.objects.filter(sectors__in=user.get_sectors().all()).distinct().order_by("name")
+    return Company.objects.order_by("name")
+
+
+def assignable_companies(user: User, incident: Incident) -> QuerySet[Company]:
+    """The operators `user` may assign the incident to: the notifier picks among the operators they
+    are an approved member of."""
+    if not incident.is_notified_by(user):
+        return regulator_assignable_companies(user)
+    return Company.objects.filter(companyuser__user=user, companyuser__approved=True).order_by("name")
+
+
+def approved_companies_by_user(user_ids: set[int]) -> dict[int, list[Company]]:
+    """The operators each user is an approved member of, in one query for a page of incidents."""
+    companies = defaultdict(list)
+    links = CompanyUser.objects.filter(user_id__in=user_ids, approved=True).select_related("company").order_by("company__name")
+    for link in links:
+        companies[link.user_id].append(link.company)
+    return companies
+
+
+def can_assign_incident(user: User, incident: Incident) -> bool:
+    if not incident.is_awaiting_assignment or incident.sector_regulation is None:
+        return False
+    if incident.is_notified_by(user):
+        return True
+    if incident.sector_regulation.regulator != user.regulators.first():
+        return False
+    if user_in_group(user, "RegulatorAdmin"):
+        return True
+    return user_in_group(user, "RegulatorUser") and incident.affected_sectors.filter(id__in=user.get_sectors().all()).exists()
 
 
 def can_export_incidents(user: User) -> bool:
