@@ -12,6 +12,8 @@ Either way, you will get to the Incident notification dashboard, where you can s
 The incident notification dashboard is a central screen where you can manage all your reported incidents.
 Which incidents it lists depends on your role: operators see the incidents of their operator, regulators the incidents
 notified to them, and observers the incidents forwarded to their organisation (see :doc:`/getting-started/roles-and-permissions`).
+Operators also see the incidents they notified that are not linked to any operator yet, whichever operator they selected
+at login (see :ref:`incident-assignment`).
 
 Due to the complexity of the screen, its different parts will be presented one by one, with numbered sections describing the functionality of each.
 
@@ -35,6 +37,8 @@ Due to the complexity of the screen, its different parts will be presented one b
    - **Incident status**: Shows only the **Ongoing** or only the **Closed** incidents.
    - **Significant impact**: Shows only the incidents with (**Yes**) or without (**No**) a significant impact.
    - **Sectors**: Shows only the incidents affecting the sectors you tick in the drop-down list.
+   - **Operator assignment** (regulators only): Shows only the incidents **Assigned to an operator**,
+     or only those **Not assigned to any operator**.
 
    Click **Search** to apply the filter, or **Reset** to clear it.
 
@@ -112,6 +116,7 @@ Due to the complexity of the screen, its different parts will be presented one b
         - Operator Name
         - Yes
         - Regulators and observers only: the name of the operator that notified the incident.
+          An incident not linked to any operator is marked with a yellow bar on its left and a **Not assigned** badge, and shows the declared name followed by **(Not verified)**.
       * - 7
         - Regulator
         - Yes
@@ -135,7 +140,8 @@ Due to the complexity of the screen, its different parts will be presented one b
       * - 12
         - Actions
         - Always
-        - Download the incident as a PDF report and open the access log from the **More options** menu.
+        - Download the incident as a PDF report and open the access log from the **More options** menu,
+          which also offers **Assign to an operator** on an incident waiting for one (see :ref:`incident-assignment`).
           Operators can also delete the incident as long as none of its reports has been submitted;
           regulators and observers have a **Contacts** icon instead.
 
@@ -171,6 +177,7 @@ Due to the complexity of the screen, its different parts will be presented one b
 
 9. **More options and access log**: The **More options** icon (three dots) in the **Actions** column opens a menu with further actions on the incident.
    It holds the **Access Log**, which displays all activities that occurred during the incident's lifecycle,
+   **Assign to an operator** on an incident waiting for one (see :ref:`incident-assignment`),
    and, for regulators, the incident settings described in :doc:`review-a-report`.
 
    Clicking **Access Log** opens the log. At the top, you can see the reference of the incident, and below it, a table with the columns **Date, User, Role, Document**, and **Action**.
@@ -195,3 +202,29 @@ Due to the complexity of the screen, its different parts will be presented one b
     The PDF is prepared in the background: a loading spinner is shown meanwhile, and the file downloads by itself
     once it is ready. If it cannot be prepared, the message **An error occurred while generating the report.**
     is shown instead.
+
+.. _incident-assignment:
+
+Assign an incident to an operator
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An incident is not linked to any operator when it was notified for another legal entity
+(see :doc:`report-an-incident`), or from an account that belonged to no operator yet.
+No other user of an operator sees it: only you, the regulator, and the observers its rules forward incidents to.
+You can still submit its reports.
+An operator administrator approving your account as a member of their operator does not change this:
+the incidents you notified before may concern another legal entity, so you assign each one yourself.
+
+You can assign an incident once your account belongs to at least one operator. While some of your incidents wait,
+a banner at the top of the dashboard says how many, and each of them is marked in the list with a yellow bar
+on its left and a **To assign** badge under its status.
+
+1. Click **Assign to an operator** in the **More options** menu of the incident.
+2. The pop-up recalls the legal entity declared in the notification. Select the operator from the list,
+   which contains only the operators your account is attached to. A red warning appears if the operator differs
+   from the declared legal entity.
+3. Read who will get access, then click **Confirm assignment**.
+
+Once assigned, the incident belongs to that operator: all its users see it, and it cannot be assigned again.
+The assignment appears in the access log with the action **ASSIGN** followed by the name of the operator.
+To be attached to an operator you do not belong to yet, contact the regulator using **Contact** at the top right of the screen.

@@ -3,8 +3,9 @@ Create an account
 
 Anyone can create an account, including organisations that want to report an incident voluntarily.
 A self-created account has the *incident user* role (see :doc:`roles-and-permissions`): it can notify incidents and see only its own reports.
-Once an operator administrator approves the account as a member of their operator,
-the incidents it reported move to that operator.
+Once an operator administrator approves your account as a member of their operator,
+the incidents you reported before stay with you: they may concern another legal entity, so you assign each one
+to the operator concerned yourself (see :ref:`incident-assignment`).
 
 If you do not have an account yet, create one by using the **Report an incident without account** button in the centre
 or by clicking the **Create account** link in the top right corner.

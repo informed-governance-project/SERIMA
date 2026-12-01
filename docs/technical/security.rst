@@ -53,7 +53,8 @@ Authentication and sessions
 - **Superusers** cannot use the platform at all; administrators work through roles
   (see :doc:`/getting-started/roles-and-permissions`).
 - Users who belong to several operators choose the one they act for at each login,
-  and every browser action is limited to that operator. Read-only API keys span the owner's
+  and every browser action is limited to that operator, apart from the incidents they notified
+  that no operator holds yet. Read-only API keys span the owner's
   approved operator memberships and check those memberships on every request.
 
 

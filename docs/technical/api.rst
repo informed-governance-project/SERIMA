@@ -154,7 +154,8 @@ on the next request.
 Incident users see only their own incidents. An operator's key is bound to the
 company selected when the key was created, and reads only that company's
 incidents and security-objective declarations, as the web shows only the company
-in use. Switching company in the browser afterwards does not change the key. The
+in use, plus the incidents its owner notified that no operator holds yet
+(see :ref:`incident-assignment`). Switching company in the browser afterwards does not change the key. The
 key acts with the user's role in that company (administrator or user), and is
 refused once that membership is no longer approved. Operator keys created before
 company binding are refused. Regulator users retain
