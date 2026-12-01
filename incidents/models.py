@@ -1,6 +1,7 @@
 import os
 import uuid
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 
 import pytz
 from django.conf import settings
@@ -9,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Deferrable
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel, TranslatedFields
 
@@ -27,6 +29,11 @@ from .globals import (
     SECTOR_REGULATION_WORKFLOW_TRIGGER_EVENT,
     WORKFLOW_REVIEW_STATUS,
 )
+
+if TYPE_CHECKING:
+    from django.utils.functional import _StrOrPromise as StrOrPromise
+
+    from governanceplatform.models import User
 
 
 def generate_incident_reference() -> str:
@@ -539,7 +546,7 @@ class Incident(models.Model):
         blank=True,
         default=None,
     )
-    # we allo to store user in case he is registered
+    is_awaiting_assignment = models.BooleanField(default=False, verbose_name=_("Awaiting assignment"))
     contact_user = models.ForeignKey(
         "governanceplatform.User",
         verbose_name=_("Contact user"),
@@ -831,12 +838,20 @@ class Incident(models.Model):
         return deadline
 
     @property
+    def legal_entity_name(self) -> StrOrPromise:
+        """The declared name, marked as unverified while no operator holds the incident. The mark is
+        added here rather than stored, so that it follows the reader's language."""
+        if self.is_awaiting_assignment:
+            return format_lazy("{} ({})", self.company_name, _("Not verified"))
+        return self.company_name
+
+    @property
     def company_or_regulator_name(self):
         if self.company:
             return self.company.name
         if self.regulator:
             return self.regulator.full_name
-        return self.company_name
+        return self.legal_entity_name
 
     @property
     def company_or_regulator_acronym(self):
@@ -845,6 +860,9 @@ class Incident(models.Model):
         if self.regulator:
             return self.regulator
         return ""
+
+    def is_notified_by(self, user: User) -> bool:
+        return user.is_authenticated and self.contact_user_id == user.id
 
     def __str__(self):
         return str(self.incident_id)
