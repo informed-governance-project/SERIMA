@@ -117,7 +117,7 @@ The labels show the change the option makes:
 Export incidents
 ~~~~~~~~~~~~~~~~
 
-Regulator administrators can export the incidents notified to their regulator, with the answers of one of their reports,
+Regulator administrators can export the incidents notified to their regulator, with the answers of their reports,
 to a spreadsheet. The **Export** link appears in the top-right corner of the module once a platform administrator
 has ticked **Can export incidents** on your account (see :ref:`platform-regulators`). Regulator users cannot export
 incidents, even with the box ticked. Observers export the incidents their observer receives in the same way,
@@ -128,38 +128,62 @@ when the platform administrator has ticked the box on their account (see :ref:`p
    :target: ../_static/images/incident-notification/workflow-regulator-10.png
 
 1. Click **Export**.
-2. In the **Export incidents** pop-up, select:
+2. In the **Export incidents** pop-up, choose:
 
-   - **Regulation**: the regulation of the incidents.
-   - **Workflow**: the notification procedure of that regulation. Only the procedures of the selected regulation are listed.
-   - **Report**: the report whose answers you want, among the reports of the selected procedure.
-   - **From** and **To**: the period in which the incidents were notified. The calendars cover the last two years.
-   - **File format**: **Excel (.xlsx)** or **CSV (.csv)**.
+   - **Export type**:
+
+     - **Detailed**: the answers of the reports, with one table per workflow and report.
+     - **Summary**: one row per incident, with the columns of the incident list.
+
+   - **Regulation**: one regulation, or **All** for every regulation you can export.
+   - **Workflow**: the notification procedures to include. Only the procedures of the selected regulation are listed.
+     Leave it empty to include all of them.
+   - **Report** (detailed export only): the reports to include, among the reports of the selected procedures.
+     Leave it empty to include all of them.
+   - **From** and **To**: the period in which the incidents were notified. There is no limit on its length,
+     but the end date cannot be earlier than the start date.
+   - **File format**: **Excel (.xlsx)** or **CSV (.zip)**.
 
    .. figure:: /_static/images/incident-notification/workflow-regulator-11.png
-      :alt: Export incidents pop-up with the Regulation, Workflow, Report, From, To and File format fields
+      :alt: Export incidents pop-up with the Export type, Regulation, Workflow, Report, From, To and File format fields
       :target: ../_static/images/incident-notification/workflow-regulator-11.png
 
-3. Click **Export**. The file, ``export.xlsx`` or ``export.csv``, downloads straight away.
+3. Click **Export**. The file is prepared in the background while a spinner is displayed, then it downloads as
+   ``NI_export_<date>-<time>.xlsx`` or ``.zip``. It stays available for one hour.
 
-The file has one row per incident notified in the period under the selected procedure, from the most recent,
-and holds the latest submitted version of the selected report. Incidents for which that report has not been submitted
-are left out. Each row gives:
+**Detailed export.** Each report of each workflow gets its own table, since each report asks its own questions: a
+sheet of the Excel file, or a CSV file in the ZIP archive, named ``<workflow> - <report>``. The tables of a workflow
+follow the order of its reports. Excel limits a sheet name to 31 characters, so a longer name is cut; the full
+workflow and report names are in the columns of each row. A table has one row per incident of that workflow notified
+in the period, from the most recent, and holds the latest version of that report. Incidents for which the report has
+not been submitted are left out of its table. Each row gives:
 
 - the operator, the incident reference, the notification, detection, start and resolution dates, the regulation,
-  whether the impact is significant, the incident status, and the contact and technical contact details;
+  the workflow, whether the impact is significant, the incident status, and the contact and technical contact details;
 - the report, its status and the date of its version;
 - one column per affected sector, one per answer of the report, and the impacts selected for each sector.
 
-The headers of the incident and report columns are in English, whatever the language of the platform.
+A question with several options has one column per option ticked. When the question also takes free text, as
+**Multiple Choice + Free Text** and **Single Choice + Free Text** questions do, the text entered under
+**Add details** goes in a column of its own, named after the question and ending in **Details**.
+
+**Summary export.** One table, **Incidents**, with one row per incident notified in the period under the selected
+procedures: its status, whether the impact is significant, its last update, notification, detection, start and
+resolution dates, the operator, the regulation, the workflow, the reference and the affected sectors. Its
+**Reports** column lists every report of the workflow with its status, as the incident list does, for example
+``Preliminary report: Passed; Final report: Submission overdue``. A report not submitted yet is
+**Unsubmitted**, or **Submission overdue** once its deadline has passed.
+
+Both exports end with a **Metadata** table recording who exported the file, when, and with which choices.
+Column headers, statuses and dates follow the language of your interface; dates use the incident list's format.
 If no incident matches your choices, the pop-up closes with the message **No incidents available for export.**
 
 .. note::
 
-   Each export is recorded in the log entries of the administration console (activity **Export**), with the number
-   of incidents exported, the regulation, the procedure, the report and the period
-   (see :doc:`/administration/regulator-admin/administration`). Every platform administrator also receives an email,
-   **New incident mass export**, naming the regulation.
+   Each export is recorded in the log entries of the administration console (activity **Export**), once per exported
+   incident, with the number of rows exported, the export type, the regulation, the procedures, the reports and the
+   period (see :doc:`/administration/regulator-admin/administration`). Every platform administrator also receives an
+   email, **New incident mass export**, naming the regulations of the exported incidents.
 
 .. _regulator-own-incidents:
 

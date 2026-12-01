@@ -14,10 +14,11 @@ from django.utils import timezone
 from kombu.exceptions import OperationalError
 
 from governanceplatform.globals import EXPORT
+from governanceplatform.helpers import write_tables_zip
 from governanceplatform.models import RegulatorUser, Sector
 from securityobjectives.helpers import can_export_security_objectives
 from securityobjectives.models import SecurityObjectiveExport
-from securityobjectives.tasks import cleanup_so_export_file, generate_so_export_task, write_export_zip
+from securityobjectives.tasks import cleanup_so_export_file, generate_so_export_task, get_export_tables
 
 
 def grant_export_right(user):
@@ -68,11 +69,11 @@ def run_export(user, filters, settings, tmp_path):
 
 def test_csv_export_marks_headers_and_data_as_utf8(tmp_path):
     export_path = tmp_path / "export.zip"
-    write_export_zip(export_path, ["S\u00e9curit\u00e9"], [["R\u00e9vis\u00e9"]], [["Ann\u00e9e", "2026"]])
+    write_tables_zip(export_path, get_export_tables(["S\u00e9curit\u00e9"], [["R\u00e9vis\u00e9"]], [["Ann\u00e9e", "2026"]]))
 
     with zipfile.ZipFile(export_path) as archive:
-        declarations = archive.read("declarations.csv")
-        metadata = archive.read("metadata.csv")
+        declarations = archive.read("Declarations.csv")
+        metadata = archive.read("Metadata.csv")
 
     assert declarations.startswith(codecs.BOM_UTF8)
     assert metadata.startswith(codecs.BOM_UTF8)
@@ -298,9 +299,9 @@ def test_csv_export_is_a_zip_of_two_files(populate_so_db, settings, tmp_path):
     export = run_export(regulator_admin, build_filters(populate_so_db, file_format="csv"), settings, tmp_path)
 
     with zipfile.ZipFile(export.get_file_path()) as archive:
-        assert sorted(archive.namelist()) == ["declarations.csv", "metadata.csv"]
-        assert archive.read("declarations.csv").startswith(codecs.BOM_UTF8)
-        assert archive.read("metadata.csv").startswith(codecs.BOM_UTF8)
+        assert archive.namelist() == ["Declarations.csv", "Metadata.csv"]
+        assert archive.read("Declarations.csv").startswith(codecs.BOM_UTF8)
+        assert archive.read("Metadata.csv").startswith(codecs.BOM_UTF8)
 
 
 @pytest.mark.django_db
@@ -346,14 +347,18 @@ def test_a_failed_export_writes_no_log_and_no_email(populate_so_db, settings, tm
         filename="SO_export.xlsx",
     )
 
-    with patch("securityobjectives.tasks.write_export_xlsx", side_effect=OSError("disk full")):
-        with pytest.raises(OSError):
-            generate_so_export_task(export.id, regulator_admin.id, build_filters(populate_so_db), "en")
+    with (
+        patch("securityobjectives.tasks.write_tables_xlsx", side_effect=OSError("disk full")),
+        patch("securityobjectives.tasks.cleanup_so_export_file.apply_async") as cleanup,
+        pytest.raises(OSError),
+    ):
+        generate_so_export_task(export.id, regulator_admin.id, build_filters(populate_so_db), "en")
 
     export.refresh_from_db()
     assert export.task_status == "FAIL"
     assert not LogEntry.objects.filter(action_flag=EXPORT).exists()
     assert len(mail.outbox) == 0
+    cleanup.assert_called_once_with(kwargs={"export_id": export.id}, countdown=3600)
 
 
 @pytest.mark.django_db
@@ -413,6 +418,17 @@ def test_download_is_refused_to_another_user(otp_client, populate_so_db, setting
 
     client = otp_client(other)
     response = client.get(reverse("download_security_objectives_export", args=[export.file_uuid]))
+
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_an_unfinished_export_cannot_be_downloaded(otp_client, populate_so_db):
+    owner = get_user(populate_so_db, "regadmin@reg1.lu")
+    grant_export_right(owner)
+    export = SecurityObjectiveExport.objects.create(user=owner, filename="SO_export.xlsx")
+
+    response = otp_client(owner).get(reverse("download_security_objectives_export", args=[export.file_uuid]))
 
     assert response.status_code == 404
 

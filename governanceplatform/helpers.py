@@ -1,6 +1,10 @@
+import csv
+import io
 import logging
 import os
+import re
 import secrets
+import zipfile
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
@@ -22,15 +26,18 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
+from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 from .globals import (
     CROCKFORD_ALPHABET,
     DEFAULT_PER_PAGE,
+    EXCEL_CELL_MAX_LENGTH,
+    EXCEL_SHEET_NAME_MAX_LENGTH,
     LIST_PREFERENCE_PAGES,
     PER_PAGE_CHOICES,
     REFERENCE_TOKEN_LENGTH,
@@ -39,6 +46,7 @@ from .globals import (
 from .models import UserPreference
 
 if TYPE_CHECKING:
+    import datetime as dt
     from collections.abc import Callable
 
     from django.contrib.auth.models import AnonymousUser
@@ -600,6 +608,73 @@ def sanitize_spreadsheet_cell(value: object) -> object:
     if value.startswith(SPREADSHEET_FORMULA_PREFIXES):
         return f"'{value}"
     return value
+
+
+def format_export_datetime(value: dt.datetime | None) -> str:
+    """Render a timestamp the way the dashboards do, so the two can be compared."""
+    if not value:
+        return ""
+    return timezone.localtime(value).strftime("%d/%m/%y %H:%M")
+
+
+def get_export_table_names(titles: list[str], max_length: int | None = None) -> list[str]:
+    """Turn titles into names usable as sheet names and as file names in an archive.
+
+    Excel refuses the characters below in a sheet name, and a file name cannot hold a
+    slash. Two tables of an export can carry the same title, once cut to `max_length` in
+    particular, so a suffix tells them apart.
+    """
+    names: list[str] = []
+    for title in titles:
+        base = re.sub(r"[\[\]:*?/\\]", "-", title).strip(" '") or "-"
+        name = base[:max_length]
+        suffix_number = 2
+        while name.casefold() in {existing.casefold() for existing in names}:
+            suffix = f" ({suffix_number})"
+            name = (base[: max_length - len(suffix)] if max_length else base) + suffix
+            suffix_number += 1
+        names.append(name)
+    return names
+
+
+def write_export_csv(rows: list[list]) -> str:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, quoting=csv.QUOTE_ALL)
+    for row in rows:
+        writer.writerow([sanitize_spreadsheet_cell(value) for value in row])
+    # The byte order mark is what makes Excel open the file as UTF-8 rather than in the
+    # system code page.
+    return "﻿" + buffer.getvalue()
+
+
+def fit_excel_cell(value: object) -> object:
+    """Cut a text Excel could not hold in one cell, marking that it was cut."""
+    if isinstance(value, str) and len(value) > EXCEL_CELL_MAX_LENGTH:
+        return value[: EXCEL_CELL_MAX_LENGTH - 1] + "…"
+    return value
+
+
+def write_tables_xlsx(file_path: str, tables: list[tuple[str, list[list]]]) -> None:
+    """Write each (title, rows) table on a sheet of its own."""
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    names = get_export_table_names([title for title, _rows in tables], EXCEL_SHEET_NAME_MAX_LENGTH)
+    for name, (_title, rows) in zip(names, tables, strict=True):
+        worksheet = workbook.create_sheet(name)
+        for row in rows:
+            worksheet.append([fit_excel_cell(sanitize_spreadsheet_cell(value)) for value in row])
+        for column_cells in worksheet.columns:
+            length = max(len(str(cell.value)) if cell.value else 0 for cell in column_cells)
+            worksheet.column_dimensions[column_cells[0].column_letter].width = min(length + 2, 60)
+    workbook.save(file_path)
+
+
+def write_tables_zip(file_path: str, tables: list[tuple[str, list[list]]]) -> None:
+    """Write each (title, rows) table as a CSV file of its own in a ZIP archive."""
+    names = get_export_table_names([title for title, _rows in tables])
+    with zipfile.ZipFile(file_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, (_title, rows) in zip(names, tables, strict=True):
+            archive.writestr(f"{name}.csv", write_export_csv(rows))
 
 
 @dataclass

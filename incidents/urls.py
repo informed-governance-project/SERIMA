@@ -23,6 +23,7 @@ from .views import (
     access_log,
     create_workflow,
     delete_incident,
+    download_incident_export,
     download_incident_pdf,
     download_incident_report_pdf,
     edit_incident,
@@ -30,6 +31,7 @@ from .views import (
     export_incidents,
     get_form_list,
     get_incidents,
+    incident_export_status,
     incident_pdf_download,
     review_workflow,
 )
@@ -84,5 +86,15 @@ urlpatterns = [
         "export_incidents",
         export_incidents,
         name="export_incidents",
+    ),
+    path(
+        "export_incidents/<uuid:file_uuid>/status",
+        incident_export_status,
+        name="incident_export_status",
+    ),
+    path(
+        "export_incidents/<uuid:file_uuid>/download",
+        download_incident_export,
+        name="download_incident_export",
     ),
 ]

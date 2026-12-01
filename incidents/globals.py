@@ -151,3 +151,47 @@ ALLOWED_SORT_FIELDS = {
         "type": "string",
     },
 }
+
+INCIDENT_EXPORT_DIRECTORY = "incident_exports"
+
+INCIDENT_EXPORT_MODES = [
+    ("detailed", _("Detailed")),
+    ("summary", _("Summary")),
+]
+
+# Columns of the summary export, in the order and with the labels the dashboard uses.
+INCIDENT_EXPORT_SUMMARY_COLUMNS = [
+    _("Incident status"),
+    _("Significant impact"),
+    _("Last update"),
+    _("Creation date"),
+    _("Detection date"),
+    _("Start date"),
+    _("Resolution date"),
+    _("Operator Acronym"),
+    _("Operator Name"),
+    _("Regulation"),
+    _("Workflow"),
+    _("Reference"),
+    _("Sectors"),
+    _("Reports"),
+]
+
+# Columns opening each report sheet of the detailed export, before the report's answers.
+INCIDENT_EXPORT_DETAILED_COLUMNS = [
+    _("Operator Name"),
+    _("Reference"),
+    _("Creation date"),
+    _("Incident detection date"),
+    _("Incident start date"),
+    _("Incident resolution date"),
+    _("Regulation"),
+    _("Workflow"),
+    _("Significant impact"),
+    _("Incident status"),
+    _("Contact information"),
+    _("Technical contact information"),
+    _("Report"),
+    _("Report status"),
+    _("Report creation date"),
+]

@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel, TranslatedFields
 
+from governanceplatform.globals import EXPORT_STATUS
 from governanceplatform.helpers import build_crockford_token
 from governanceplatform.models import Sector
 
@@ -17,7 +18,6 @@ from .globals import (
     SO_ACTIONS_LABEL,
     SO_DECLARATION_COLUMNS,
     SO_EXPORT_DIRECTORY,
-    SO_EXPORT_STATUS,
     SO_SCORE_DISPLAY,
     STANDARD_ANSWER_REVIEW_STATUS,
 )
@@ -718,8 +718,8 @@ class SecurityObjectiveExport(models.Model):
     task_id = models.CharField(max_length=255, blank=True, default="", verbose_name=_("Task id"))
     task_status = models.CharField(
         max_length=10,
-        choices=SO_EXPORT_STATUS,
-        default=SO_EXPORT_STATUS[0][0],
+        choices=EXPORT_STATUS,
+        default=EXPORT_STATUS[0][0],
         verbose_name=_("Status"),
     )
     timestamp = models.DateTimeField(verbose_name=_("Timestamp"), default=timezone.now)

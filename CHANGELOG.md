@@ -13,18 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The incidents API and the JSON sent by the webhook and GPG-encrypted JSON observer connectors now give the `public_id` of each incident and of each of its reports: a random identifier that, unlike the incident reference, is unique across SERIMA instances and names each report version, so a receiving system can match a notification with what it already holds. The API still looks incidents up by their reference (#936)
 - The security objectives API now gives the `public_id` of each declaration, which stays the same from one version of the declaration to the next, like its reference. The API still looks declarations up by their reference (#936)
-- Optional Self-registration administration for regulator administrators, controlled by role and regulator in **Functionalities**. Administrators can configure draft forms, pages, questions, and answer choices.
-- Reusable Self-registration template pages and questionnaire editing on each draft template version, with page order and question options configured per version.
-- Self-registration questionnaires show questions directly under their page. New pages and their questions can be saved together.
-- Self-registration pages can be created, viewed, edited, and reused directly from the procedure template form.
-- Draft Self-registration pages can interleave individual questions and repeatable question groups. Each group has its own questions and occurrence limits.
-- Draft Self-registration versions can configure conditional display rules for questions and groups based on a predefined answer on the same page.
-- Regulator administrators can delete draft Self-registration conditional rules from the rules list.
-- Self-registration admin lists support multiple selection and the standard bulk deletion action.
-- Self-registration templates use timestamped editions and have publish and archive actions. Question choices are edited on the question form, and regulator administrators can save catalogue questions as new, including their translations and choices.
-- Self-registration templates use the same horizontal sector selector as Incident Notification.
-- Pages can be removed from draft Self-registration questionnaires without deleting the reusable pages or questions.
-- Regulator administrators can delete Self-registration configuration for their own regulator. Page assignments and question placements are managed on the template version screen.
+- The incident export offers a **Summary** export, with one row per incident and the columns of the incident list, including every report of the workflow with its status (unsubmitted and overdue reports too), beside the **Detailed** export of the report answers (#937)
 
 ### Changed
 
@@ -32,11 +21,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The addresses of a security objectives declaration (opening, copy, submission, review comment, download of the PDF, access log, deletion) and of a security objectives export now name it by a random identifier instead of its sequential number in the database. Existing declarations get their identifier when the platform is updated. Links to a declaration saved before the update no longer work; the declaration is still found from the list (#936)
 - The addresses of a reporting project (dashboard, edition, copy, deletion, report generation and download, access log), of a company in a project and of a recommendation in a report now name it by a random identifier instead of its sequential number in the database. A project keeps the identifier the API already gave it. Links to a project saved before the update no longer work; the project is still found from the list (#936)
 - The reporting projects API now names a project's identifier `public_id` instead of `reference`, like the incidents and security objectives APIs. Its value does not change, and `/api/v1/reporting/projects/{reference}/` still takes it; clients that read `reference` from a project must read `public_id` (#936)
-- Self-registration administration displays translated labels for related forms, versions, pages, questions, and choices. Forms use the regulator and regulation names.
-- Self-registration configuration lists use shorter labels for templates, template versions, questions, question orders, and answer choices.
+- The incident export no longer requires a workflow and a report, and can cover every regulation at once: left empty, each filter includes every option. A detailed export gives one table per workflow and report, as a sheet of the Excel file or as a CSV file in a ZIP archive, each followed by a **Metadata** table recording who exported what. The period is no longer limited to two years. The file is now prepared in the background, like the security objectives export, and dates follow the incident list's format and time zone (#937)
+- In the detailed incident export, the free text of a **Single Choice + Free Text** question is now in a column of its own ending in **Details**, instead of following the option ticked in the same cell (#945)
+- The CSV files of the incident and security objectives exports now carry the names of the corresponding Excel sheets, and the file format is offered as **CSV (.zip)**, as the CSV export has always been a ZIP archive. The incident export file is named `NI_export_<date>-<time>`, like the `SO_export_` of the security objectives
 
 ### Fixed
 
+- An Excel export no longer holds a cell longer than Excel accepts, which made Excel repair the file when opening it: a free-text answer over 32,767 characters is cut, ending in …. The CSV export keeps it whole
+- Opening the download address of an incident or security objectives export that is still running or has failed now returns a not-found page instead of a server error, and a failed export no longer leaves its job and partial file behind
+- The multiple-choice drop-down lists (sectors, years, workflows, reports and others) are now announced by screen readers with the name of their field
+- The incident export now includes the text entered under **Add details** for **Multiple Choice + Free Text** questions, in a column of its own (#945)
+- The column headers of the incident export are all in the language of the interface, instead of the incident columns staying in English while the report columns were translated (#949)
 - A new version of an incident report submitted after its deadline is no longer shown as **Late submission** when the report was first submitted on time: a report is on time or late according to its first submission, and its later versions, including a revision asked for by the regulator, keep that status. A report first submitted late stays **Late submission** in its later versions (#946)
 - When a report of an incident is reviewed or viewed, the **Impacts** step now shows the impacts selected in that report instead of those of the latest report, and is marked in orange, with a **View previous version** button, when they differ from the impacts of the previous report (#914)
 - In the emails of incidents and security objectives declarations, each language version of the content now gives the placeholder values in its own language: the report name no longer stays in the language of the user who triggered the email, and the subject, sent in the default language, no longer mixes in values in that user's language. A template is shown only in the languages it is translated into, even when it contains a status or a report name (#947)
