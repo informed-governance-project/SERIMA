@@ -1226,7 +1226,10 @@ class UserAdmin(ModelAdmin):
                     "approve_company_link",
                     obj,
                     _("Approve"),
-                    _("Approving %(user)s will associate the account with your company, including their notified incidents."),
+                    _(
+                        "Approving %(user)s will associate the account with your company. "
+                        "Their notified incidents stay with them until they assign them."
+                    ),
                     css_class="admin-button admin-button--status-ok",
                 ),
                 self.action_button(
