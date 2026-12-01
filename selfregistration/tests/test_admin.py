@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from governanceplatform.admin import admin_site
 from governanceplatform.context_processors import user_modules
-from governanceplatform.models import Functionality, Regulation, Regulator, RegulatorUser, User
+from governanceplatform.models import Functionality, Regulation, Regulator, RegulatorUser, Sector, User
 from selfregistration.models import (
     PageInTemplate,
     ProcedureTemplate,
@@ -77,15 +77,105 @@ def test_regulator_admin_can_create_template_only_for_assigned_regulation(sr_reg
     regulation = Regulation.objects.create(label="Assigned")
     regulation.regulators.add(regulator)
     unassigned = Regulation.objects.create(label="Unassigned")
+    sector = Sector.objects.create(acronym="ENG", name="Energy")
     url = reverse("admin:selfregistration_proceduretemplate_add") + "?language=en"
     client = otp_client(user)
 
-    data = {"regulator": regulator.pk, "name": "Template", "delay": 7, "en": "", "_save": "Save"}
+    data = {
+        "regulator": regulator.pk,
+        "name": "Template",
+        "delay": 7,
+        "en": "",
+        "_save": "Save",
+        "pages-TOTAL_FORMS": 0,
+        "pages-INITIAL_FORMS": 0,
+        "sectors": [sector.pk],
+    }
+    form = client.get(url).content.decode()
+    assert 'class="selectfilter"' in form and 'name="sectors"' in form
     assert client.post(url, {**data, "regulation": unassigned.pk}).status_code == 200
     assert not ProcedureTemplate.objects.exists()
     assert client.post(url, {**data, "regulation": regulation.pk}).status_code == 302
     procedure = ProcedureTemplate.objects.get(regulator=regulator, regulation=regulation)
     assert procedure.delay == 7 and procedure.periodic_update is None
+    assert list(procedure.sectors.all()) == [sector]
+
+
+def test_sr_can_create_a_reusable_page_from_the_new_template_and_save_its_questions(sr_regulator_admin, otp_client):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    other_regulator = Regulator.objects.create(name="Other regulator")
+    other_regulator.functionalities.add(functionality)
+    RegulatorUser.objects.create(user=user, regulator=other_regulator, is_regulator_administrator=True)
+    regulation = Regulation.objects.create(label="Assigned")
+    regulation.regulators.add(regulator)
+    other_page = ProcedureTemplatePage.objects.create(owner=other_regulator, title="Other page")
+    question = ProcedureTemplateQuestion.objects.create(owner=regulator, label="Contact")
+    client = otp_client(user)
+    url = reverse("admin:selfregistration_proceduretemplate_add") + "?language=en"
+
+    app_index = client.get(reverse("admin:app_list", args=["selfregistration"]))
+    assert "proceduretemplatepage" not in {model["object_name"].lower() for app in app_index.context["app_list"] for model in app["models"]}
+    form = client.get(url).content.decode()
+    assert "pages-__prefix__-placements-TOTAL_FORMS" in form
+    assert "new_page_title" not in form
+    assert 'title="Add another page"' in form
+    assert 'title="Change selected page"' in form
+    assert 'title="View selected page"' in form
+    assert 'title="Add another template page"' not in form
+    assert 'for="id_pages-__prefix__-category"' in form
+    data = {
+        "regulator": regulator.pk,
+        "regulation": regulation.pk,
+        "name": "Template",
+        "delay": 0,
+        "en": "",
+        "pages-TOTAL_FORMS": 1,
+        "pages-INITIAL_FORMS": 0,
+        "pages-0-position": 1,
+        "pages-0-category": other_page.pk,
+        "pages-0-placements-TOTAL_FORMS": 1,
+        "pages-0-placements-INITIAL_FORMS": 0,
+        "pages-0-placements-0-position": 1,
+        "pages-0-placements-0-question": question.pk,
+    }
+    assert client.post(url, data).status_code == 200
+    assert not ProcedureTemplate.objects.exists()
+    assert not ProcedureTemplatePage.objects.filter(owner=regulator).exists()
+
+    popup = reverse("admin:selfregistration_proceduretemplatepage_add") + "?_popup=1&language=en"
+    response = client.post(popup, {"_popup": "1", "owner": regulator.pk, "title": "Contacts", "en": ""})
+    assert response.status_code == 200 and response.context["popup_response_data"]
+    category = ProcedureTemplatePage.objects.get(owner=regulator)
+    assert category.safe_translation_getter("title", language_code="en") == "Contacts"
+    response = client.post(url, {**data, "pages-0-category": category.pk})
+    assert response.status_code == 302, response.context["errors"] if response.status_code == 200 else response.status_code
+    page = ProcedureTemplate.objects.get().pages.get(category=category)
+    assert page.placements.get().question == question
+
+
+def test_sr_can_view_or_change_a_page_used_by_a_published_template(sr_regulator_admin, otp_client):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    template = ProcedureTemplate.objects.create(
+        regulator=regulator, regulation=Regulation.objects.create(label="Assigned"), state=ProcedureTemplate.State.PUBLISHED
+    )
+    category = ProcedureTemplatePage.objects.create(owner=regulator, title="Contacts")
+    template.pages.create(category=category, position=1)
+    client = otp_client(user)
+    url = reverse("admin:selfregistration_proceduretemplatepage_change", args=[category.pk]) + "?language=en&_popup=1"
+    view_url = url + "&view=1"
+    data = {"title": "Updated contacts", "en": "", "_popup": "1"}
+
+    assert client.get(view_url).context["has_change_permission"] is False
+    assert client.post(view_url, data).status_code == 403
+    assert client.get(url).context["has_change_permission"] is True
+    response = client.post(url, data)
+    assert response.status_code == 200 and response.context["popup_response_data"]
+    category.refresh_from_db()
+    assert category.safe_translation_getter("title", language_code="en") == "Updated contacts"
 
 
 def test_regulator_admin_can_edit_draft_but_not_published_version(sr_regulator_admin, otp_client):

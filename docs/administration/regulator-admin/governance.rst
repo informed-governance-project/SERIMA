@@ -15,11 +15,15 @@ When the platform administrator enables **Self-registration** for your role and 
 opens the administration section. Each **Template** has its own regulatory scope and questionnaire. Choose the
 regulator and regulation when creating it. The **Creation date** and **Last update** are set automatically, and
 **Last update** identifies the edition. Enter the initial delay in days and, when applicable, a periodic update interval.
+Use the two lists in **Sectors** to move sectors between the available and selected lists.
 Select a draft in the template list and use **Publish procedure**. Use **Archive procedure** on the published
 template before publishing another one for the same regulator and regulation.
 
-Create reusable **Template pages** for your regulator, then open a draft **Template**.
-In **Pages**, select a category and set its position for this template. In **Page contents**, choose either a question
+When creating or editing a draft **Template**, use **Add another page** in **Pages**. In the **Page** field,
+choose a reusable page or use **Add another page** in the field's context menu. Set its position in the template.
+Use **Change selected page** or **View selected page** in the same menu to edit or view its reusable definition.
+Changes to that definition apply to all templates using the page.
+In **Page contents**, choose either a question
 or a group on each row and use **Position** to order them together. For individual questions, set whether responses
 are required, eligible for autofill, or visible to observers or the public.
 

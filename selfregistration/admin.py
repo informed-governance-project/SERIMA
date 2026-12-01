@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
@@ -18,6 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from parler.forms import TranslatableBaseInlineFormSet
 from parler.models import TranslatableModel
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
+from unfold.widgets import UnfoldAdminRelatedFieldWrapperWidget
 
 from governanceplatform.admin import CustomTranslatableAdmin, CustomTranslatableTabularInline, admin_site
 from governanceplatform.forms import CustomTranslatableAdminForm
@@ -40,7 +42,7 @@ if TYPE_CHECKING:
     from typing import Any
 
     from django.contrib.admin.options import InlineModelAdmin
-    from django.db.models import ForeignKey, Model, QuerySet
+    from django.db.models import Field, ForeignKey, Model, QuerySet
     from django.http import HttpRequest
 
 
@@ -52,6 +54,20 @@ def administered_regulators(request: HttpRequest) -> QuerySet:
     return RegulatorUser.objects.filter(
         user=user, is_regulator_administrator=True, regulator__functionalities__type="selfregistration"
     ).values("regulator_id")
+
+
+def questionnaire_regulators(request: HttpRequest) -> QuerySet:
+    """Scope inline choices before the procedure has a primary key."""
+    regulators = administered_regulators(request)
+    regulator_id = getattr(request, "_sr_questionnaire_regulator_id", None)
+    if regulator_id is not None:
+        return regulators.filter(regulator_id=regulator_id)
+    if request.method == "POST":
+        selected = request.POST.get("regulator", "")
+        if selected.isascii() and selected.isdecimal() and len(selected) <= 19:
+            return regulators.filter(regulator_id=int(selected))
+        return regulators.none()
+    return regulators
 
 
 def locked_question_placements() -> QuerySet[ProcedureTemplateQuestionPlacement]:
@@ -150,6 +166,17 @@ class OrderedQuestionnaireInlineForm(forms.ModelForm):
             self.add_error(None, error)
 
 
+class ProcedurePageRelatedWidget(UnfoldAdminRelatedFieldWrapperWidget):
+    """Use the inline's page terminology for related-object actions."""
+
+    def get_context(self, name: str, value: Any, attrs: dict[str, Any] | None) -> dict[str, Any]:
+        context = super().get_context(name, value, attrs)
+        context["model"] = _("page")
+        if self.can_view_related:
+            context["view_related_url_params"] += "&view=1"
+        return context
+
+
 class ProcedureQuestionInline(TabularInline):
     """Set the order and answer options of individual questions in a group."""
 
@@ -172,8 +199,9 @@ class ProcedureQuestionInline(TabularInline):
 
     def formfield_for_foreignkey(self, db_field: ForeignKey, request: HttpRequest, **kwargs):
         if db_field.name == "question":
-            regulator_id = getattr(request, "_sr_questionnaire_regulator_id", None)
-            kwargs["queryset"] = ProcedureTemplateQuestion.objects.filter(owner_id=regulator_id).prefetch_related("translations")
+            kwargs["queryset"] = ProcedureTemplateQuestion.objects.filter(owner_id__in=questionnaire_regulators(request)).prefetch_related(
+                "translations"
+            )
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
@@ -205,8 +233,9 @@ class ProcedurePageContentInline(ProcedureQuestionInline):
 
     def formfield_for_foreignkey(self, db_field: ForeignKey, request: HttpRequest, **kwargs):
         if db_field.name == "question_group":
-            regulator_id = getattr(request, "_sr_questionnaire_regulator_id", None)
-            kwargs["queryset"] = ProcedureTemplateQuestionGroup.objects.filter(owner_id=regulator_id).prefetch_related("translations")
+            kwargs["queryset"] = ProcedureTemplateQuestionGroup.objects.filter(
+                owner_id__in=questionnaire_regulators(request)
+            ).prefetch_related("translations")
             kwargs["help_text"] = _("Choose a question or a group. Answer options apply to individual questions.")
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
@@ -251,11 +280,32 @@ class ProcedurePageInline(StackedInline):
     verbose_name_plural = _("Pages")
     extra = 0
 
+    def formfield_for_dbfield(self, db_field: Field, request: HttpRequest, **kwargs: Any) -> forms.Field | None:
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "category" and field and isinstance(field.widget, RelatedFieldWidgetWrapper):
+            widget = field.widget
+            field.widget = ProcedurePageRelatedWidget(
+                widget.widget,
+                widget.rel,
+                widget.admin_site,
+                can_add_related=widget.can_add_related,
+                can_change_related=widget.can_change_related,
+                can_delete_related=widget.can_delete_related,
+                can_view_related=widget.can_view_related,
+            )
+        return field
+
     def formfield_for_foreignkey(self, db_field: ForeignKey, request: HttpRequest, **kwargs):
         if db_field.name == "category":
-            regulator_id = getattr(request, "_sr_questionnaire_regulator_id", None)
-            kwargs["queryset"] = ProcedureTemplatePage.objects.filter(owner_id=regulator_id).prefetch_related("translations")
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+            kwargs["queryset"] = ProcedureTemplatePage.objects.filter(owner_id__in=questionnaire_regulators(request)).prefetch_related(
+                "translations"
+            )
+            kwargs["label"] = _("Page")
+            kwargs["help_text"] = _("Use the menu next to this field to add, change, or view a page.")
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if db_field.name == "category" and field:
+            field.widget.attrs["data-sr-page"] = ""
+        return field
 
 
 @admin.register(ProcedureTemplate, site=admin_site)
@@ -270,9 +320,13 @@ class ProcedureTemplateAdmin(ProcedureConfigurationAdmin[ProcedureTemplate], Cus
     list_display = ("name", "regulator", "regulation", "state", "last_update", "creation_date", "active")
     list_select_related = ("regulator", "regulation")
     list_filter = ("state", "active", "public_registry_enabled", "signature_required")
+    filter_horizontal = ("sectors",)
     search_fields = ("translations__name", "reference")
     actions = ("publish_procedure", "archive_procedure")
     inlines = [ProcedurePageInline]
+
+    class Media:
+        js = ["js/selfregistration/page_related.js"]
 
     @admin.action(description=_("Publish procedure"), permissions=["change"])
     def publish_procedure(self, request: HttpRequest, queryset: QuerySet[ProcedureTemplate]) -> None:
@@ -333,21 +387,9 @@ class ProcedureTemplateAdmin(ProcedureConfigurationAdmin[ProcedureTemplate], Cus
             raise PermissionDenied
         super().save_model(request, obj, form, change)
 
-    def get_fieldsets(self, request: HttpRequest, obj: ProcedureTemplate | None = None):
-        fieldsets = super().get_fieldsets(request, obj)
-        if obj is not None:
-            return fieldsets
-        title, options = fieldsets[0]
-        return [
-            (title, {**options, "description": _("Save the procedure and continue editing to start building its questionnaire.")}),
-            *fieldsets[1:],
-        ]
-
     def get_inline_instances(self, request: HttpRequest, obj: ProcedureTemplate | None = None) -> list[InlineModelAdmin]:
-        if obj is None:
-            return []
-        # Unfold also builds question formsets for unsaved pages, so scope their choices to the saved version's regulator.
-        request._sr_questionnaire_regulator_id = obj.regulator_id  # type: ignore[attr-defined]
+        if obj is not None:
+            request._sr_questionnaire_regulator_id = obj.regulator_id  # type: ignore[attr-defined]
         return super().get_inline_instances(request, obj)
 
     def construct_change_message(
@@ -366,7 +408,7 @@ class ProcedureTemplateAdmin(ProcedureConfigurationAdmin[ProcedureTemplate], Cus
 
 @admin.register(ProcedureTemplatePage, site=admin_site)
 class ProcedureTemplatePageAdmin(ProcedureConfigurationAdmin[ProcedureTemplatePage], CustomTranslatableAdmin):
-    """Manage shared page definitions without changing pages used by published or archived versions."""
+    """Manage reusable page definitions from related-object dialogs."""
 
     regulator_field = "owner_id"
     relation_scopes = {"owner": "pk"}
@@ -374,8 +416,15 @@ class ProcedureTemplatePageAdmin(ProcedureConfigurationAdmin[ProcedureTemplatePa
     list_display = ("title", "owner")
     search_fields = ("translations__title",)
 
-    def is_editable(self, obj: ProcedureTemplatePage | None) -> bool:
-        return obj is None or not obj.pages.exclude(template_version__state=ProcedureTemplate.State.DRAFT).exists()
+    def get_model_perms(self, request: HttpRequest) -> dict[str, bool]:
+        # Related-object popups still need the admin routes and object permissions.
+        return {}
+
+    def has_change_permission(self, request: HttpRequest, obj: ProcedureTemplatePage | None = None) -> bool:
+        return request.GET.get("view") != "1" and super().has_change_permission(request, obj)
+
+    def has_delete_permission(self, request: HttpRequest, obj: ProcedureTemplatePage | None = None) -> bool:
+        return request.GET.get("view") != "1" and super().has_delete_permission(request, obj)
 
 
 @admin.register(ProcedureTemplateQuestionGroup, site=admin_site)
