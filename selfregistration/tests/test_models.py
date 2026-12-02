@@ -70,3 +70,24 @@ def test_conditional_rule_rejects_an_answer_from_a_different_question_and_a_non_
     trigger.save()
     with pytest.raises(ValidationError, match="question with predefined answer choices"):
         version.conditional_questions.create(trigger_question=trigger, trigger_choice=choice, target=target)
+
+
+@pytest.mark.django_db
+def test_grouped_response_is_loaded_by_procedure_version_and_question():
+    regulator = Regulator.objects.create()
+    template = ProcedureTemplate.objects.create(regulator=regulator, regulation=Regulation.objects.create())
+    page = template.pages.create(category=ProcedureTemplatePage.objects.create(owner=regulator), position=1)
+    group = ProcedureTemplateQuestionGroup.objects.create(owner=regulator)
+    page.placements.create(question_group=group, position=1)
+    question = ProcedureTemplateQuestion.objects.create(owner=regulator, question_type=ProcedureTemplateQuestion.Kind.INTEGER)
+    placement = group.questions.create(question=question, position=1)
+    version = template.procedure_answers.create()
+    payload = {"occurrences": [{"occurrence_id": "51fb7db1-eb60-4325-a446-b3186e6127fb", "value": 2}]}
+    version.question_responses.create(placement=placement, payload=payload, creator_name="Operator", company_name="Example")
+
+    response = version.question_responses.get(placement__question__reference=question.reference)
+    assert response.procedure_answer_id == version.public_id
+    assert response.payload == payload
+    assert response.creator_name == "Operator"
+    assert response.company_name == "Example"
+    assert response.creation_date <= response.last_update

@@ -240,6 +240,8 @@ def test_dashboard_filters_combine_with_search_and_multiple_statuses(wizard):
     )
 
     dashboard = reverse("selfregistration")
+    assert client.get(reverse("selfregistration_regulator_dashboard")).status_code == 404
+    assert client.get(reverse("selfregistration_register_data")).status_code == 404
     for field in ("regulation", "regulator"):
         assert list(client.get(dashboard, {field: str(other.reference)}).context["answers"]) == [unrelated]
     assert list(client.get(dashboard, {"sector": "ENE"}).context["answers"]) == [unrelated]

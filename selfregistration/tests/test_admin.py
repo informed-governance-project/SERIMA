@@ -8,6 +8,7 @@ from governanceplatform.models import Functionality, Regulation, Regulator, Regu
 from selfregistration.models import (
     PageInTemplate,
     ProcedureTemplate,
+    ProcedureTemplateAnswer,
     ProcedureTemplateChoice,
     ProcedureTemplateConditionalQuestion,
     ProcedureTemplatePage,
@@ -66,8 +67,43 @@ def test_sr_entry_points_require_role_and_regulator(sr_regulator_admin, otp_clie
 
     enabled = role_enabled and regulator_enabled
     assert ("selfregistration" in {module["type"] for module in user_modules(request)["user_modules"]}) == enabled
-    assert client.get(module_url).status_code == (302 if enabled else 404)
+    entry = client.get(module_url)
+    assert entry.status_code == (302 if enabled else 404)
+    dashboard = reverse("selfregistration_regulator_dashboard")
+    if enabled:
+        assert entry.url == dashboard
+    assert client.get(dashboard).status_code == (200 if enabled else 404)
+    assert client.get(reverse("selfregistration_register_data")).status_code == (200 if enabled else 404)
     assert client.get(admin_url).status_code == (200 if enabled else 404)
+
+
+def test_sr_regulator_dashboard_shows_only_latest_visible_version_from_own_regulator(sr_regulator_admin, otp_client):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    regulation = Regulation.objects.create(label="NIS2")
+    own_template = ProcedureTemplate.objects.create(regulator=regulator, regulation=regulation)
+    other_template = ProcedureTemplate.objects.create(regulator=Regulator.objects.create(), regulation=regulation)
+    visible = ProcedureTemplateAnswer.objects.create(
+        procedure_template=own_template, company_name="Allowed Operator", status=ProcedureTemplateAnswer.Status.UNDER_REVIEW
+    )
+    ProcedureTemplateAnswer.objects.create(procedure_template=own_template, reference=visible.reference, company_name="Newer draft")
+    ProcedureTemplateAnswer.objects.create(
+        procedure_template=other_template, company_name="Other Operator", status=ProcedureTemplateAnswer.Status.UNDER_REVIEW
+    )
+    ProcedureTemplateAnswer.objects.create(
+        procedure_template=own_template, company_name="Passed Operator", status=ProcedureTemplateAnswer.Status.PASSED
+    )
+    client = otp_client(user)
+    dashboard = reverse("selfregistration_regulator_dashboard")
+    response = client.get(dashboard, {"group": "review"})
+    assert list(response.context["answers"]) == [visible]
+    assert b"Allowed Operator" in response.content
+    assert b"Other Operator" not in response.content
+    assert b"Newer draft" not in response.content
+    assert b"sr-new-procedure" not in response.content
+    assert f'href="{reverse("selfregistration_register_data")}"'.encode() in response.content
+    assert not client.get(dashboard, {"search": "Other Operator"}).context["answers"]
 
 
 def test_regulator_admin_can_create_template_only_for_assigned_regulation(sr_regulator_admin, otp_client):

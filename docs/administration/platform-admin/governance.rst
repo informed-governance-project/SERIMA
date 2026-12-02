@@ -166,7 +166,7 @@ Access is checked in two steps, in this order:
 
 To enable Self-registration, add a functionality of type **Self-registration** and select
 the roles that need it. For **RegulatorAdmin**, also assign it to the relevant regulators.
-The module menu opens the administration section for regulator administrators and the dashboard
+The module menu opens the regulator dashboard for regulator administrators and the operator dashboard
 for operators.
 
 If a role is not chosen, the regulator setting is not checked: the module stays hidden from the menu

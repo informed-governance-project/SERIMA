@@ -1,4 +1,4 @@
-"""Configuration models for self-registration forms."""
+"""Configuration and response models for self-registration forms."""
 
 import uuid
 from datetime import timedelta
@@ -323,6 +323,35 @@ class ProcedureTemplateQuestionPlacement(models.Model):
                 condition=models.Q(visible_to_public=False) | models.Q(visible_to_observers=True),
                 name="sr_public_field_observer_visible",
             ),
+        ]
+
+
+class ProcedureQuestionResponse(models.Model):
+    """Stores one question placement's responses in a version of a procedure."""
+
+    procedure_answer = models.ForeignKey(
+        ProcedureTemplateAnswer,
+        to_field="public_id",
+        db_column="procedure_answer_public_id",
+        on_delete=models.CASCADE,
+        related_name="question_responses",
+    )
+    placement = models.ForeignKey(ProcedureTemplateQuestionPlacement, on_delete=models.PROTECT, related_name="responses")
+    payload = models.JSONField(default=dict)
+    creation_date = models.DateTimeField(auto_now_add=True)
+    last_update = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(
+        "governanceplatform.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="created_procedure_question_responses",
+    )
+    creator_name = models.CharField(max_length=255)
+    company_name = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["procedure_answer", "placement"], name="sr_unique_response_per_placement"),
         ]
 
 

@@ -1,24 +1,28 @@
-from typing import TypedDict
+from collections import Counter
+from typing import TYPE_CHECKING, TypedDict
 from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core import signing
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 
 from governanceplatform.decorators import check_user_is_correct
 from governanceplatform.helpers import get_active_company_from_session
-from governanceplatform.models import Company, User
+from governanceplatform.models import Company, Sector, User
 
 from .dashboard import STATUS_APPEARANCES, STATUS_LEGEND
 from .forms import ProcedurePageForm
 from .models import ProcedureTemplate, ProcedureTemplateAnswer
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
 
 
 class ProcedureDraft(TypedDict):
@@ -38,105 +42,180 @@ def index(request: HttpRequest) -> HttpResponse:
         company = get_active_company_from_session(request)
         if company is None:
             raise Http404
-        search = request.GET.get("search", "").strip()
-        selected_statuses = [
-            status for status in dict.fromkeys(request.GET.getlist("status")) if status in ProcedureTemplateAnswer.Status.values
-        ]
-        company_answers = ProcedureTemplateAnswer.objects.filter(company=company)
-        # Pick the latest version before applying filters so an older match cannot replace it.
-        latest_version = company_answers.filter(reference=OuterRef("reference")).order_by("-creation_date", "-pk").values("pk")[:1]
-        answers = company_answers.filter(pk=Subquery(latest_version))
-        filter_templates = (
-            ProcedureTemplate.objects.filter(procedure_answers__in=answers)
-            .select_related("regulation", "regulator")
-            .prefetch_related("regulation__translations", "regulator__translations")
-            .order_by("reference")
-            .distinct()
-        )
-        regulation_options: dict[int, tuple[str, str]] = {}
-        regulator_options: dict[int, tuple[str, str]] = {}
-        # Use a template UUID for each option so filter links don't expose regulator or regulation database IDs.
-        for template in filter_templates:
-            regulation_options.setdefault(template.regulation_id, (str(template.reference), str(template.regulation)))
-            regulator_options.setdefault(template.regulator_id, (str(template.reference), str(template.regulator)))
-
-        filter_params = QueryDict(mutable=True)
-        if selected_statuses:
-            filter_params.setlist("status", selected_statuses)
-            answers = answers.filter(status__in=selected_statuses)
-        filter_choices = {}
-        for field, lookup, options in (
-            ("regulation", "procedure_template__regulation_id", regulation_options),
-            ("regulator", "procedure_template__regulator_id", regulator_options),
-        ):
-            filter_choices[field] = sorted(options.values(), key=lambda option: option[1].casefold())
-            selected = request.GET.get(field, "")
-            relation_id = next((pk for pk, (value, _) in options.items() if value == selected), None)
-            if relation_id is not None:
-                filter_params[field] = selected
-                answers = answers.filter(**{lookup: relation_id})
-
-        company_sectors = list(company.sectors.prefetch_related("translations"))
-        filter_choices["sector"] = sorted(
-            ((sector.acronym, str(sector)) for sector in company_sectors), key=lambda option: option[1].casefold()
-        )
-        sector_acronym = request.GET.get("sector", "")
-        if any(sector.acronym == sector_acronym for sector in company_sectors):
-            filter_params["sector"] = sector_acronym
-            answers = answers.filter(procedure_template__sectors__acronym=sector_acronym)
-
-        try:
-            submission_date = parse_date(request.GET.get("submission_date", ""))
-        except ValueError:
-            submission_date = None
-        comparison = request.GET.get("submission_comparison", "before")
-        if submission_date is not None and comparison in ("before", "after"):
-            filter_params["submission_date"] = submission_date.isoformat()
-            filter_params["submission_comparison"] = comparison
-            # The current version can be a draft even when an earlier version was submitted for this regulation.
-            latest_submission = (
-                company_answers.filter(
-                    reference=OuterRef("reference"),
-                    procedure_template__regulation_id=OuterRef("procedure_template__regulation_id"),
-                    submission_date__isnull=False,
-                )
-                .order_by("-submission_date")
-                .values("submission_date")[:1]
-            )
-            date_lookup = "last_submission__date__lt" if comparison == "before" else "last_submission__date__gt"
-            answers = answers.alias(last_submission=Subquery(latest_submission)).filter(**{date_lookup: submission_date})
-
-        answers = answers.select_related("procedure_template__regulation", "procedure_template__regulator").prefetch_related(
-            "procedure_template__translations",
-            "procedure_template__regulation__translations",
-            "procedure_template__regulator__translations",
-        )
-        if search:
-            answers = answers.filter(
-                Q(procedure_template__translations__name__icontains=search)
-                | Q(procedure_template__regulation__translations__label__icontains=search)
-                | Q(procedure_template__regulator__translations__name__icontains=search)
-                | Q(reference__icontains=search)
-            ).distinct()
-        return render(
-            request,
-            "selfregistration/operator_dashboard.html",
-            {
-                "answers": answers,
-                "answer_rows": [(answer, *STATUS_APPEARANCES.get(answer.status, ("", ""))) for answer in answers],
-                "search": search,
-                "selected_statuses": selected_statuses,
-                "filter_params": filter_params,
-                "filter_choices": filter_choices,
-                "status_choices": ProcedureTemplateAnswer.Status.choices,
-                "legend_columns": (STATUS_LEGEND[:3], STATUS_LEGEND[3:]),
-                "regulations": procedure_regulations(company),
-                "creation_token": signing.dumps(str(uuid4()), salt=f"selfregistration.create.{company.pk}.{request.session.session_key}"),
-            },
+        return render_dashboard(
+            request, ProcedureTemplateAnswer.objects.filter(company=company), "selfregistration/operator_dashboard.html", company=company
         )
     if user.in_group("RegulatorAdmin"):
-        return redirect("admin:app_list", app_label="selfregistration")
+        return redirect("selfregistration_regulator_dashboard")
     raise Http404
+
+
+@login_required
+@check_user_is_correct
+@require_safe
+def regulator_dashboard(request: HttpRequest) -> HttpResponse:
+    user = request.user
+    if not isinstance(user, User) or not user.in_group("RegulatorAdmin") or "selfregistration" not in user.get_module_permissions():
+        raise Http404
+    regulators = user.regulators.filter(functionalities__type="selfregistration")
+    # Pick the latest version visible to the regulator, even if an operator is working on a newer draft.
+    answers = ProcedureTemplateAnswer.objects.filter(procedure_template__regulator__in=regulators).exclude(
+        status=ProcedureTemplateAnswer.Status.UNSUBMITTED
+    )
+    return render_dashboard(request, answers, "selfregistration/regulator_dashboard.html")
+
+
+@login_required
+@check_user_is_correct
+@require_safe
+def register_data(request: HttpRequest) -> HttpResponse:
+    user = request.user
+    if not isinstance(user, User) or not user.in_group("RegulatorAdmin") or "selfregistration" not in user.get_module_permissions():
+        raise Http404
+    return render(request, "selfregistration/register_data.html")
+
+
+def render_dashboard(
+    request: HttpRequest, scoped_answers: QuerySet[ProcedureTemplateAnswer], template_name: str, *, company: Company | None = None
+) -> HttpResponse:
+    search = request.GET.get("search", "").strip()
+    selected_statuses = [
+        status for status in dict.fromkeys(request.GET.getlist("status")) if status in ProcedureTemplateAnswer.Status.values
+    ]
+
+    # Pick the latest version before applying filters so an older match cannot replace it.
+    latest_version = scoped_answers.filter(reference=OuterRef("reference")).order_by("-creation_date", "-pk").values("pk")[:1]
+    answers = scoped_answers.filter(pk=Subquery(latest_version))
+    filter_templates = (
+        ProcedureTemplate.objects.filter(procedure_answers__in=answers)
+        .select_related("regulation", "regulator")
+        .prefetch_related("regulation__translations", "regulator__translations")
+        .order_by("reference")
+        .distinct()
+    )
+    regulation_options: dict[int, tuple[str, str]] = {}
+    regulator_options: dict[int, tuple[str, str]] = {}
+    # Use a template UUID for each option so filter links don't expose regulator or regulation database IDs.
+    for template in filter_templates:
+        regulation_options.setdefault(template.regulation_id, (str(template.reference), str(template.regulation)))
+        regulator_options.setdefault(template.regulator_id, (str(template.reference), str(template.regulator)))
+
+    filter_params = QueryDict(mutable=True)
+    if selected_statuses:
+        filter_params.setlist("status", selected_statuses)
+        answers = answers.filter(status__in=selected_statuses)
+    filter_choices = {}
+    for field, lookup, options in (
+        ("regulation", "procedure_template__regulation_id", regulation_options),
+        ("regulator", "procedure_template__regulator_id", regulator_options),
+    ):
+        filter_choices[field] = sorted(options.values(), key=lambda option: option[1].casefold())
+        selected = request.GET.get(field, "")
+        relation_id = next((pk for pk, (value, _) in options.items() if value == selected), None)
+        if relation_id is not None:
+            filter_params[field] = selected
+            answers = answers.filter(**{lookup: relation_id})
+
+    available_sectors = company.sectors.all() if company else Sector.objects.filter(proceduretemplate__in=filter_templates).distinct()
+    sectors = list(available_sectors.prefetch_related("translations"))
+    filter_choices["sector"] = sorted(((sector.acronym, str(sector)) for sector in sectors), key=lambda option: option[1].casefold())
+    sector_acronym = request.GET.get("sector", "")
+    if any(sector.acronym == sector_acronym for sector in sectors):
+        filter_params["sector"] = sector_acronym
+        answers = answers.filter(procedure_template__sectors__acronym=sector_acronym)
+
+    try:
+        submission_date = parse_date(request.GET.get("submission_date", ""))
+    except ValueError:
+        submission_date = None
+    comparison = request.GET.get("submission_comparison", "before")
+    if submission_date is not None and comparison in ("before", "after"):
+        filter_params["submission_date"] = submission_date.isoformat()
+        filter_params["submission_comparison"] = comparison
+        # The current version can be a draft even when an earlier version was submitted for this regulation.
+        latest_submission = (
+            scoped_answers.filter(
+                reference=OuterRef("reference"),
+                procedure_template__regulation_id=OuterRef("procedure_template__regulation_id"),
+                submission_date__isnull=False,
+            )
+            .order_by("-submission_date")
+            .values("submission_date")[:1]
+        )
+        date_lookup = "last_submission__date__lt" if comparison == "before" else "last_submission__date__gt"
+        answers = answers.alias(last_submission=Subquery(latest_submission)).filter(**{date_lookup: submission_date})
+
+    answers = answers.select_related("procedure_template__regulation", "procedure_template__regulator").prefetch_related(
+        "procedure_template__translations",
+        "procedure_template__regulation__translations",
+        "procedure_template__regulator__translations",
+    )
+    if search:
+        search_match = (
+            Q(procedure_template__translations__name__icontains=search)
+            | Q(procedure_template__regulation__translations__label__icontains=search)
+            | Q(procedure_template__regulator__translations__name__icontains=search)
+            | Q(reference__icontains=search)
+        )
+        if company is None:
+            search_match |= Q(company__name__icontains=search) | Q(company_name__icontains=search)
+        answers = answers.filter(search_match).distinct()
+
+    dashboard_options: dict[str, object]
+    if company:
+        dashboard_options = {
+            "dashboard_url_name": "selfregistration",
+            "regulations": procedure_regulations(company),
+            "creation_token": signing.dumps(str(uuid4()), salt=f"selfregistration.create.{company.pk}.{request.session.session_key}"),
+        }
+    else:
+        answers = answers.select_related("company")
+        group_counts: Counter[str] = Counter()
+        status_counts = answers.order_by().values("status").annotate(total=Count("pk", distinct=True))
+        for row in status_counts:
+            tone, _icon = STATUS_APPEARANCES.get(row["status"], ("", ""))
+            group_counts[tone] += row["total"]
+        groups = [
+            ("", _("All")),
+            ("review", _("To review")),
+            ("action", _("Operator side")),
+            ("update", _("Update")),
+            ("passed", _("Up to date")),
+        ]
+        selected_group = request.GET.get("group", "")
+        status_groups = []
+        for key, label in groups:
+            params = filter_params.copy()
+            if search:
+                params["search"] = search
+            if key:
+                params["group"] = key
+            status_groups.append((key, label, group_counts[key], params.urlencode()))
+        if selected_group and any(key == selected_group for key, _label in groups):
+            filter_params["group"] = selected_group
+            answers = answers.filter(
+                status__in=[status for status, appearance in STATUS_APPEARANCES.items() if appearance[0] == selected_group]
+            )
+        dashboard_options = {
+            "dashboard_url_name": "selfregistration_regulator_dashboard",
+            "status_groups": status_groups,
+            "selected_group": filter_params.get("group", ""),
+        }
+    return render(
+        request,
+        template_name,
+        {
+            "answers": answers,
+            "answer_rows": [(answer, *STATUS_APPEARANCES.get(answer.status, ("", ""))) for answer in answers],
+            "search": search,
+            "selected_statuses": selected_statuses,
+            "filter_params": filter_params,
+            "filter_choices": filter_choices,
+            "status_choices": ProcedureTemplateAnswer.Status.choices,
+            "legend_columns": (STATUS_LEGEND[:3], STATUS_LEGEND[3:]),
+            **dashboard_options,
+        },
+    )
 
 
 def procedure_regulations(company: Company) -> list[tuple[str, list[ProcedureTemplate]]]:

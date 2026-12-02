@@ -12,7 +12,10 @@ The lists, forms, language tabs and the icons beside the drop-downs work as desc
 :doc:`/administration/platform-admin/governance`.
 
 When the platform administrator enables **Self-registration** for your role and regulator, its menu link
-opens the administration section. Each **Template** has its own regulatory scope and questionnaire. Choose the
+opens the regulator dashboard. It shows the latest visible procedures for your regulator, with
+search and filters. **Register data** opens a separate page reserved for the future register.
+Use **Settings** to reach the Self-registration administration section. Each **Template** has its own
+regulatory scope and questionnaire. Choose the
 regulator and regulation when creating it. The **Creation date** and **Last update** are set automatically, and
 **Last update** identifies the edition. Enter the initial delay in days and, when applicable, a periodic update interval.
 Use the two lists in **Sectors** to move sectors between the available and selected lists.

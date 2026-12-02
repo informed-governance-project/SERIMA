@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Regulators with access to Self-registration have a dashboard for their procedures and a separate Register data page.
 - Operator users with access to Self-registration land on its dashboard by default. Operator administrators open it from the homepage module chooser. **New procedure** lets operators choose a regulation and an available procedure and shows the entity name and registered address from their operator record.
 - New self-registration procedures display the selected template’s pages in order, keep answers during navigation, validate required fields and show a confirmation summary. Templates that require signing open a separate signature step.
 - The Self-registration dashboard opens a regulation and procedure picker. Starting a procedure creates a versioned draft for the active operator and lists it in the dashboard.

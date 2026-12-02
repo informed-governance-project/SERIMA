@@ -156,9 +156,14 @@ def sitemap(request):
                 modules[_("Reporting")] = reporting_pages
 
             if type_module == "selfregistration":
-                modules[_("Self-registration")] = [
-                    {"name": _("Overview") if is_user_operator(user) else _("Administration"), "url": reverse("selfregistration")}
-                ]
+                if is_user_operator(user):
+                    modules[_("Self-registration")] = [{"name": _("Overview"), "url": reverse("selfregistration")}]
+                else:
+                    modules[_("Self-registration")] = [
+                        {"name": _("Register data"), "url": reverse("selfregistration_register_data")},
+                        {"name": _("Dashboard"), "url": reverse("selfregistration_regulator_dashboard")},
+                        {"name": _("Administration"), "url": reverse("admin:app_list", args=["selfregistration"])},
+                    ]
 
     context = {"modules": modules}
     return render(request, "home/sitemap.html", context)
