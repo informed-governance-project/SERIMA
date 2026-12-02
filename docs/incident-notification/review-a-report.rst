@@ -122,7 +122,9 @@ every operator for a regulator administrator, and the operators of their sectors
 of that user first. If you choose an operator they do not belong to, a red warning says that they will lose access
 to the incident, unless they have no operator yet: an account that belongs to no operator keeps seeing the incidents
 it notified. To keep their access, attach them to that operator before assigning the incident.
-The assignment is recorded in the access log.
+The assignment is recorded in the access log, and it is final: nobody can change it afterwards, so check
+the operator's written request before confirming. See :ref:`incident-assignment` for who sees the incident
+once it is assigned.
 To find these incidents, use the **Operator assignment** filter of the :doc:`dashboard`.
 
 .. figure:: /_static/images/incident-notification/workflow-regulator-14.png

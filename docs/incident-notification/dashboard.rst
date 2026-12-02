@@ -233,6 +233,34 @@ on its left and a **To assign** badge under its status.
    :alt: Assignment pop-up with the declared legal entity, the chosen operator, the mismatch warning and who will get access
    :target: ../_static/images/incident-notification/dashboard-09.png
 
-Once assigned, the incident belongs to that operator: all its users see it, and it cannot be assigned again.
-The assignment appears in the access log with the action **ASSIGN** followed by the name of the operator.
-To be attached to an operator you do not belong to yet, contact the regulator using **Contact** at the top right of the screen.
+Once assigned, the incident belongs to that operator. Access to it changes as follows:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 35 35
+
+   * - Who
+     - Before the assignment
+     - After the assignment
+   * - The users of the chosen operator
+     - Do not see it.
+     - See it and work on its reports while that operator is selected at login.
+   * - You, if you belong to the chosen operator
+     - See it whichever operator you selected at login.
+     - See it only while that operator is selected at login.
+   * - You, if a regulator assigned it to an operator you do not belong to
+     - See it.
+     - No longer see it, nor its reports, unless your account belongs to no operator yet.
+   * - The regulator and the observers its rules forward incidents to
+     - See it.
+     - See it, as before.
+
+.. important::
+
+   An assignment is final: nobody can change it afterwards, not even the regulator.
+   Check the declared legal entity and the operator before you click **Confirm assignment**.
+
+If you belong to several operators, select the one you assigned the incident to when you log in, or the incident
+will not be in your list. The assignment appears in the access log with the action **ASSIGN** followed by the name
+of the operator. To be attached to an operator you do not belong to yet, contact the regulator using **Contact**
+at the top right of the screen.
