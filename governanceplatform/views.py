@@ -35,6 +35,7 @@ from .globals import CLIENT_PREFERENCE_ASPECTS, LIST_PREFERENCE_PAGES
 from .helpers import (
     celery_health_check,
     clean_client_preference,
+    is_user_operator,
     is_user_regulator,
     render_error_messages,
     set_preference,
@@ -48,6 +49,9 @@ if TYPE_CHECKING:
 @login_required
 @check_user_is_correct
 def index(request):
+    user = request.user
+    if user.is_operator() and not user.in_group("OperatorAdmin") and "selfregistration" in user.get_module_permissions():
+        return redirect("selfregistration")
     return render(request, "home/index.html")
 
 
@@ -152,7 +156,9 @@ def sitemap(request):
                 modules[_("Reporting")] = reporting_pages
 
             if type_module == "selfregistration":
-                modules[_("Self-registration")] = [{"name": _("Administration"), "url": reverse("selfregistration")}]
+                modules[_("Self-registration")] = [
+                    {"name": _("Overview") if is_user_operator(user) else _("Administration"), "url": reverse("selfregistration")}
+                ]
 
     context = {"modules": modules}
     return render(request, "home/sitemap.html", context)

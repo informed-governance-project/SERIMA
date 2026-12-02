@@ -157,16 +157,17 @@ Access is checked in two steps, in this order:
 
    - Security objectives: RegulatorAdmin, RegulatorUser, OperatorAdmin, OperatorUser.
    - Reporting: RegulatorAdmin, RegulatorUser.
-   - Self-registration: RegulatorAdmin.
+   - Self-registration: RegulatorAdmin, OperatorAdmin, OperatorUser.
 
    Any other role is refused when you save, with the message *These roles cannot access this functionality*.
 
 2. **By regulator.** Regulator accounts also need the functionality chosen on their regulator
    (see `Create a regulator`_). Operators have no such setting: their role is enough.
 
-To enable Self-registration, add a functionality of type **Self-registration**, select
-**RegulatorAdmin** in **Roles**, and assign the functionality to the regulators that need it.
-The module menu opens the Self-registration administration section.
+To enable Self-registration, add a functionality of type **Self-registration** and select
+the roles that need it. For **RegulatorAdmin**, also assign it to the relevant regulators.
+The module menu opens the administration section for regulator administrators and the dashboard
+for operators.
 
 If a role is not chosen, the regulator setting is not checked: the module stays hidden from the menu
 and its pages return a "not found" error. A new functionality has no role chosen, so nobody can use it

@@ -1,0 +1,179 @@
+import json
+from dataclasses import dataclass, field
+from typing import cast
+
+from django import forms
+from django.db.models import Prefetch, Q
+from django.http import QueryDict
+from django.utils import formats
+from django.utils.translation import gettext_lazy as _
+from django_countries import countries
+from phonenumber_field.formfields import PhoneNumberField
+
+from incidents.globals import REGIONAL_AREA
+
+from .models import PageInTemplate, ProcedureTemplateQuestion, ProcedureTemplateQuestionPlacement
+
+
+@dataclass
+class QuestionInput:
+    fields: list[forms.BoundField]
+    visible: bool
+    conditions: str = ""
+    mandatory: bool = False
+
+
+@dataclass
+class PageSection:
+    rows: list[list[QuestionInput]] = field(default_factory=list)
+    key: str = ""
+    title: str = ""
+    minimum: int = 0
+    maximum: int = 0
+    visible: bool = True
+    conditions: str = ""
+
+
+class ProcedurePageForm(forms.Form):
+    def __init__(self, page: PageInTemplate, data: QueryDict | None = None, counts: dict[str, int] | None = None):
+        self.answers = data.copy() if data is not None else QueryDict()
+        super().__init__(data=self.answers if data is not None else None, use_required_attribute=False)
+        self.sections: list[PageSection] = []
+        self.counts: dict[str, int] = {}
+        self.active_fields: list[str] = []
+        self.group_members: dict[str, tuple[str, int]] = {}
+
+        child_placements = ProcedureTemplateQuestionPlacement.objects.select_related("question").prefetch_related(
+            "question__translations", "question__choices__translations"
+        )
+        placements = page.placements.select_related("question", "question_group").prefetch_related(
+            "question__translations",
+            "question__choices__translations",
+            "question_group__translations",
+            Prefetch("question_group__questions", queryset=child_placements),
+        )
+        rules: dict[int, list[tuple[str, str, bool]]] = {}
+        for target, position, in_group, choice in page.template_version.conditional_questions.filter(
+            Q(trigger_question__page=page) | Q(trigger_question__parent_group__placement__page=page)
+        ).values_list("target_id", "trigger_question__position", "trigger_question__parent_group_id", "trigger_choice__reference"):
+            rules.setdefault(target, []).append((f"question-{position}", str(choice), in_group is not None))
+
+        def display(placement, prefix=""):
+            if not placement.is_conditional:
+                return True, ""
+            triggers = [(f"{prefix if in_group else ''}{name}", choice) for name, choice, in_group in rules.get(placement.pk, ())]
+            visible = data is not None and any(choice in data.getlist(name) for name, choice in triggers)
+            return visible, json.dumps(triggers)
+
+        for placement in placements:
+            visible, conditions = display(placement)
+            group = placement.question_group
+            if group is None:
+                self.sections.append(PageSection(rows=[[self._add_question(placement, "", visible, conditions)]]))
+                continue
+
+            key = f"group-{placement.position}"
+            count = max(group.min_occurrences, min(group.max_occurrences, (counts or {}).get(key, group.min_occurrences)))
+            self.counts[key] = count
+            section = PageSection(
+                key=key,
+                title=str(group),
+                minimum=group.min_occurrences,
+                maximum=group.max_occurrences,
+                visible=visible,
+                conditions=conditions,
+            )
+            questions = list(group.questions.all())
+            for index in range(count):
+                row = []
+                prefix = f"{key}-{index + 1}-"
+                for child in questions:
+                    child_visible, child_conditions = display(child, prefix)
+                    item = self._add_question(child, prefix, visible and child_visible, child_conditions)
+                    for bound_field in item.fields:
+                        self.group_members[bound_field.name] = (section.title, index + 1)
+                    row.append(item)
+                section.rows.append(row)
+            self.sections.append(section)
+
+    def _add_question(self, placement, prefix, visible, conditions):
+        question = placement.question
+        kind = ProcedureTemplateQuestion.Kind
+        field_types = {
+            kind.TEXT: forms.CharField,
+            kind.INTEGER: forms.IntegerField,
+            kind.EMAIL: forms.EmailField,
+            kind.PHONE: PhoneNumberField,
+            kind.DATE: forms.DateField,
+            kind.COUNTRY: forms.ChoiceField,
+            kind.REGION: forms.ChoiceField,
+            kind.SINGLE_CHOICE: forms.ChoiceField,
+            kind.SINGLE_WITH_COMMENT: forms.ChoiceField,
+            kind.MULTIPLE_CHOICE: forms.MultipleChoiceField,
+            kind.MULTIPLE_WITH_COMMENT: forms.MultipleChoiceField,
+        }
+        name = f"{prefix}question-{placement.position}"
+        options = {
+            "label": question.safe_translation_getter("label", any_language=True),
+            "help_text": question.safe_translation_getter("help_text", default=""),
+            "required": visible and placement.mandatory,
+        }
+        if question.question_type in question.CHOICE_TYPES:
+            choices = [(str(choice.reference), str(choice)) for choice in question.choices.all()]
+            options["choices"] = (
+                choices
+                if question.question_type in (kind.MULTIPLE_CHOICE, kind.MULTIPLE_WITH_COMMENT)
+                else [("", _("Select an answer")), *choices]
+            )
+        elif question.question_type in (kind.COUNTRY, kind.REGION):
+            options["choices"] = [("", _("Select an answer")), *(countries if question.question_type == kind.COUNTRY else REGIONAL_AREA)]
+        elif question.question_type == kind.DATE:
+            options.update(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), input_formats=["%Y-%m-%d"])
+        elif question.question_type == kind.TEXT:
+            options.update(widget=forms.Textarea(attrs={"rows": 3}), max_length=4000)
+
+        self.fields[name] = field_types[question.question_type](**options)
+        if placement.mandatory:
+            self.fields[name].widget.attrs["aria-required"] = "true"
+        names = [name]
+        if question.question_type in (kind.SINGLE_WITH_COMMENT, kind.MULTIPLE_WITH_COMMENT):
+            comment = f"{name}-comment"
+            self.fields[comment] = forms.CharField(
+                label=_("Comment on %(question)s") % {"question": options["label"]},
+                required=False,
+                max_length=4000,
+                widget=forms.Textarea(attrs={"rows": 2}),
+            )
+            names.append(comment)
+        if visible:
+            self.active_fields.extend(names)
+        elif self.is_bound:
+            for field_name in names:
+                self.answers.pop(field_name, None)
+
+        return QuestionInput(
+            fields=[self[field_name] for field_name in names],
+            visible=visible,
+            conditions=conditions,
+            mandatory=placement.mandatory,
+        )
+
+    def draft_answers(self) -> dict[str, list[str]]:
+        return {name: self.answers.getlist(name) for name in self.active_fields if name in self.answers}
+
+    def summary(self) -> list[tuple[str, str]]:
+        rows = []
+        for name in self.active_fields:
+            value = self.cleaned_data[name]
+            if value is None or value == "" or value == []:
+                continue
+            form_field = self.fields[name]
+            if isinstance(form_field, forms.ChoiceField):
+                choices = dict(cast("list[tuple[str, str]]", form_field.choices))
+                value = ", ".join(str(choices[item]) for item in value) if isinstance(value, list) else str(choices[value])
+            label = str(form_field.label)
+            if name in self.group_members:
+                group, number = self.group_members[name]
+                label = _("%(group)s %(number)s — %(label)s") % {"group": group, "number": number, "label": label}
+            rows.append((label, str(formats.localize(value))))
+        return rows

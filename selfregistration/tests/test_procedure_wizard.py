@@ -1,0 +1,266 @@
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from governanceplatform.models import Company, CompanyUser, Functionality, Regulation, Regulator, Sector, User
+from selfregistration.models import (
+    PageInTemplate,
+    ProcedureTemplate,
+    ProcedureTemplateAnswer,
+    ProcedureTemplateConditionalQuestion,
+    ProcedureTemplatePage,
+    ProcedureTemplateQuestion,
+    ProcedureTemplateQuestionGroup,
+    ProcedureTemplateQuestionPlacement,
+)
+
+
+@pytest.fixture
+def wizard(db, otp_client):
+    user = User.objects.create(
+        email="operator-sr@example.test", email_verified=True, accepted_terms=True, accepted_terms_date=timezone.now()
+    )
+    company = Company.objects.create(identifier="WIZARD", name="Wizard Operator", address="10 Example Street")
+    CompanyUser.objects.create(user=user, company=company, approved=True)
+    functionality = Functionality.objects.create(type="selfregistration", name="Self-registration")
+    functionality.roles.set(user.groups.all())
+    regulator = Regulator.objects.create(name="Regulator")
+    regulation = Regulation.objects.create(label="NIS2")
+    procedure = ProcedureTemplate.objects.create(
+        name="NIS2 procedure", regulation=regulation, regulator=regulator, state=ProcedureTemplate.State.PUBLISHED, signature_required=False
+    )
+    first, second = [
+        PageInTemplate.objects.create(
+            template_version=procedure, category=ProcedureTemplatePage.objects.create(owner=regulator, title=title), position=position
+        )
+        for position, title in enumerate(["Entity identification", "Activities and Scope"], start=1)
+    ]
+    ProcedureTemplateQuestionPlacement.objects.create(
+        page=first, question=ProcedureTemplateQuestion.objects.create(owner=regulator, label="Entity number"), position=1
+    )
+    ProcedureTemplateQuestionPlacement.objects.create(
+        page=second,
+        question=ProcedureTemplateQuestion.objects.create(
+            owner=regulator, label="Contact email", question_type=ProcedureTemplateQuestion.Kind.EMAIL
+        ),
+        position=1,
+    )
+    client = otp_client(user)
+    url = reverse("selfregistration_new_procedure")
+    return client, url, procedure, first, second
+
+
+def advance(client, response, action="next", **answers):
+    return client.post(response.request["PATH_INFO"], {"draft": response.context["draft"], "action": action, **answers})
+
+
+def choose(client, url, procedure):
+    token = client.get(url).context["creation_token"]
+    response = client.post(url, {"creation_token": token, "regulation": procedure.reference, "procedure": procedure.reference}, follow=True)
+    assert response.status_code == 200
+    return advance(client, response)
+
+
+def test_required_page_answers_are_retained_and_summarized(wizard):
+    client, url, procedure, first, second = wizard
+    response = choose(client, url, procedure)
+    assert response.context["navigation_steps"] == ["Procedure information", str(first.category), str(second.category), "Confirmation"]
+
+    response = advance(client, response, action="go:3")
+    assert response.context["step"] == 1
+    response = advance(client, response)
+    assert response.context["form"].has_error("question-1", "required")
+    response = advance(client, response, **{"question-1": "ABC-12"})
+    response = advance(client, response, **{"question-1": "invalid"})
+    assert response.context["form"].has_error("question-1", "invalid")
+    response = advance(client, response, **{"question-1": "contact@example.test"})
+    assert response.context["step"] == response.context["confirmation_step"]
+    assert response.context["summary"] == [
+        (first.category, [("Entity number", "ABC-12")]),
+        (second.category, [("Contact email", "contact@example.test")]),
+    ]
+    assert b"Submit procedure" in response.content
+    assert "ABC-12" not in repr(dict(client.session))
+    assert "no-store" in response.headers["Cache-Control"]
+    response = advance(client, response, action="submit")
+    assert b"Procedure submission is not yet available" in response.content
+
+
+def test_signature_is_a_separate_step_after_confirmation(wizard):
+    client, url, procedure, _, _ = wizard
+    procedure.signature_required = True
+    procedure.save(update_fields=["signature_required"])
+    response = choose(client, url, procedure)
+    assert response.context["navigation_steps"][-1] == "Signature"
+    response = advance(client, response, **{"question-1": "ABC"})
+    response = advance(client, response, **{"question-1": "contact@example.test"})
+    assert b"Submit procedure" not in response.content
+    assert b'value="signature"' in response.content
+    response = advance(client, response, action="signature")
+    assert response.context["step"] == response.context["confirmation_step"] + 1
+    assert b"Signing is not yet available" in response.content
+
+
+def test_step_menu_reopens_a_visited_page_with_validation(wizard):
+    client, url, procedure, _, _ = wizard
+    response = choose(client, url, procedure)
+    response = advance(client, response, **{"question-1": "ABC"})
+    response = advance(client, response, action="go:1", **{"question-1": "contact@example.test"})
+    assert response.context["form"]["question-1"].value() == "ABC"
+    assert b'value="go:2"' in response.content
+    response = advance(client, response, action="go:2")
+    assert response.context["step"] == 1
+    assert response.context["form"].has_error("question-1", "required")
+    response = advance(client, response, action="go:2", **{"question-1": "ABC"})
+    assert response.context["step"] == 2
+    assert response.context["form"]["question-1"].value() == "contact@example.test"
+
+
+def test_tampered_draft_and_mismatched_selection_are_rejected(wizard):
+    client, url, procedure, _, _ = wizard
+    response = client.get(url)
+    invalid = client.post(url, {"creation_token": f"{response.context['creation_token']}x"})
+    assert invalid.status_code == 400
+    other = ProcedureTemplate.objects.create(
+        name="Other procedure",
+        regulator=procedure.regulator,
+        regulation=Regulation.objects.create(label="Other regulation"),
+        state=ProcedureTemplate.State.PUBLISHED,
+    )
+    response = client.get(url)
+    assert b"Other regulation" in response.content
+    response = client.post(
+        url, {"creation_token": response.context["creation_token"], "regulation": other.reference, "procedure": procedure.reference}
+    )
+    assert response.status_code == 400
+    assert response.context["error"]
+    assert not ProcedureTemplateAnswer.objects.exists()
+    response = choose(client, url, procedure)
+    invalid = client.post(response.request["PATH_INFO"], {"draft": f"{response.context['draft']}x", "action": "next"})
+    assert invalid.status_code == 400
+
+
+def test_popup_creates_one_version_and_dashboard_is_scoped_to_active_operator(wizard):
+    client, url, procedure, _, _ = wizard
+    dashboard = reverse("selfregistration")
+    response = client.get(dashboard)
+    assert b'data-bs-target="#sr-new-procedure"' in response.content
+    assert b"Start procedure" in response.content
+    assert not ProcedureTemplateAnswer.objects.exists()
+
+    data = {"creation_token": response.context["creation_token"], "regulation": procedure.reference, "procedure": procedure.reference}
+    created = client.post(url, data)
+    assert created.status_code == 302
+    assert client.post(url, data).url == created.url
+    answer = ProcedureTemplateAnswer.objects.get()
+    assert answer.procedure_template == procedure
+    assert answer.status == ProcedureTemplateAnswer.Status.UNSUBMITTED
+    assert answer.company.name == answer.company_name == "Wizard Operator"
+    assert answer.created_by.email == answer.creator_name == "operator-sr@example.test"
+    assert answer.creation_date <= answer.last_update
+    details = client.get(created.url)
+    assert b'value="NIS2" readonly' in details.content
+    assert b'value="10 Example Street"' in details.content
+
+    newer = ProcedureTemplateAnswer.objects.create(
+        reference=answer.reference, company=answer.company, procedure_template=procedure, status=ProcedureTemplateAnswer.Status.PASSED
+    )
+    ProcedureTemplateAnswer.objects.filter(pk=answer.pk).update(creation_date=newer.creation_date, last_update=timezone.now())
+    foreign = ProcedureTemplateAnswer.objects.create(
+        company=Company.objects.create(name="Another Operator", identifier="OTHER"),
+        procedure_template=procedure,
+    )
+    response = client.get(dashboard, {"search": "NIS2", "status": "PASSED"})
+    assert list(response.context["answers"]) == [newer]
+    assert b'data-bs-target="#sr-status-legend"' in response.content
+    assert b"Update required" in response.content
+    assert not client.get(dashboard, {"status": "UNSUBMITTED"}).context["answers"]
+    assert not client.get(dashboard, {"search": "missing"}).context["answers"]
+    assert client.get(reverse("selfregistration_procedure", args=[foreign.public_id])).status_code == 404
+
+    procedure.state = ProcedureTemplate.State.ARCHIVED
+    procedure.save(update_fields=["state"])
+    assert client.get(created.url).status_code == 200
+
+
+def test_conditional_group_answers_are_required_only_when_shown(wizard):
+    client, url, procedure, first, _ = wizard
+    question = ProcedureTemplateQuestion.objects.create(
+        owner=procedure.regulator, label="Provide contacts?", question_type=ProcedureTemplateQuestion.Kind.SINGLE_CHOICE
+    )
+    yes = question.choices.create(label="Yes", position=1)
+    no = question.choices.create(label="No", position=2)
+    trigger = ProcedureTemplateQuestionPlacement.objects.create(page=first, question=question, position=2)
+    group = ProcedureTemplateQuestionGroup.objects.create(owner=procedure.regulator, title="Contacts", max_occurrences=2)
+    target = ProcedureTemplateQuestionPlacement.objects.create(page=first, question_group=group, position=3, is_conditional=True)
+    ProcedureTemplateConditionalQuestion.objects.create(
+        template_version=procedure, trigger_question=trigger, trigger_choice=yes, target=target
+    )
+    ProcedureTemplateQuestionPlacement.objects.create(
+        parent_group=group, question=ProcedureTemplateQuestion.objects.create(owner=procedure.regulator, label="Name"), position=1
+    )
+    response = choose(client, url, procedure)
+    answers = {"question-1": "ABC", "question-2": yes.reference}
+    response = advance(client, response, action="add:group-3", **answers)
+    response = advance(client, response, **(answers | {"group-3-1-question-1": "Alice"}))
+    assert response.context["form"].has_error("group-3-2-question-1", "required")
+    response = advance(client, response, **(answers | {"question-2": no.reference, "group-3-1-question-1": "Alice"}))
+    response = advance(client, response, **{"question-1": "contact@example.test"})
+    assert response.context["summary"][0][1] == [("Entity number", "ABC"), ("Provide contacts?", "No")]
+
+
+def test_dashboard_filters_combine_with_search_and_multiple_statuses(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    telecom = Sector.objects.create(acronym="TEL", name="Telecom")
+    energy = Sector.objects.create(acronym="ENE", name="Energy")
+    company.sectors.set([telecom, energy])
+    procedure.sectors.add(telecom)
+    other = ProcedureTemplate.objects.create(
+        name="Other procedure",
+        regulation=Regulation.objects.create(label="Other regulation"),
+        regulator=Regulator.objects.create(name="Other regulator"),
+    )
+    other.sectors.add(energy)
+    passed = ProcedureTemplateAnswer.objects.create(
+        company=company, procedure_template=procedure, status=ProcedureTemplateAnswer.Status.PASSED
+    )
+    under_review = ProcedureTemplateAnswer.objects.create(
+        company=company, procedure_template=procedure, status=ProcedureTemplateAnswer.Status.UNDER_REVIEW
+    )
+    unrelated = ProcedureTemplateAnswer.objects.create(
+        company=company, procedure_template=other, status=ProcedureTemplateAnswer.Status.PASSED
+    )
+
+    dashboard = reverse("selfregistration")
+    for field in ("regulation", "regulator"):
+        assert list(client.get(dashboard, {field: str(other.reference)}).context["answers"]) == [unrelated]
+    assert list(client.get(dashboard, {"sector": "ENE"}).context["answers"]) == [unrelated]
+    response = client.get(
+        dashboard,
+        {"search": "NIS2", "regulation": str(procedure.reference), "sector": "TEL", "status": ["PASSED", "UNDER_REVIEW"]},
+    )
+    assert set(response.context["answers"]) == {passed, under_review}
+    assert response.context["filter_params"].getlist("status") == ["PASSED", "UNDER_REVIEW"]
+    assert not client.get(dashboard, {"regulator": str(other.reference), "sector": "TEL"}).context["answers"]
+
+
+def test_submission_filter_uses_latest_submission_even_when_latest_version_is_a_draft(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    now = timezone.now()
+    earlier = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure, submission_date=now - timedelta(days=8))
+    ProcedureTemplateAnswer.objects.create(
+        company=company, procedure_template=procedure, reference=earlier.reference, submission_date=now - timedelta(days=2)
+    )
+    current = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure, reference=earlier.reference)
+    ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure)
+
+    dashboard = reverse("selfregistration")
+    date_filter = {"regulation": str(procedure.reference), "submission_date": timezone.localdate(now - timedelta(days=4)).isoformat()}
+    assert not client.get(dashboard, date_filter | {"submission_comparison": "before"}).context["answers"]
+    assert list(client.get(dashboard, date_filter | {"submission_comparison": "after"}).context["answers"]) == [current]
+    date_filter["submission_date"] = timezone.localdate(now).isoformat()
+    assert list(client.get(dashboard, date_filter).context["answers"]) == [current]

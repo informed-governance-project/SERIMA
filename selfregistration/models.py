@@ -65,6 +65,46 @@ class ProcedureTemplate(TranslatableModel):
         ]
 
 
+class ProcedureTemplateAnswer(models.Model):
+    """One version of an operator's procedure, pinned to its questionnaire edition."""
+
+    class Status(models.TextChoices):
+        UNSUBMITTED = "UNSUBMITTED", _("Unsubmitted")
+        UNDER_REVIEW = "UNDER_REVIEW", _("Under review")
+        LATE_SUBMISSION = "LATE_SUBMISSION", _("Late submission")
+        DEREGISTRATION_REQUESTED = "DEREGISTRATION_REQUESTED", _("Deregistration requested")
+        PASSED = "PASSED", _("Passed")
+        DEREGISTERED = "DEREGISTERED", _("Deregistered")
+        SUBMISSION_OVERDUE = "SUBMISSION_OVERDUE", _("Submission overdue")
+        REFUSED = "REFUSED", _("Refused")
+        REVISION_REQUIRED = "REVISION_REQUIRED", _("Revision required")
+        REVISION_OVERDUE = "REVISION_OVERDUE", _("Revision overdue")
+        DEREGISTERED_REFUSED = "DEREGISTERED_REFUSED", _("Deregistration refused")
+        UPDATE_OVERDUE = "UPDATE_OVERDUE", _("Update overdue")
+        UPDATE_REQUIRED = "UPDATE_REQUIRED", _("Update required")
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    reference = models.UUIDField(default=uuid.uuid4, editable=False)
+    procedure_template = models.ForeignKey(ProcedureTemplate, on_delete=models.PROTECT, related_name="procedure_answers")
+    company = models.ForeignKey("governanceplatform.Company", on_delete=models.SET_NULL, null=True, related_name="procedure_answers")
+    status = models.CharField(max_length=24, choices=Status, default=Status.UNSUBMITTED)
+    creation_date = models.DateTimeField(auto_now_add=True)
+    submission_date = models.DateTimeField(null=True, blank=True, db_index=True, verbose_name=_("Submission date"))
+    last_update = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey("governanceplatform.User", on_delete=models.SET_NULL, null=True)
+    creator_name = models.CharField(max_length=255)
+    company_name = models.CharField(max_length=64)
+
+    def __str__(self) -> str:
+        return str(self.reference)
+
+    class Meta:
+        verbose_name = _("procedure answer")
+        verbose_name_plural = _("procedure answers")
+        ordering = ["-last_update", "-pk"]
+        indexes = [models.Index(fields=["company", "reference", "-creation_date", "-id"], name="sr_answer_latest_idx")]
+
+
 class ProcedureTemplatePage(TranslatableModel):
     """Provides a reusable page title and description for a regulator's forms."""
 

@@ -5,8 +5,9 @@ from django.urls import reverse
 
 from governanceplatform.context_processors import user_modules
 from governanceplatform.globals import FUNCTIONALITIES, FUNCTIONALITY_ELIGIBLE_ROLES
-from governanceplatform.models import CompanyUser, Functionality, Observer, ObserverUser, User
+from governanceplatform.models import CompanyUser, Functionality, Observer, ObserverUser, Regulation, Regulator, Sector, User
 from governanceplatform.permissions import GROUP_PERMISSIONS
+from selfregistration.models import ProcedureTemplate
 
 # The shared fixture enables every eligible role on both functionalities, and only REG1 has SO.
 
@@ -84,6 +85,88 @@ def test_operator_with_role_disabled_is_refused(otp_client, populate_db):
     client = otp_client(get_user("opuser@com1.lu"))
 
     assert client.get(reverse("securityobjectives")).status_code == 404
+
+
+@pytest.mark.django_db
+def test_operator_user_home_opens_selfregistration_dashboard(otp_client, populate_db):
+    user = get_user("opuser@com1.lu")
+    functionality, _ = Functionality.objects.get_or_create(type="selfregistration", defaults={"name": "Self-registration"})
+    functionality.roles.set(user.groups.all())
+    client = otp_client(user)
+    url = reverse("selfregistration")
+
+    assert client.get(reverse("index")).url == url
+    response = client.get(url, {"search": "example"})
+    assert response.status_code == 200
+    assert "selfregistration/operator_dashboard.html" in [template.name for template in response.templates]
+    assert b'value="example"' in response.content
+    assert f'href="{reverse("selfregistration_new_procedure")}"'.encode() in response.content
+
+
+@pytest.mark.django_db
+def test_operator_admin_home_offers_module_choice(otp_client, operator_admin_with_pending_link):
+    user = operator_admin_with_pending_link["operator_admin"]
+    functionality, _ = Functionality.objects.get_or_create(type="selfregistration", defaults={"name": "Self-registration"})
+    functionality.roles.set(user.groups.all())
+    client = otp_client(user)
+
+    response = client.get(reverse("index"))
+    assert response.status_code == 200
+    assert f'href="{reverse("incidents")}"'.encode() in response.content
+    assert f'href="{reverse("selfregistration")}"'.encode() in response.content
+    assert client.get(reverse("selfregistration")).status_code == 200
+
+
+@pytest.mark.django_db
+def test_operator_without_selfregistration_uses_existing_home(otp_client, populate_db):
+    functionality, _ = Functionality.objects.get_or_create(type="selfregistration")
+    functionality.roles.remove(Group.objects.get(name="OperatorUser"))
+    client = otp_client(get_user("opuser@com1.lu"))
+
+    assert client.get(reverse("index")).status_code == 200
+    assert client.get(reverse("selfregistration")).status_code == 404
+    assert client.get(reverse("selfregistration_new_procedure")).status_code == 404
+
+
+@pytest.mark.django_db
+def test_operator_new_procedure_offers_only_eligible_procedures(otp_client, populate_db):
+    user = get_user("opuser@com1.lu")
+    functionality = Functionality.objects.create(type="selfregistration", name="Self-registration")
+    functionality.roles.set(user.groups.all())
+    regulator = Regulator.objects.first()
+    regulator.functionalities.add(functionality)
+
+    nis2 = Regulation.objects.create(label="SR NIS2")
+    nis2.regulators.add(regulator)
+    eligible = ProcedureTemplate.objects.create(
+        name="NIS2 procedure", regulation=nis2, regulator=regulator, state=ProcedureTemplate.State.PUBLISHED
+    )
+    ProcedureTemplate.objects.create(name="Hidden draft", regulation=nis2, regulator=regulator)
+    other = Regulation.objects.create(label="Other SR regulation")
+    other.regulators.add(regulator)
+    sector = Sector.objects.create(acronym="ZSRX", name="Unrelated sector")
+    outside_scope = ProcedureTemplate.objects.create(
+        name="Outside scope", regulation=other, regulator=regulator, state=ProcedureTemplate.State.PUBLISHED
+    )
+    outside_scope.sectors.add(sector)
+
+    response = otp_client(user).get(reverse("selfregistration_new_procedure"))
+    assert response.status_code == 200
+    assert response.context["regulations"] == [("SR NIS2", [eligible])]
+    assert str(eligible.reference).encode() in response.content
+    assert b"NIS2 procedure" in response.content
+    assert b"Hidden draft" not in response.content
+    assert b"Other SR regulation" not in response.content
+
+
+@pytest.mark.django_db
+def test_regulator_admin_cannot_open_operator_new_procedure_page(otp_client, populate_db):
+    user = get_user("regadmin@reg1.lu")
+    functionality = Functionality.objects.create(type="selfregistration", name="Self-registration")
+    functionality.roles.set(user.groups.all())
+    user.regulators.get().functionalities.add(functionality)
+
+    assert otp_client(user).get(reverse("selfregistration_new_procedure")).status_code == 404
 
 
 @pytest.mark.django_db

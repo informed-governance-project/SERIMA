@@ -1,6 +1,28 @@
 The homepage
 ------------
 
+Operator users whose role has access to **Self-registration** land on its dashboard by default after login.
+Operator administrators choose a module from the homepage after login.
+Use **Overview** to return to the dashboard. **New procedure** opens a dialog where you choose a
+regulation and then one of its available procedures. The dialog lists regulations with at least
+one active, published template applicable to the operator's sectors. **Start procedure** creates
+a draft linked to the active operator and opens the questionnaire. The entity name and registered
+address come from that operator's record. The dashboard lists the latest version of each procedure
+and lets you search by reference, procedure, regulator or regulation. Open the **Filter** dialog to narrow
+the list by regulation, last submission date, one or more statuses, sector and regulator. The date
+filter uses the most recent submission of any version of the procedure for its regulation.
+Procedures with no submission date are excluded when a date filter is active. **Reset all**
+clears the filters and keeps your search.
+Use **AZ** to open the status legend.
+
+The procedure's pages appear in the step menu after **Procedure information**. Use **Previous**, **Next**
+or a link to a step you have already reached to review or change your answers. Each data page checks
+its required fields before you can continue. **Cancel** returns to the dashboard. **Confirmation**
+shows the answers by page. It offers **Submit procedure** when no signature is required, or **Next**
+to open the signature step. Signing and submission are not yet
+available. Questionnaire answers stay in the open wizard. Reopening the draft starts a fresh
+questionnaire until answer saving is available.
+
 Parts of the homepage
 ~~~~~~~~~~~~~~~~~~~~~
 

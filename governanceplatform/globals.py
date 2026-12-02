@@ -54,7 +54,7 @@ FUNCTIONALITIES = {
 FUNCTIONALITY_ELIGIBLE_ROLES = {
     "securityobjectives": ["RegulatorAdmin", "RegulatorUser", "OperatorAdmin", "OperatorUser"],
     "reporting": ["RegulatorAdmin", "RegulatorUser"],
-    "selfregistration": ["RegulatorAdmin"],
+    "selfregistration": ["RegulatorAdmin", "OperatorAdmin", "OperatorUser"],
 }
 
 # Modules the read-only API serves, one per viewset `module`. Listed explicitly rather than derived from

@@ -1,14 +1,347 @@
-from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpRequest, HttpResponseRedirect
-from django.shortcuts import redirect
+from typing import TypedDict
+from uuid import UUID, uuid4
 
-from governanceplatform.helpers import user_in_group
-from governanceplatform.models import User
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.core import signing
+from django.db.models import OuterRef, Q, Subquery
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.dateparse import parse_date
+from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
+
+from governanceplatform.decorators import check_user_is_correct
+from governanceplatform.helpers import get_active_company_from_session
+from governanceplatform.models import Company, User
+
+from .dashboard import STATUS_APPEARANCES, STATUS_LEGEND
+from .forms import ProcedurePageForm
+from .models import ProcedureTemplate, ProcedureTemplateAnswer
+
+
+class ProcedureDraft(TypedDict):
+    step: int
+    furthest_step: int
+    answers: dict[str, dict[str, list[str]]]
+    counts: dict[str, dict[str, int]]
 
 
 @login_required
-def index(request: HttpRequest) -> HttpResponseRedirect:
+@check_user_is_correct
+def index(request: HttpRequest) -> HttpResponse:
     user = request.user
-    if not isinstance(user, User) or not user_in_group(user, "RegulatorAdmin") or "selfregistration" not in user.get_module_permissions():
+    if not isinstance(user, User) or "selfregistration" not in user.get_module_permissions():
         raise Http404
-    return redirect("admin:app_list", app_label="selfregistration")
+    if user.is_operator():
+        company = get_active_company_from_session(request)
+        if company is None:
+            raise Http404
+        search = request.GET.get("search", "").strip()
+        selected_statuses = [
+            status for status in dict.fromkeys(request.GET.getlist("status")) if status in ProcedureTemplateAnswer.Status.values
+        ]
+        company_answers = ProcedureTemplateAnswer.objects.filter(company=company)
+        # Pick the latest version before applying filters so an older match cannot replace it.
+        latest_version = company_answers.filter(reference=OuterRef("reference")).order_by("-creation_date", "-pk").values("pk")[:1]
+        answers = company_answers.filter(pk=Subquery(latest_version))
+        filter_templates = (
+            ProcedureTemplate.objects.filter(procedure_answers__in=answers)
+            .select_related("regulation", "regulator")
+            .prefetch_related("regulation__translations", "regulator__translations")
+            .order_by("reference")
+            .distinct()
+        )
+        regulation_options: dict[int, tuple[str, str]] = {}
+        regulator_options: dict[int, tuple[str, str]] = {}
+        # Use a template UUID for each option so filter links don't expose regulator or regulation database IDs.
+        for template in filter_templates:
+            regulation_options.setdefault(template.regulation_id, (str(template.reference), str(template.regulation)))
+            regulator_options.setdefault(template.regulator_id, (str(template.reference), str(template.regulator)))
+
+        filter_params = QueryDict(mutable=True)
+        if selected_statuses:
+            filter_params.setlist("status", selected_statuses)
+            answers = answers.filter(status__in=selected_statuses)
+        filter_choices = {}
+        for field, lookup, options in (
+            ("regulation", "procedure_template__regulation_id", regulation_options),
+            ("regulator", "procedure_template__regulator_id", regulator_options),
+        ):
+            filter_choices[field] = sorted(options.values(), key=lambda option: option[1].casefold())
+            selected = request.GET.get(field, "")
+            relation_id = next((pk for pk, (value, _) in options.items() if value == selected), None)
+            if relation_id is not None:
+                filter_params[field] = selected
+                answers = answers.filter(**{lookup: relation_id})
+
+        company_sectors = list(company.sectors.prefetch_related("translations"))
+        filter_choices["sector"] = sorted(
+            ((sector.acronym, str(sector)) for sector in company_sectors), key=lambda option: option[1].casefold()
+        )
+        sector_acronym = request.GET.get("sector", "")
+        if any(sector.acronym == sector_acronym for sector in company_sectors):
+            filter_params["sector"] = sector_acronym
+            answers = answers.filter(procedure_template__sectors__acronym=sector_acronym)
+
+        try:
+            submission_date = parse_date(request.GET.get("submission_date", ""))
+        except ValueError:
+            submission_date = None
+        comparison = request.GET.get("submission_comparison", "before")
+        if submission_date is not None and comparison in ("before", "after"):
+            filter_params["submission_date"] = submission_date.isoformat()
+            filter_params["submission_comparison"] = comparison
+            # The current version can be a draft even when an earlier version was submitted for this regulation.
+            latest_submission = (
+                company_answers.filter(
+                    reference=OuterRef("reference"),
+                    procedure_template__regulation_id=OuterRef("procedure_template__regulation_id"),
+                    submission_date__isnull=False,
+                )
+                .order_by("-submission_date")
+                .values("submission_date")[:1]
+            )
+            date_lookup = "last_submission__date__lt" if comparison == "before" else "last_submission__date__gt"
+            answers = answers.alias(last_submission=Subquery(latest_submission)).filter(**{date_lookup: submission_date})
+
+        answers = answers.select_related("procedure_template__regulation", "procedure_template__regulator").prefetch_related(
+            "procedure_template__translations",
+            "procedure_template__regulation__translations",
+            "procedure_template__regulator__translations",
+        )
+        if search:
+            answers = answers.filter(
+                Q(procedure_template__translations__name__icontains=search)
+                | Q(procedure_template__regulation__translations__label__icontains=search)
+                | Q(procedure_template__regulator__translations__name__icontains=search)
+                | Q(reference__icontains=search)
+            ).distinct()
+        return render(
+            request,
+            "selfregistration/operator_dashboard.html",
+            {
+                "answers": answers,
+                "answer_rows": [(answer, *STATUS_APPEARANCES.get(answer.status, ("", ""))) for answer in answers],
+                "search": search,
+                "selected_statuses": selected_statuses,
+                "filter_params": filter_params,
+                "filter_choices": filter_choices,
+                "status_choices": ProcedureTemplateAnswer.Status.choices,
+                "legend_columns": (STATUS_LEGEND[:3], STATUS_LEGEND[3:]),
+                "regulations": procedure_regulations(company),
+                "creation_token": signing.dumps(str(uuid4()), salt=f"selfregistration.create.{company.pk}.{request.session.session_key}"),
+            },
+        )
+    if user.in_group("RegulatorAdmin"):
+        return redirect("admin:app_list", app_label="selfregistration")
+    raise Http404
+
+
+def procedure_regulations(company: Company) -> list[tuple[str, list[ProcedureTemplate]]]:
+    # A template with no sector restriction is available to every operator.
+    templates = (
+        ProcedureTemplate.objects.filter(
+            active=True,
+            state=ProcedureTemplate.State.PUBLISHED,
+        )
+        .filter(Q(sectors__isnull=True) | Q(sectors__in=company.sectors.all()))
+        .select_related("regulation", "regulator")
+        .prefetch_related("translations", "regulation__translations", "regulator__translations")
+        .distinct()
+    )
+    grouped: dict[int, tuple[str, list[ProcedureTemplate]]] = {}
+    for candidate in templates:
+        if candidate.regulation_id not in grouped:
+            grouped[candidate.regulation_id] = (str(candidate.regulation), [])
+        grouped[candidate.regulation_id][1].append(candidate)
+    return sorted(grouped.values(), key=lambda entry: entry[0].casefold())
+
+
+def operator_company(request: HttpRequest) -> tuple[User, Company]:
+    user = request.user
+    if not isinstance(user, User) or not user.is_operator() or "selfregistration" not in user.get_module_permissions():
+        raise Http404
+    company = get_active_company_from_session(request)
+    if company is None:
+        raise Http404
+    return user, company
+
+
+@login_required
+@check_user_is_correct
+@require_http_methods(["GET", "HEAD", "POST"])
+@never_cache
+def new_procedure(request: HttpRequest) -> HttpResponse:
+    user, company = operator_company(request)
+    regulations = procedure_regulations(company)
+    salt = f"selfregistration.create.{company.pk}.{request.session.session_key}"
+    selected_regulation = request.POST.get("regulation", "")
+    selected_procedure = request.POST.get("procedure", "")
+    error = ""
+    if request.method == "POST":
+        try:
+            public_id = signing.loads(request.POST.get("creation_token", ""), salt=salt, max_age=settings.SESSION_COOKIE_AGE)
+        except signing.BadSignature:
+            error = _("This form has expired. Select a regulation and procedure again.")
+        else:
+            selected = next(
+                (
+                    candidate
+                    for _, procedures in regulations
+                    if str(procedures[0].reference) == selected_regulation
+                    for candidate in procedures
+                    if str(candidate.reference) == selected_procedure
+                ),
+                None,
+            )
+            if selected is None:
+                error = _("Select a regulation and one of its procedures.")
+            else:
+                # The form token supplies the record ID so retrying the same POST doesn't create another draft.
+                answer, _created = ProcedureTemplateAnswer.objects.get_or_create(
+                    public_id=public_id,
+                    company=company,
+                    defaults={
+                        "procedure_template": selected,
+                        "created_by": user,
+                        "creator_name": (user.get_full_name() or user.email)[:255],
+                        "company_name": company.name,
+                    },
+                )
+                return redirect("selfregistration_procedure", public_id=answer.public_id)
+    return render(
+        request,
+        "selfregistration/start_procedure.html",
+        {
+            "regulations": regulations,
+            "selected_regulation": selected_regulation,
+            "selected_procedure": selected_procedure,
+            "creation_token": signing.dumps(str(uuid4()), salt=salt),
+            "error": error,
+        },
+        status=400 if error else 200,
+    )
+
+
+@login_required
+@check_user_is_correct
+@require_http_methods(["GET", "HEAD", "POST"])
+@never_cache
+def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
+    user, company = operator_company(request)
+    answer = get_object_or_404(
+        ProcedureTemplateAnswer.objects.select_related("procedure_template__regulation", "procedure_template__regulator"),
+        public_id=public_id,
+        company=company,
+    )
+    template = answer.procedure_template
+    # Keep questionnaire answers out of the database for now and bind the signed state to this procedure and session.
+    salt = f"selfregistration.procedure.{answer.public_id}.{user.pk}.{request.session.session_key}"
+    draft: ProcedureDraft = {"step": 0, "furthest_step": 0, "answers": {}, "counts": {}}
+    action = ""
+    if request.method == "POST":
+        try:
+            draft = signing.loads(request.POST.get("draft", ""), salt=salt, max_age=settings.SESSION_COOKIE_AGE)
+        except signing.BadSignature:
+            return HttpResponseBadRequest(_("This draft has expired or is invalid. Open New procedure to start again."))
+        action = request.POST.get("action", "")
+
+    pages = list(template.pages.select_related("category").prefetch_related("category__translations"))
+    step = draft["step"]
+    furthest_step = draft.get("furthest_step", step)
+    form = None
+    error = ""
+    if step == 0 and action == "next":
+        step = 1
+    elif 1 <= step <= len(pages) and request.method == "POST":
+        key = str(step)
+        counts = draft["counts"].get(key, {})
+        form = ProcedurePageForm(pages[step - 1], request.POST, counts)
+        if action.startswith(("add:", "remove:")):
+            operation, group_key = action.split(":", 1)
+            for section in form.sections:
+                if section.key == group_key and section.key and section.visible:
+                    count = form.counts[group_key]
+                    counts = form.counts | {group_key: count + (1 if operation == "add" else -1)}
+                    form = ProcedurePageForm(pages[step - 1], form.answers, counts)
+                    break
+        draft["answers"][key] = form.draft_answers()
+        draft["counts"][key] = form.counts
+        if action == "next" and form.is_valid():
+            step += 1
+            form = None
+
+    confirmation_step = len(pages) + 1
+
+    def saved_form(page_index: int) -> ProcedurePageForm:
+        key = str(page_index)
+        saved = draft["answers"].get(key)
+        data = None
+        if saved is not None:
+            # Rebuild the POST shape so fields with multiple selections keep every value.
+            data = QueryDict(mutable=True)
+            for name, values in saved.items():
+                data.setlist(name, values)
+        return ProcedurePageForm(pages[page_index - 1], data, draft["counts"].get(key))
+
+    if action.startswith("go:"):
+        target = action[3:]
+        if target.isascii() and target.isdigit() and len(target) <= len(str(furthest_step)):
+            destination = int(target)
+            if destination <= furthest_step and destination != step:
+                # Returning is always allowed. A forward jump must check any pages the user edited on the way back.
+                for page_index in range(max(step, 1), min(destination, confirmation_step)):
+                    page_form = saved_form(page_index)
+                    if not page_form.is_bound or not page_form.is_valid():
+                        step, form = page_index, page_form
+                        break
+                else:
+                    step, form = destination, None
+
+    summary = []
+    if step >= confirmation_step:
+        # Confirmation must reflect validated answers from every page, including any page edited after going back.
+        for page_index, page in enumerate(pages, start=1):
+            page_form = saved_form(page_index)
+            if not page_form.is_bound or not page_form.is_valid():
+                step, form = page_index, page_form
+                break
+            summary.append((page.category, page_form.summary()))
+        else:
+            if step == confirmation_step and action == "signature" and template.signature_required:
+                step += 1
+            elif step == confirmation_step and action == "submit" and not template.signature_required:
+                error = _("Procedure submission is not yet available.")
+
+    if 1 <= step <= len(pages) and form is None:
+        form = saved_form(step)
+
+    navigation_steps = [_("Procedure information")]
+    navigation_steps.extend(str(page.category) for page in pages)
+    navigation_steps.append(_("Confirmation"))
+    if template.signature_required:
+        navigation_steps.append(_("Signature"))
+
+    draft["step"] = step
+    draft["furthest_step"] = max(furthest_step, step)
+    return render(
+        request,
+        "selfregistration/new_procedure.html",
+        {
+            "company": company,
+            "procedure": template,
+            "answer": answer,
+            "draft": signing.dumps(draft, salt=salt, compress=True),
+            "step": step,
+            "furthest_step": draft["furthest_step"],
+            "navigation_steps": navigation_steps,
+            "page": pages[step - 1] if 1 <= step <= len(pages) else None,
+            "confirmation_step": confirmation_step,
+            "summary": summary,
+            "form": form,
+            "error": error,
+            "show_form_errors": action != "refresh" and not action.startswith(("add:", "remove:")),
+        },
+    )

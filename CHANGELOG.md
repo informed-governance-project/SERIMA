@@ -11,12 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Operator users with access to Self-registration land on its dashboard by default. Operator administrators open it from the homepage module chooser. **New procedure** lets operators choose a regulation and an available procedure and shows the entity name and registered address from their operator record.
+- New self-registration procedures display the selected template’s pages in order, keep answers during navigation, validate required fields and show a confirmation summary. Templates that require signing open a separate signature step.
+- The Self-registration dashboard opens a regulation and procedure picker. Starting a procedure creates a versioned draft for the active operator and lists it in the dashboard.
 - The incidents API and the JSON sent by the webhook and GPG-encrypted JSON observer connectors now give the `public_id` of each incident and of each of its reports: a random identifier that, unlike the incident reference, is unique across SERIMA instances and names each report version, so a receiving system can match a notification with what it already holds. The API still looks incidents up by their reference (#936)
 - The security objectives API now gives the `public_id` of each declaration, which stays the same from one version of the declaration to the next, like its reference. The API still looks declarations up by their reference (#936)
 - The incident export offers a **Summary** export, with one row per incident and the columns of the incident list, including every report of the workflow with its status (unsubmitted and overdue reports too), beside the **Detailed** export of the report answers (#937)
 
 ### Changed
 
+- Self-registration procedures use the new procedure statuses, and the dashboard identifies the latest version by creation date.
+- The self-registration questionnaire uses the same navigation buttons as incident notification and lets operators revisit reached steps directly from the step menu.
+- The self-registration operator dashboard includes a filter dialog for regulation, last submission date, status, sector and regulator, the status legend and icon-based procedure actions.
 - The addresses of an incident and of an incident report (download of the PDF, review, edition, access log, deletion) now name it by a random identifier instead of its sequential number in the database, which showed how many incidents the platform holds. Existing incidents and reports get their identifier when the platform is updated. Links to an incident saved before the update, such as bookmarks, no longer work; the incident is still found from the list (#936)
 - The addresses of a security objectives declaration (opening, copy, submission, review comment, download of the PDF, access log, deletion) and of a security objectives export now name it by a random identifier instead of its sequential number in the database. Existing declarations get their identifier when the platform is updated. Links to a declaration saved before the update no longer work; the declaration is still found from the list (#936)
 - The addresses of a reporting project (dashboard, edition, copy, deletion, report generation and download, access log), of a company in a project and of a recommendation in a report now name it by a random identifier instead of its sequential number in the database. A project keeps the identifier the API already gave it. Links to a project saved before the update no longer work; the project is still found from the list (#936)
