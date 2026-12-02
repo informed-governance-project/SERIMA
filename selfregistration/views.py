@@ -324,6 +324,12 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
     if template.signature_required:
         navigation_steps.append(_("Signature"))
 
+    primary_action = ""
+    if step < confirmation_step:
+        primary_action = "next"
+    elif step == confirmation_step:
+        primary_action = "signature" if template.signature_required else "submit"
+
     draft["step"] = step
     draft["furthest_step"] = max(furthest_step, step)
     return render(
@@ -335,6 +341,7 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
             "answer": answer,
             "draft": signing.dumps(draft, salt=salt, compress=True),
             "step": step,
+            "primary_action": primary_action,
             "furthest_step": draft["furthest_step"],
             "navigation_steps": navigation_steps,
             "page": pages[step - 1] if 1 <= step <= len(pages) else None,

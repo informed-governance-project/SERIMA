@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import pytest
@@ -52,7 +53,11 @@ def wizard(db, otp_client):
     return client, url, procedure, first, second
 
 
-def advance(client, response, action="next", **answers):
+def advance(client, response, action=None, **answers):
+    if action is None:
+        button = re.search(rb'<button\b(?=[^>]*\bid="sr-wizard-primary")(?=[^>]*\bvalue="([^"]*)")[^>]*>', response.content)
+        assert button is not None
+        action = button[1].decode()
     return client.post(response.request["PATH_INFO"], {"draft": response.context["draft"], "action": action, **answers})
 
 
@@ -84,7 +89,7 @@ def test_required_page_answers_are_retained_and_summarized(wizard):
     assert b"Submit procedure" in response.content
     assert "ABC-12" not in repr(dict(client.session))
     assert "no-store" in response.headers["Cache-Control"]
-    response = advance(client, response, action="submit")
+    response = advance(client, response)
     assert b"Procedure submission is not yet available" in response.content
 
 
@@ -98,7 +103,7 @@ def test_signature_is_a_separate_step_after_confirmation(wizard):
     response = advance(client, response, **{"question-1": "contact@example.test"})
     assert b"Submit procedure" not in response.content
     assert b'value="signature"' in response.content
-    response = advance(client, response, action="signature")
+    response = advance(client, response)
     assert response.context["step"] == response.context["confirmation_step"] + 1
     assert b"Signing is not yet available" in response.content
 
@@ -161,7 +166,7 @@ def test_popup_creates_one_version_and_dashboard_is_scoped_to_active_operator(wi
     assert answer.created_by.email == answer.creator_name == "operator-sr@example.test"
     assert answer.creation_date <= answer.last_update
     details = client.get(created.url)
-    assert b'value="NIS2" readonly' in details.content
+    assert re.search(rb'value="NIS2"\s+readonly\b', details.content)
     assert b'value="10 Example Street"' in details.content
 
     newer = ProcedureTemplateAnswer.objects.create(

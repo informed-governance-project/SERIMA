@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed the **Next** button staying on the same page in the Self-registration questionnaire even when the answers were valid.
 - An Excel export no longer holds a cell longer than Excel accepts, which made Excel repair the file when opening it: a free-text answer over 32,767 characters is cut, ending in …. The CSV export keeps it whole
 - Opening the download address of an incident or security objectives export that is still running or has failed now returns a not-found page instead of a server error, and a failed export no longer leaves its job and partial file behind
 - The multiple-choice drop-down lists (sectors, years, workflows, reports and others) are now announced by screen readers with the name of their field
