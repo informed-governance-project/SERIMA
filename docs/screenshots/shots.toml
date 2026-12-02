@@ -529,9 +529,16 @@ path = "/incidents/?search=NI_W8TQ4KZ2"
 role = "operator_admin"
 fresh = true
 viewport = { width = 1440, height = 530 }
+# The "More options" tooltip stays up after the click and covers the menu.
+hide = [".tooltip"]
+steps = [
+  { action = "click", selector = "tr:has(.assign_incident[data-incident-ref='NI_W8TQ4KZ2']) .custom-icon-more-options" },
+  { action = "wait_for", selector = ".more-actions-dropdown.show" },
+]
 annotate = [
   { selector = "#awaiting-assignment-banner", box = true, arrow = "bottom", length = 0, label = "1" },
   { selector = "tr:has(.assign_incident[data-incident-ref='NI_W8TQ4KZ2']) .awaiting-assignment-badge", box = true, arrow = "bottom", length = 0, label = "2" },
+  { selector = ".more-actions-dropdown.show .assign_incident", box = true, arrow = "left", length = 0, label = "3" },
 ]
 
 [[shots]]

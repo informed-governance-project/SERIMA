@@ -220,10 +220,10 @@ a banner at the top of the dashboard says how many, and each of them is marked i
 on its left and a **To assign** badge under its status.
 
 .. figure:: /_static/images/incident-notification/dashboard-08.png
-   :alt: Dashboard with the banner counting the incidents awaiting assignment (1) and an incident marked To assign (2)
+   :alt: Dashboard with the banner counting the incidents awaiting assignment (1), an incident marked To assign (2) and its More options menu open on Assign to an operator (3)
    :target: ../_static/images/incident-notification/dashboard-08.png
 
-1. Click **Assign to an operator** in the **More options** menu of the incident.
+1. Click **Assign to an operator** in the **More options** menu of the incident (3 in the screenshot above).
 2. The pop-up recalls the legal entity declared in the notification. Select the operator from the list,
    which contains only the operators your account is attached to. A red warning appears if the operator differs
    from the declared legal entity.
