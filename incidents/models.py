@@ -9,7 +9,7 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import Deferrable
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel, TranslatedFields
@@ -844,6 +844,13 @@ class Incident(models.Model):
         if self.is_awaiting_assignment:
             return format_lazy("{} ({})", self.company_name, _("Not verified"))
         return self.company_name
+
+    @property
+    def machine_legal_entity_name(self) -> str:
+        """legal_entity_name for other systems (API, connectors): always in English, so that the same
+        incident reads the same whichever locale serves it."""
+        with translation.override("en"):
+            return str(self.legal_entity_name)
 
     @property
     def company_or_regulator_name(self):
