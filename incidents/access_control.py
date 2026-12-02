@@ -129,10 +129,6 @@ def can_create_incident_report(user: User, incident: Incident, company_id: int |
     if is_own_unassigned_incident(user, incident):
         return True
 
-    # if it's the incident of the user he can create
-    if company_id and incident.contact_user == user and user.companyuser_set.filter(company__id=company_id, approved=True).exists():
-        return True
-
     # if it's regulator incident
     if (
         is_user_regulator(user)
@@ -205,16 +201,25 @@ def approved_companies_by_user(user_ids: set[int]) -> dict[int, list[Company]]:
     return companies
 
 
-def can_assign_incident(user: User, incident: Incident) -> bool:
-    if not incident.is_awaiting_assignment or incident.sector_regulation is None:
-        return False
-    if incident.is_notified_by(user):
-        return True
-    if incident.sector_regulation.regulator != user.regulators.first():
-        return False
+def assignable_incident_ids(user: User, incidents: list[Incident]) -> set[int]:
+    """The incidents among `incidents` that `user` may assign, in a fixed number of queries for a page."""
+    awaiting = [incident for incident in incidents if incident.is_awaiting_assignment and incident.sector_regulation_id]
+    own = {incident.pk for incident in awaiting if incident.is_notified_by(user)}
+    others = [incident.pk for incident in awaiting if incident.pk not in own]
+    regulator = user.regulators.first() if others else None
+    if regulator is None:
+        return own
+    of_regulator = Incident.objects.filter(pk__in=others, sector_regulation__regulator=regulator)
     if user_in_group(user, "RegulatorAdmin"):
-        return True
-    return user_in_group(user, "RegulatorUser") and incident.affected_sectors.filter(id__in=user.get_sectors().all()).exists()
+        return own | set(of_regulator.values_list("pk", flat=True))
+    if user_in_group(user, "RegulatorUser"):
+        in_sectors = of_regulator.filter(affected_sectors__in=user.get_sectors().all())
+        return own | set(in_sectors.values_list("pk", flat=True))
+    return own
+
+
+def can_assign_incident(user: User, incident: Incident) -> bool:
+    return incident.pk in assignable_incident_ids(user, [incident])
 
 
 def can_export_incidents(user: User) -> bool:

@@ -65,6 +65,7 @@ from governanceplatform.settings import (
 from .access_control import (
     approved_companies_by_user,
     assignable_companies,
+    assignable_incident_ids,
     can_access_incident,
     can_assign_incident,
     can_create_incident_report,
@@ -242,8 +243,9 @@ def get_incidents(request):
             "id", flat=True
         )
     )
+    assignable_ids = assignable_incident_ids(user, awaiting_on_page)
     for incident in awaiting_on_page:
-        if not can_assign_incident(user, incident):
+        if incident.pk not in assignable_ids:
             continue
         notifier_companies = companies_by_notifier.get(incident.contact_user_id, [])
         choices = notifier_companies
@@ -260,7 +262,10 @@ def get_incidents(request):
                         "id": company.id,
                         "name": company.name,
                         "notifier_is_member": company in notifier_companies,
-                        "notifier_loses_access": company not in notifier_companies and incident.contact_user_id not in incident_user_ids,
+                        # Nobody to warn about once the notifier's account is gone
+                        "notifier_loses_access": incident.contact_user_id is not None
+                        and company not in notifier_companies
+                        and incident.contact_user_id not in incident_user_ids,
                     }
                     for company in choices
                 ]
