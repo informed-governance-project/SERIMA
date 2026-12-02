@@ -219,11 +219,19 @@ You can assign an incident once your account belongs to at least one operator. W
 a banner at the top of the dashboard says how many, and each of them is marked in the list with a yellow bar
 on its left and a **To assign** badge under its status.
 
+.. figure:: /_static/images/incident-notification/dashboard-08.png
+   :alt: Dashboard with the banner counting the incidents awaiting assignment (1) and an incident marked To assign (2)
+   :target: ../_static/images/incident-notification/dashboard-08.png
+
 1. Click **Assign to an operator** in the **More options** menu of the incident.
 2. The pop-up recalls the legal entity declared in the notification. Select the operator from the list,
    which contains only the operators your account is attached to. A red warning appears if the operator differs
    from the declared legal entity.
 3. Read who will get access, then click **Confirm assignment**.
+
+.. figure:: /_static/images/incident-notification/dashboard-09.png
+   :alt: Assignment pop-up with the declared legal entity, the chosen operator, the mismatch warning and who will get access
+   :target: ../_static/images/incident-notification/dashboard-09.png
 
 Once assigned, the incident belongs to that operator: all its users see it, and it cannot be assigned again.
 The assignment appears in the access log with the action **ASSIGN** followed by the name of the operator.
