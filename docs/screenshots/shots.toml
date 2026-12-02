@@ -259,6 +259,7 @@ name = "images/getting-started/homepage-01"
 # in docs/getting-started/homepage.rst.
 path = "/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 full_page = true
 annotate = [
   { selector = "a.navbar-brand", box = true, arrow = "bottom", label = "1" },
@@ -274,6 +275,7 @@ annotate = [
 name = "images/getting-started/homepage-02"
 path = "/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 steps = [
   { action = "click", selector = "#navbarDropdown" },
   { action = "wait_for", selector = "[aria-labelledby='navbarDropdown'].show" },
@@ -284,6 +286,7 @@ annotate = [{ selector = "[aria-labelledby='navbarDropdown']", box = true }]
 name = "images/getting-started/homepage-03"
 path = "/account/edit/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 credentials_from = "operator_admin"
 fresh = true
 full_page = true
@@ -302,6 +305,7 @@ steps = [
 name = "images/getting-started/homepage-04"
 path = "/account/password_change/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 credentials_from = "operator_admin"
 fresh = true
 full_page = true
@@ -320,6 +324,7 @@ steps = [
 name = "images/getting-started/homepage-05"
 path = "/contact/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 full_page = true
 
 
@@ -327,6 +332,7 @@ full_page = true
 name = "images/getting-started/homepage-06"
 path = "/contact/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 steps = [
   { action = "click", selector = "#module_selector" },
   { action = "wait_for", selector = "ul[aria-labelledby='module_selector'].show" },
@@ -376,6 +382,7 @@ name = "images/incident-notification/dashboard-01"
 # route to the dashboard can be shown.
 path = "/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 annotate = [
   { selector = ".card:has(a[href='/incidents/'])", box = true },
 ]
@@ -388,6 +395,7 @@ name = "images/incident-notification/dashboard-02"
 # callouts with free space around them keep an arrow.
 path = "/incidents/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 viewport = { width = 1440, height = 500 }
 annotate = [
   { selector = "a.fw-bold[href='/incidents/']", box = true, arrow = "top", length = 0, label = "1" },
@@ -397,9 +405,9 @@ annotate = [
   { selector = "#ni_legend_btn", box = true, arrow = "top", length = 0, label = "5" },
   { selector = "#incidents-table thead", box = true, arrow = "top", length = 40, label = "6" },
   { selector = "button[data-bs-target='#IncidentshideColumns']", box = true, arrow = "bottom", length = 40, label = "7" },
-  { selector = "tr:has(.access_log[data-incident-id='47']) .report_versions", box = true, arrow = "bottom", length = 0, label = "8" },
-  { selector = "tr:has(.access_log[data-incident-id='47']) .custom-icon-more-options", box = true, arrow = "bottom", length = 0, label = "9" },
-  { selector = "tr:has(.access_log[data-incident-id='47']) a[href^='/incidents/download-pdf/']", box = true, arrow = "bottom", length = 0, label = "10" },
+  { selector = "tr:has(.report_versions[data-incident-ref='NI_ZDTBC16Y']) .report_versions", box = true, arrow = "bottom", length = 0, label = "8" },
+  { selector = "tr:has(.report_versions[data-incident-ref='NI_ZDTBC16Y']) .custom-icon-more-options", box = true, arrow = "bottom", length = 0, label = "9" },
+  { selector = "tr:has(.report_versions[data-incident-ref='NI_ZDTBC16Y']) a[href^='/incidents/download-pdf/']", box = true, arrow = "bottom", length = 0, label = "10" },
 ]
 
 [[shots]]
@@ -408,7 +416,7 @@ path = "/incidents/"
 role = "operator_admin"
 fresh = true
 viewport = { width = 1440, height = 440 }
-hide = [".tooltip"]
+hide = ["#awaiting-assignment-banner", ".tooltip"]
 steps = [
   { action = "click", selector = "#ni_legend_btn" },
   { action = "wait_for", selector = "#collapseLegend.show" },
@@ -426,7 +434,7 @@ path = "/incidents/"
 role = "operator_admin"
 fresh = true
 viewport = { width = 1440, height = 400 }
-hide = ["#incidents-table tbody", "footer"]
+hide = ["#awaiting-assignment-banner", "#incidents-table tbody", "footer"]
 steps = [
   { action = "click", selector = "button[data-bs-target='#IncidentshideColumns']" },
   { action = "wait_for", selector = "#IncidentshideColumns.show" },
@@ -457,7 +465,7 @@ name = "images/incident-notification/dashboard-05"
 path = "/incidents/"
 role = "operator_admin"
 selector = "#IncidentshideColumns .modal-content"
-hide = [".tooltip"]
+hide = ["#awaiting-assignment-banner", ".tooltip"]
 steps = [
   { action = "click", selector = "button[data-bs-target='#IncidentshideColumns']" },
   { action = "wait_for", selector = "#IncidentshideColumns.show" },
@@ -467,9 +475,10 @@ steps = [
 name = "images/incident-notification/dashboard-06"
 path = "/incidents/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 selector = "#report_versions .modal-content"
 steps = [
-  { action = "click", selector = "tr:has(.access_log[data-incident-id='47']) .report_versions" },
+  { action = "click", selector = "tr:has(.report_versions[data-incident-ref='NI_ZDTBC16Y']) .report_versions" },
   { action = "wait_for", selector = "#report_versions.show" },
 ]
 
@@ -480,9 +489,10 @@ name = "images/incident-notification/dashboard-07"
 # the whole log of the same incident through the same dialog.
 path = "/incidents/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 selector = "#access_log .modal-content"
 steps = [
-  { action = "click", selector = "tr:has(.access_log[data-incident-id='47']) .custom-icon-more-options" },
+  { action = "click", selector = "tr:has(.report_versions[data-incident-ref='NI_ZDTBC16Y']) .custom-icon-more-options" },
   { action = "click", selector = ".more-actions-dropdown.show .access_log" },
   # The sort control exists only once DataTables has initialised; a click on
   # the header before that is lost.
@@ -509,22 +519,55 @@ steps = [
 # stop before Submit.
 
 [[shots]]
+name = "images/incident-notification/dashboard-08"
+# The incident operator-admin@example.org notified for another legal entity.
+# Its banner shows on every operator page that lists incidents, so every
+# other operator_admin shot hides #awaiting-assignment-banner; add it to new ones.
+# The search keeps just its row under the banner; a fresh context so the
+# search, kept in the session, does not narrow the next dashboard shots.
+path = "/incidents/?search=NI_W8TQ4KZ2"
+role = "operator_admin"
+fresh = true
+viewport = { width = 1440, height = 530 }
+annotate = [
+  { selector = "#awaiting-assignment-banner", box = true, arrow = "bottom", length = 0, label = "1" },
+  { selector = "tr:has(.assign_incident[data-incident-ref='NI_W8TQ4KZ2']) .awaiting-assignment-badge", box = true, arrow = "bottom", length = 0, label = "2" },
+]
+
+[[shots]]
+name = "images/incident-notification/dashboard-09"
+# Operator B is chosen although Northwind Logistics was declared, to show both
+# the mismatch warning and who gets access.
+# Searched for, as it sorts on a later page; a fresh context so the search, kept in the session, does not narrow the next shots.
+path = "/incidents/?search=NI_W8TQ4KZ2"
+fresh = true
+role = "operator_admin"
+selector = "#assign_incident .modal-content"
+hide = ["#awaiting-assignment-banner"]
+steps = [
+  { action = "click", selector = "tr:has(.assign_incident[data-incident-ref='NI_W8TQ4KZ2']) .custom-icon-more-options" },
+  { action = "click", selector = ".more-actions-dropdown.show .assign_incident" },
+  { action = "wait_for", selector = "#assign_incident.show" },
+  { action = "select", selector = "#assign-company", value = "Operator B" },
+]
+
+[[shots]]
 name = "images/incident-notification/workflow-regulator-01"
 role = "regulator_admin"
 path = "/incidents/"
 viewport = { width = 1440, height = 590 }
-annotate = [{ selector = "#incidents-table tbody tr:has(a[href$='incident_workflow_id=99'])", box = true }]
+annotate = [{ selector = "#incidents-table tbody tr:has(a[href$='incident_workflow_id=00000000-0000-4000-a000-000000000099'])", box = true }]
 
 [[shots]]
 name = "images/incident-notification/workflow-regulator-02"
 role = "regulator_admin"
 path = "/incidents/"
 steps = [
-  { action = "click", selector = "#incidents-table tbody tr:has(a[href$='incident_workflow_id=99']) button.contacts_incident" },
+  { action = "click", selector = "#incidents-table tbody tr:has(a[href$='incident_workflow_id=00000000-0000-4000-a000-000000000099']) button.contacts_incident" },
   { action = "wait_for", selector = "#contacts_incident.show" },
 ]
 annotate = [
-  { selector = "#incidents-table tbody tr:has(a[href$='incident_workflow_id=99']) button.contacts_incident", box = true },
+  { selector = "#incidents-table tbody tr:has(a[href$='incident_workflow_id=00000000-0000-4000-a000-000000000099']) button.contacts_incident", box = true },
   { selector = "#contacts_incident .modal-content", box = true },
 ]
 
@@ -533,7 +576,7 @@ name = "images/incident-notification/workflow-regulator-03"
 role = "regulator_admin"
 path = "/incidents/"
 viewport = { width = 1440, height = 550 }
-annotate = [{ selector = "a[href$='incident_workflow_id=99']", box = true }]
+annotate = [{ selector = "a[href$='incident_workflow_id=00000000-0000-4000-a000-000000000099']", box = true }]
 
 [[shots]]
 name = "images/incident-notification/workflow-regulator-04"
@@ -542,7 +585,7 @@ name = "images/incident-notification/workflow-regulator-04"
 # On the open step the circle is red, so the orange marker shows on the other
 # changed step (Regulation).
 role = "regulator_admin"
-path = "/incidents/edit_workflow?incident_workflow_id=45"
+path = "/incidents/edit_workflow?incident_workflow_id=00000000-0000-4000-a000-000000000045"
 viewport = { width = 1440, height = 860 }
 steps = [{ action = "click", selector = "button[name=wizard_goto_step][value='2']" }]
 annotate = [
@@ -553,7 +596,7 @@ annotate = [
 [[shots]]
 name = "images/incident-notification/workflow-regulator-05"
 role = "regulator_admin"
-path = "/incidents/edit_workflow?incident_workflow_id=45"
+path = "/incidents/edit_workflow?incident_workflow_id=00000000-0000-4000-a000-000000000045"
 selector = "#previous-answer-modal .modal-content"
 steps = [
   { action = "click", selector = "button[name=wizard_goto_step][value='2']" },
@@ -564,7 +607,7 @@ steps = [
 [[shots]]
 name = "images/incident-notification/workflow-regulator-06"
 role = "regulator_admin"
-path = "/incidents/edit_workflow?incident_workflow_id=99"
+path = "/incidents/edit_workflow?incident_workflow_id=00000000-0000-4000-a000-000000000099"
 # The comment editor pushes the status field and Submit below the default
 # fold; this height ends the shot at the wizard buttons, before the footer.
 viewport = { width = 1440, height = 1030 }
@@ -577,7 +620,7 @@ annotate = [{ selector = "#id_3-review_status", box = true }]
 [[shots]]
 name = "images/incident-notification/workflow-regulator-07"
 role = "regulator_admin"
-path = "/incidents/edit_workflow?incident_workflow_id=99"
+path = "/incidents/edit_workflow?incident_workflow_id=00000000-0000-4000-a000-000000000099"
 viewport = { width = 1440, height = 1030 }
 steps = [
   { action = "click", selector = "button[name=wizard_goto_step][value='3']" },
@@ -590,11 +633,11 @@ annotate = [{ selector = "#id_3-review_status", box = true }]
 name = "images/incident-notification/workflow-regulator-08"
 role = "regulator_admin"
 path = "/incidents/"
-selector = "#incidents-table tbody tr:has(a[href$='incident_workflow_id=101'])"
+selector = "#incidents-table tbody tr:has(a[href$='incident_workflow_id=00000000-0000-4000-a000-000000000101'])"
 # There is no hover step; focusing the link raises the same Bootstrap tooltip,
 # and `press` focuses its target before sending the key.
 steps = [
-  { action = "press", selector = "a[href$='incident_workflow_id=101']", key = "Shift" },
+  { action = "press", selector = "a[href$='incident_workflow_id=00000000-0000-4000-a000-000000000101']", key = "Shift" },
   { action = "wait_for", selector = ".tooltip.show" },
 ]
 
@@ -606,7 +649,7 @@ role = "regulator_admin"
 path = "/incidents/"
 viewport = { width = 1440, height = 620 }
 steps = [
-  { action = "click", selector = "tr:has(a[href$='incident_workflow_id=99']) .custom-icon-more-options" },
+  { action = "click", selector = "tr:has(a[href$='incident_workflow_id=00000000-0000-4000-a000-000000000099']) .custom-icon-more-options" },
   { action = "wait_for", selector = ".more-actions-dropdown.show" },
 ]
 annotate = [{ selector = ".more-actions-dropdown.show", box = true }]
@@ -668,15 +711,48 @@ annotate = [{ selector = "#id_0-company_name", box = true }]
 # stop short of Submit and change no data.
 
 [[shots]]
+name = "images/incident-notification/workflow-regulator-14"
+# The value is picked but not applied: applied filters are saved on the
+# account and would narrow every later regulator dashboard shot.
+path = "/incidents/"
+role = "regulator_admin"
+selector = "#filterModal .modal-content"
+steps = [
+  { action = "click", selector = "#openFilter" },
+  { action = "wait_for", selector = "#filterModal.show" },
+  # .show is set as the panel starts sliding in (.right-modal, 0.5 s), on top of Bootstrap's fade.
+  { action = "wait_ms", value = 800 },
+  { action = "select", selector = "#id_operator_assignment", value = "Not assigned to any operator" },
+]
+annotate = [{ selector = "#filterModal .mb-3:has(#id_operator_assignment)", box = true }]
+
+[[shots]]
+name = "images/incident-notification/workflow-regulator-15"
+# The incident user's notification: they belong to no operator yet, so every
+# operator is listed under Other operators, without the access-loss warning.
+# Searched for, as it sorts on a later page; a fresh context so the search, kept in the session, does not narrow the next shots.
+path = "/incidents/?search=NI_R3M9XH5D"
+fresh = true
+role = "regulator_admin"
+selector = "#assign_incident .modal-content"
+steps = [
+  { action = "click", selector = "tr:has(.assign_incident[data-incident-ref='NI_R3M9XH5D']) .custom-icon-more-options" },
+  { action = "click", selector = ".more-actions-dropdown.show .assign_incident" },
+  { action = "wait_for", selector = "#assign_incident.show" },
+  { action = "select", selector = "#assign-company", value = "Operator A" },
+]
+
+[[shots]]
 name = "images/incident-notification/workflow-operator-01"
 role = "operator_admin"
-path = "/incidents/create_workflow?incident_id=36&workflow_id=1"
+hide = ["#awaiting-assignment-banner"]
+path = "/incidents/create_workflow?incident_id=00000000-0000-4000-b000-000000000036&workflow_id=1"
 viewport = { width = 1440, height = 1300 }
 
 [[shots]]
 name = "images/incident-notification/workflow-operator-02"
 role = "operator_admin"
-path = "/incidents/create_workflow?incident_id=36&workflow_id=1"
+path = "/incidents/create_workflow?incident_id=00000000-0000-4000-b000-000000000036&workflow_id=1"
 viewport = { width = 1440, height = 900 }
 steps = [
   { action = "click", selector = "#wizard-next-btn" },
@@ -690,12 +766,13 @@ steps = [
   { action = "wait_ms", value = 800 },
 ]
 # The click leaves the pointer on the box, over its field's tooltip.
-hide = [".tooltip"]
+hide = ["#awaiting-assignment-banner", ".tooltip"]
 
 [[shots]]
 name = "images/incident-notification/workflow-operator-03"
 role = "operator_admin"
-path = "/incidents/create_workflow?incident_id=36&workflow_id=1"
+hide = ["#awaiting-assignment-banner"]
+path = "/incidents/create_workflow?incident_id=00000000-0000-4000-b000-000000000036&workflow_id=1"
 viewport = { width = 1440, height = 900 }
 steps = [
   { action = "click", selector = "#wizard-next-btn" },
@@ -718,6 +795,7 @@ steps = [
 [[shots]]
 name = "images/incident-notification/workflow-operator-04"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 path = "/incidents/?search=NI_1ZTF3PPZ"
 fresh = true
 viewport = { width = 1440, height = 430 }
@@ -737,6 +815,7 @@ annotate = [
 [[shots]]
 name = "images/incident-notification/workflow-operator-05"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 path = "/incidents/?search=NI_1ZTF3PPZ"
 selector = "#report_versions .modal-content"
 steps = [
@@ -749,6 +828,7 @@ steps = [
 [[shots]]
 name = "images/incident-notification/workflow-operator-06"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 path = "/incidents/?search=NI_GZ41A260"
 fresh = true
 viewport = { width = 1440, height = 420 }
@@ -765,6 +845,7 @@ annotate = [{ selector = "#incidents-table tbody td:nth-child(11) li:first-child
 [[shots]]
 name = "images/incident-notification/workflow-operator-07"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 path = "/incidents/?search=NI_GZ41A260"
 fresh = true
 selector = "#incidents-table"
@@ -785,6 +866,7 @@ annotate = [{ selector = ".tooltip.show", arrow = "left" }]
 [[shots]]
 name = "images/incident-notification/workflow-operator-08"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 path = "/incidents/?search=NI_GZ41A260"
 viewport = { width = 1440, height = 640 }
 steps = [
@@ -1225,6 +1307,7 @@ annotate = [
 [[shots]]
 name = "images/administration/operator-admin/index-01"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 path = "/admin/"
 viewport = { width = 1440, height = 400 }
 annotate = [
@@ -1234,6 +1317,7 @@ annotate = [
 [[shots]]
 name = "images/administration/operator-admin/governance-01"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 path = "/admin/governanceplatform/company/"
 viewport = { width = 1440, height = 500 }
 annotate = [
@@ -1247,7 +1331,7 @@ role = "operator_admin"
 # Company 46 is Operator A.
 path = "/admin/governanceplatform/company/46/change/"
 selector = "#main"
-hide = ["#submit-row"]
+hide = ["#awaiting-assignment-banner", "#submit-row"]
 
 [[shots]]
 name = "images/administration/operator-admin/governance-03"
@@ -1278,7 +1362,7 @@ role = "operator_admin"
 path = "/admin/governanceplatform/user/add/"
 viewport = { width = 1440, height = 600 }
 selector = "#main"
-hide = ["#submit-row"]
+hide = ["#awaiting-assignment-banner", "#submit-row"]
 annotate = [{ selector = "#content .field-is_administrator", box = true }]
 
 [[shots]]
@@ -1311,6 +1395,7 @@ name = "images/administration/operator-admin/governance-06"
 # waits for its approval; nothing here approves or rejects it.
 path = "/admin/governanceplatform/user/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 viewport = { width = 1920, height = 520 }
 annotate = [
   { selector = "#result_list tbody tr:has(.link-pending) td.field-account_actions", box = true },
@@ -1321,7 +1406,7 @@ name = "images/administration/operator-admin/governance-07"
 path = "/admin/governanceplatform/user/150/change/"
 role = "operator_admin"
 selector = "#main"
-hide = ["#submit-row"]
+hide = ["#awaiting-assignment-banner", "#submit-row"]
 annotate = [{ selector = ".pending-link-prompt", box = true }]
 
 # --- Observer admin (docs/administration/observer-admin/) ---------------------
@@ -1880,7 +1965,8 @@ selector = "#content"
 name = "images/incident-notification/report-an-incident-01"
 path = "/incidents/declaration"
 role = "operator_admin"
-viewport = { width = 1440, height = 1010 }
+hide = ["#awaiting-assignment-banner"]
+viewport = { width = 1440, height = 1030 }
 annotate = [
   { selector = ".required-field:has(#id_0-company_name) > label.h6", box = true },
   { selector = ".required-field:has(#id_0-technical_firstname) > label.h6", box = true },
@@ -1890,6 +1976,7 @@ annotate = [
 name = "images/incident-notification/report-an-incident-02"
 path = "/incidents/declaration"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 viewport = { width = 1440, height = 540 }
 steps = [
   { action = "click", selector = "#id_0-is_technical_the_same" },
@@ -1906,6 +1993,7 @@ annotate = [
 name = "images/incident-notification/report-an-incident-03"
 path = "/incidents/declaration"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 viewport = { width = 1440, height = 540 }
 steps = [
   { action = "click", selector = "#id_0-is_technical_the_same" },
@@ -1921,6 +2009,7 @@ annotate = [{ selector = ["#id_2-regulators_0", "label[for='id_2-regulators_0']"
 name = "images/incident-notification/report-an-incident-04"
 path = "/incidents/declaration"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 viewport = { width = 1440, height = 680 }
 steps = [
   { action = "click", selector = "#id_0-is_technical_the_same" },
@@ -1941,7 +2030,7 @@ path = "/incidents/declaration"
 role = "operator_admin"
 # The open picker hangs below the card, over where the footer would be.
 viewport = { width = 1440, height = 840 }
-hide = ["footer"]
+hide = ["#awaiting-assignment-banner", "footer"]
 steps = [
   { action = "click", selector = "#id_0-is_technical_the_same" },
   { action = "click", selector = "#wizard-next-btn" },
@@ -1971,6 +2060,7 @@ steps = [
 name = "images/incident-notification/report-an-incident-06"
 path = "/incidents/declaration"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 # STATEFUL. Submits the wizard: every run adds two incidents for Operator A,
 # one per sector, logged and announced by an opening email each. Nothing
 # removes them; reload the fixture to get rid of them. They count towards
@@ -2017,10 +2107,26 @@ annotate = [
 # declaration's "Revision required and sent" version.
 
 [[shots]]
+name = "images/incident-notification/report-an-incident-07"
+path = "/incidents/declaration"
+role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
+viewport = { width = 1440, height = 330 }
+steps = [
+  { action = "click", selector = "#notify-other-entity" },
+  { action = "fill", selector = "#id_0-company_name", value = "Northwind Logistics" },
+]
+annotate = [
+  { selector = "#id_0-company_name", box = true },
+  { selector = "#back-to-operator", box = true },
+]
+
+[[shots]]
 name = "images/security-objectives/fill-in-a-declaration-01"
 # Numbered as in the list of fill-in-a-declaration.rst.
 role = "operator_admin"
-path = "/securityobjectives/declaration?id=105"
+hide = ["#awaiting-assignment-banner"]
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000105"
 viewport = { width = 1440, height = 490 }
 # The declaration opens on its first objective not fully filled; the shot shows
 # the first one. Its bullet is clickable because that objective is also in D1,
@@ -2051,7 +2157,8 @@ name = "images/security-objectives/fill-in-a-declaration-02"
 # justification, and measure g) off with a justification of why it is not
 # implemented (#920). The tall viewport keeps the whole slide in the capture.
 role = "operator_admin"
-path = "/securityobjectives/declaration?id=23"
+hide = ["#awaiting-assignment-banner"]
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000023"
 viewport = { width = 1440, height = 2000 }
 selector = ".carousel-item.active"
 steps = [
@@ -2064,10 +2171,10 @@ steps = [
 name = "images/security-objectives/fill-in-a-declaration-03"
 # The legend's open state is kept in localStorage, hence fresh.
 role = "operator_admin"
-path = "/securityobjectives/declaration?id=105"
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000105"
 fresh = true
 viewport = { width = 1440, height = 540 }
-hide = [".tooltip"]
+hide = ["#awaiting-assignment-banner", ".tooltip"]
 steps = [
   { action = "click", selector = "#so_declaration_status_legend_btn" },
   { action = "wait_for", selector = "#collapseLegend.show" },
@@ -2077,7 +2184,8 @@ annotate = [{ selector = ["#collapseLegend", "#collapseLegend .legend-title"], b
 [[shots]]
 name = "images/security-objectives/fill-in-a-declaration-04"
 role = "operator_admin"
-path = "/securityobjectives/declaration?id=51"
+hide = ["#awaiting-assignment-banner"]
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000051"
 viewport = { width = 1440, height = 490 }
 annotate = [
   { selector = ".card-header .ms-auto button.review_comment_so_declaration", box = true },
@@ -2090,11 +2198,12 @@ name = "images/security-objectives/fill-in-a-declaration-05"
 # 28 (Passed) is the only 2025 declaration of Operator A. The search is kept
 # in the session, hence fresh.
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 path = "/securityobjectives/?search=2025"
 fresh = true
 selector = "#update_so_declaration .modal-content"
 steps = [
-  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='28']) .update_so_declaration" },
+  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000028']) .update_so_declaration" },
   { action = "wait_for", selector = "#update_so_declaration.show" },
   { action = "wait_ms", value = 400 },
 ]
@@ -2102,7 +2211,8 @@ steps = [
 [[shots]]
 name = "images/security-objectives/fill-in-a-declaration-06"
 role = "operator_admin"
-path = "/securityobjectives/declaration?id=105"
+hide = ["#awaiting-assignment-banner"]
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000105"
 selector = "#so_previous_answer .modal-content"
 steps = [
   { action = "click", selector = ".carousel-item.active .view-previous-version" },
@@ -2135,9 +2245,9 @@ annotate = [
   { selector = "th[data-sort-field='company_name']", box = true, arrow = "top", length = 0, label = "2" },
   { selector = "th[data-sort-field='sectors']", box = true, arrow = "top", length = 0, label = "3" },
   { selector = "#securityobjectives-table thead th:nth-last-child(2)", box = true, arrow = "top", length = 0, label = "4" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) a[href$='declaration?id=107']", box = true, arrow = "bottom", length = 0, label = "5" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .custom-icon-comments-disabled", box = true, arrow = "bottom", length = 0, label = "6" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .delete_so_declaration", box = true, arrow = "bottom", length = 0, label = "7" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) a[href$='declaration?id=00000000-0000-4000-8000-000000000107']", box = true, arrow = "bottom", length = 0, label = "5" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .custom-icon-comments-disabled", box = true, arrow = "bottom", length = 0, label = "6" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .delete_so_declaration", box = true, arrow = "bottom", length = 0, label = "7" },
 ]
 
 [[shots]]
@@ -2155,7 +2265,7 @@ annotate = [{ selector = ["#collapseLegend", "#collapseLegend .legend-title"], b
 [[shots]]
 name = "images/security-objectives/review-a-declaration-03"
 role = "regulator_admin"
-path = "/securityobjectives/declaration?id=67"
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000067"
 viewport = { width = 1440, height = 550 }
 annotate = [
   { selector = ".card-header .ms-auto .d-flex > button:first-child", box = true, arrow = "left", length = 0, label = "1" },
@@ -2171,7 +2281,7 @@ annotate = [
 name = "images/security-objectives/review-a-declaration-04"
 # The legend's open state is kept in localStorage, hence fresh.
 role = "regulator_admin"
-path = "/securityobjectives/declaration?id=67"
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000067"
 fresh = true
 viewport = { width = 1440, height = 610 }
 hide = [".tooltip"]
@@ -2184,7 +2294,7 @@ annotate = [{ selector = ["#collapseLegend", "#collapseLegend .legend-title"], b
 [[shots]]
 name = "images/security-objectives/review-a-declaration-05"
 role = "regulator_admin"
-path = "/securityobjectives/declaration?id=67"
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000067"
 # Tall enough for the whole slide: the capture stops at the viewport, and a
 # taller one leaves blank space under the table. The card body rather than the
 # slide, so the outline of the last column is not cut off at the edge.
@@ -2200,7 +2310,7 @@ annotate = [
 [[shots]]
 name = "images/security-objectives/review-a-declaration-06"
 role = "regulator_admin"
-path = "/securityobjectives/declaration?id=67"
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000067"
 viewport = { width = 1440, height = 450 }
 steps = [{ action = "click", selector = "#so_status_form > div:not(.d-none) select" }]
 annotate = [{ selector = "#so_status_form > div:not(.d-none) select", box = true }]
@@ -2208,7 +2318,7 @@ annotate = [{ selector = "#so_status_form > div:not(.d-none) select", box = true
 [[shots]]
 name = "images/security-objectives/review-a-declaration-07"
 role = "regulator_admin"
-path = "/securityobjectives/declaration?id=67"
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000067"
 selector = "#review_comment_so_declaration > .modal-dialog > .modal-content"
 steps = [
   # Send carries the same class; this is the comment-only icon, whose pop-up
@@ -2224,7 +2334,7 @@ role = "regulator_admin"
 path = "/securityobjectives/"
 selector = "#review_comment_so_declaration > .modal-dialog > .modal-content"
 steps = [
-  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='51']) button.review_comment_so_declaration" },
+  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000051']) button.review_comment_so_declaration" },
   { action = "wait_for", selector = "#review_comment_so_declaration.show .note-editor" },
   { action = "wait_ms", value = 400 },
 ]
@@ -2232,7 +2342,7 @@ steps = [
 [[shots]]
 name = "images/security-objectives/review-a-declaration-09"
 role = "regulator_admin"
-path = "/securityobjectives/declaration?id=51"
+path = "/securityobjectives/declaration?id=00000000-0000-4000-8000-000000000051"
 # Compared with 36, the version before it.
 viewport = { width = 1440, height = 2000 }
 selector = ".carousel-item.active"
@@ -2245,7 +2355,7 @@ role = "regulator_admin"
 path = "/securityobjectives/"
 selector = "#so_versions .modal-content"
 steps = [
-  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='50']) .custom-icon-more-options" },
+  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000050']) .custom-icon-more-options" },
   { action = "click", selector = ".more-actions-dropdown.show .so_versions" },
   { action = "wait_for", selector = "#so_versions.show" },
   { action = "wait_ms", value = 400 },
@@ -2269,6 +2379,7 @@ name = "images/security-objectives/dashboard-01"
 # route to the dashboard can be shown.
 path = "/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 annotate = [
   { selector = ".card:has(a[href='/securityobjectives/'])", box = true },
 ]
@@ -2280,6 +2391,7 @@ name = "images/security-objectives/dashboard-02"
 # labels sit right beside their element.
 path = "/securityobjectives/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 viewport = { width = 1440, height = 495 }
 annotate = [
   { selector = "a.fw-bold[href='/securityobjectives/']", box = true, arrow = "top", length = 0, label = "1" },
@@ -2289,12 +2401,12 @@ annotate = [
   { selector = "#so_status_legend_btn", box = true, arrow = "top", length = 0, label = "5" },
   { selector = "#securityobjectives-table thead", box = true, arrow = "top", length = 40, label = "6" },
   { selector = "button[data-bs-target='#SOhideColumns']", box = true, arrow = "left", length = 0, label = "7" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .update_so_declaration", box = true, arrow = "bottom", length = 0, label = "8" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .custom-icon-comments-disabled", box = true, arrow = "bottom", length = 0, label = "9" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .copy_so_declaration", box = true, arrow = "bottom", length = 0, label = "10" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) a[href^='/securityobjectives/download/']", box = true, arrow = "bottom", length = 0, label = "11" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .delete_so_declaration", box = true, arrow = "bottom", length = 0, label = "12" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .custom-icon-more-options", box = true, arrow = "bottom", length = 0, label = "13" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .update_so_declaration", box = true, arrow = "bottom", length = 0, label = "8" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .custom-icon-comments-disabled", box = true, arrow = "bottom", length = 0, label = "9" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .copy_so_declaration", box = true, arrow = "bottom", length = 0, label = "10" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) a[href^='/securityobjectives/download/']", box = true, arrow = "bottom", length = 0, label = "11" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .delete_so_declaration", box = true, arrow = "bottom", length = 0, label = "12" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .custom-icon-more-options", box = true, arrow = "bottom", length = 0, label = "13" },
 ]
 
 [[shots]]
@@ -2303,7 +2415,7 @@ path = "/securityobjectives/"
 role = "operator_admin"
 fresh = true
 viewport = { width = 1440, height = 430 }
-hide = [".tooltip"]
+hide = ["#awaiting-assignment-banner", ".tooltip"]
 steps = [
   { action = "click", selector = "#so_status_legend_btn" },
   { action = "wait_for", selector = "#collapseLegend.show" },
@@ -2320,7 +2432,7 @@ name = "images/security-objectives/dashboard-04"
 path = "/securityobjectives/"
 role = "operator_admin"
 viewport = { width = 1440, height = 400 }
-hide = ["#securityobjectives-table tbody", "footer", "div.small:has(.pagination)"]
+hide = ["#awaiting-assignment-banner", "#securityobjectives-table tbody", "footer", "div.small:has(.pagination)"]
 annotate = [
   { selector = "th[data-sort-field='status']", arrow = "bottom", length = 45, label = "1" },
   { selector = "th[data-sort-field='last_update']", arrow = "bottom", length = 45, label = "2" },
@@ -2337,6 +2449,7 @@ annotate = [
 name = "images/security-objectives/dashboard-05"
 path = "/securityobjectives/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 selector = "#SOhideColumns .modal-content"
 steps = [
   { action = "click", selector = "button[data-bs-target='#SOhideColumns']" },
@@ -2348,9 +2461,10 @@ name = "images/security-objectives/dashboard-06"
 # Stops at the dialog; dashboard-07 is the one that confirms.
 path = "/securityobjectives/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 selector = "#copy_so_declaration .modal-content"
 steps = [
-  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='105']) .copy_so_declaration" },
+  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000105']) .copy_so_declaration" },
   { action = "wait_for", selector = "#copy_so_declaration.show #copy-so-declaration-form" },
 ]
 
@@ -2358,13 +2472,14 @@ steps = [
 name = "images/security-objectives/dashboard-08"
 path = "/securityobjectives/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 viewport = { width = 1440, height = 495 }
 steps = [
-  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .custom-icon-more-options" },
+  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .custom-icon-more-options" },
   { action = "wait_for", selector = ".more-actions-dropdown.show" },
 ]
 annotate = [
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .custom-icon-more-options", box = true },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .custom-icon-more-options", box = true },
   { selector = ".more-actions-dropdown.show .so_access_log", box = true },
 ]
 
@@ -2376,9 +2491,10 @@ name = "images/security-objectives/dashboard-09"
 # first.
 path = "/securityobjectives/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 selector = "#so_access_log .modal-content"
 steps = [
-  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='107']) .custom-icon-more-options" },
+  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .custom-icon-more-options" },
   { action = "click", selector = ".more-actions-dropdown.show .so_access_log" },
   # The sort control exists only once DataTables has initialised; a click on
   # the header before that is lost.
@@ -2395,9 +2511,10 @@ name = "images/security-objectives/dashboard-07"
 # it last in the section: the copy heads the list and pushes 105 and 107 down.
 path = "/securityobjectives/"
 role = "operator_admin"
+hide = ["#awaiting-assignment-banner"]
 viewport = { width = 1440, height = 940 }
 steps = [
-  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='105']) .copy_so_declaration" },
+  { action = "click", selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000105']) .copy_so_declaration" },
   { action = "wait_for", selector = "#copy_so_declaration.show #copy-so-declaration-form" },
   { action = "select", selector = "#copy_so_declaration #id_year", value = "2027" },
   { action = "click", selector = "#copy-so-declaration-form button[type='submit']" },
@@ -2405,7 +2522,7 @@ steps = [
 ]
 annotate = [
   { selector = "#securityobjectives-table tbody tr:nth-child(1)", box = true },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='105'])", box = true },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000105'])", box = true },
 ]
 
 # --- Not covered yet --------------------------------------------------------
