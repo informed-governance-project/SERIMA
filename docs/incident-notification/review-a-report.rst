@@ -103,16 +103,6 @@ The labels show the change the option makes:
   shown in the **Status** column of the :doc:`dashboard`.
 - **Set to Inactive** / **Set to Active**: closes the incident, or reopens it.
 
-Regulator administrators, and regulator users for the incidents of their sectors, also have **Assign to an operator**
-on an incident not linked to any operator. Use it only exceptionally, at the written request of the operator concerned;
-the user who notified the incident normally assigns it themselves (see :ref:`incident-assignment`). The list holds
-every operator for a regulator administrator, and the operators of their sectors for a regulator user, with the operators
-of that user first. If you choose an operator they do not belong to, a red warning says that they will lose access
-to the incident, unless they have no operator yet: an account that belongs to no operator keeps seeing the incidents
-it notified. To keep their access, attach them to that operator before assigning the incident.
-The assignment is recorded in the access log.
-To find these incidents, use the **Operator assignment** filter of the :doc:`dashboard`.
-
 .. figure:: /_static/images/incident-notification/workflow-regulator-09.png
    :alt: More options menu with the Access Log, significant impact and incident status options
    :target: ../_static/images/incident-notification/workflow-regulator-09.png
@@ -121,6 +111,29 @@ To find these incidents, use the **Operator assignment** filter of the :doc:`das
 
    Once you close an incident, the operator can no longer submit or update any of its reports.
    Close it only when no further report is expected; you can reopen it with **Set to Active**.
+
+Assign an incident to an operator
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Regulator administrators, and regulator users for the incidents of their sectors, also have **Assign to an operator**
+on an incident not linked to any operator. Use it only exceptionally, at the written request of the operator concerned;
+the user who notified the incident normally assigns it themselves (see :ref:`incident-assignment`). The list holds
+every operator for a regulator administrator, and the operators of their sectors for a regulator user, with the operators
+of that user first. If you choose an operator they do not belong to, a red warning says that they will lose access
+to the incident, unless they have no operator yet: an account that belongs to no operator keeps seeing the incidents
+it notified. To keep their access, attach them to that operator before assigning the incident.
+The assignment is recorded in the access log, and it is final: nobody can change it afterwards, so check
+the operator's written request before confirming. See :ref:`incident-assignment` for who sees the incident
+once it is assigned.
+To find these incidents, use the **Operator assignment** filter of the :doc:`dashboard`.
+
+.. figure:: /_static/images/incident-notification/workflow-regulator-14.png
+   :alt: Filter panel with the Operator assignment field set to Not assigned to any operator outlined
+   :target: ../_static/images/incident-notification/workflow-regulator-14.png
+
+.. figure:: /_static/images/incident-notification/workflow-regulator-15.png
+   :alt: Assignment pop-up of a regulator administrator, listing every operator under Other operators
+   :target: ../_static/images/incident-notification/workflow-regulator-15.png
 
 .. _incident-export:
 

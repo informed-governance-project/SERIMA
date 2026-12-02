@@ -6026,7 +6026,8 @@
     2
    ],
    "impacts": [],
-   "authorities": []
+   "authorities": [],
+   "public_id": "00000000-0000-4000-b000-000000000036"
   }
  },
  {
@@ -6600,6 +6601,86 @@
   }
  },
  {
+  "model": "incidents.incident",
+  "pk": 110,
+  "fields": {
+   "incident_id": "NI_W8TQ4KZ2",
+   "incident_timezone": "Europe/Luxembourg",
+   "incident_notification_date": "2025-11-20T09:15:00Z",
+   "incident_detection_date": "2025-11-19T17:40:00Z",
+   "incident_last_update": "2026-01-15T09:15:00Z",
+   "company_name": "Northwind Logistics",
+   "company": null,
+   "regulator": null,
+   "contact_user": [
+    "operator-admin@example.org"
+   ],
+   "contact_lastname": "Operator",
+   "contact_firstname": "Demo",
+   "contact_title": "Security officer",
+   "contact_email": "operator-admin@example.org",
+   "contact_telephone": "+352 000 000 000",
+   "technical_lastname": "Operator",
+   "technical_firstname": "Demo",
+   "technical_title": "Security officer",
+   "technical_email": "operator-admin@example.org",
+   "technical_telephone": "+352 000 000 000",
+   "incident_reference": "",
+   "complaint_reference": "",
+   "sector_regulation": 1,
+   "is_significative_impact": false,
+   "review_status": "UNDE",
+   "incident_status": "GOING",
+   "affected_services": [],
+   "affected_sectors": [
+    3
+   ],
+   "impacts": [],
+   "authorities": [],
+   "is_awaiting_assignment": true
+  }
+ },
+ {
+  "model": "incidents.incident",
+  "pk": 111,
+  "fields": {
+   "incident_id": "NI_R3M9XH5D",
+   "incident_timezone": "Europe/Luxembourg",
+   "incident_notification_date": "2025-11-20T09:15:00Z",
+   "incident_detection_date": "2025-11-19T17:40:00Z",
+   "incident_last_update": "2026-01-15T09:15:00Z",
+   "company_name": "Operator A",
+   "company": null,
+   "regulator": null,
+   "contact_user": [
+    "incident-user@example.org"
+   ],
+   "contact_lastname": "Incident user",
+   "contact_firstname": "Demo",
+   "contact_title": "Security officer",
+   "contact_email": "incident-user@example.org",
+   "contact_telephone": "+352 000 000 000",
+   "technical_lastname": "Incident user",
+   "technical_firstname": "Demo",
+   "technical_title": "Security officer",
+   "technical_email": "incident-user@example.org",
+   "technical_telephone": "+352 000 000 000",
+   "incident_reference": "",
+   "complaint_reference": "",
+   "sector_regulation": 1,
+   "is_significative_impact": false,
+   "review_status": "UNDE",
+   "incident_status": "GOING",
+   "affected_services": [],
+   "affected_sectors": [
+    3
+   ],
+   "impacts": [],
+   "authorities": [],
+   "is_awaiting_assignment": true
+  }
+ },
+ {
   "model": "incidents.reporttimeline",
   "pk": 38,
   "fields": {
@@ -6902,7 +6983,8 @@
    "review_status": "PASS",
    "comment": "<p>Thank you for the report. Please detail the long-term remedial actions in the final report.</p>",
    "report_timeline": 39,
-   "impacts": []
+   "impacts": [],
+   "public_id": "00000000-0000-4000-a000-000000000045"
   }
  },
  {
@@ -7259,7 +7341,8 @@
    "review_status": "LATE",
    "comment": null,
    "report_timeline": 93,
-   "impacts": []
+   "impacts": [],
+   "public_id": "00000000-0000-4000-a000-000000000099"
   }
  },
  {
@@ -7288,7 +7371,8 @@
    "impacts": [
     79,
     97
-   ]
+   ],
+   "public_id": "00000000-0000-4000-a000-000000000101"
   }
  },
  {
@@ -19559,7 +19643,8 @@
    "creator_company_name": "Operator A",
    "year_of_submission": 2023,
    "review_comment": null,
-   "group": 11
+   "group": 11,
+   "public_id": "00000000-0000-4000-8000-000000000023"
   }
  },
  {
@@ -19599,7 +19684,8 @@
    "creator_company_name": "Operator A",
    "year_of_submission": 2025,
    "review_comment": "<p>Accepted. The planned measures look appropriate.</p>",
-   "group": 16
+   "group": 16,
+   "public_id": "00000000-0000-4000-8000-000000000028"
   }
  },
  {
@@ -19859,7 +19945,8 @@
    "creator_company_name": "Operator A",
    "year_of_submission": 2026,
    "review_comment": "<p>Several justifications are missing; please complete them and resubmit.</p>",
-   "group": 31
+   "group": 31,
+   "public_id": "00000000-0000-4000-8000-000000000050"
   }
  },
  {
@@ -19879,7 +19966,8 @@
    "creator_company_name": "Operator A",
    "year_of_submission": 2026,
    "review_comment": "<p>Declaration reviewed. Please add evidence for the incident management objectives.</p>",
-   "group": 24
+   "group": 24,
+   "public_id": "00000000-0000-4000-8000-000000000051"
   }
  },
  {
@@ -19899,7 +19987,8 @@
    "creator_company_name": "Operator A",
    "year_of_submission": 2026,
    "review_comment": "<p>Declaration reviewed. Please add evidence for the incident management objectives.</p>",
-   "group": 51
+   "group": 51,
+   "public_id": "00000000-0000-4000-8000-000000000067"
   }
  },
  {
@@ -20259,7 +20348,8 @@
    "creator_company_name": "Operator A",
    "year_of_submission": 2026,
    "review_comment": "<p>Declaration reviewed. Please add evidence for the incident management objectives.</p>",
-   "group": 24
+   "group": 24,
+   "public_id": "00000000-0000-4000-8000-000000000105"
   }
  },
  {
@@ -20279,7 +20369,8 @@
    "creator_company_name": "Operator A",
    "year_of_submission": 2026,
    "review_comment": null,
-   "group": 48
+   "group": 48,
+   "public_id": "00000000-0000-4000-8000-000000000107"
   }
  },
  {

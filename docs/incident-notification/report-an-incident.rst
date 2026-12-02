@@ -35,6 +35,10 @@ The form has four parts:
    since the platform cannot check it.
    After you submit such a notification, a message reminds you that it is not linked to any operator.
 
+   .. figure:: /_static/images/incident-notification/report-an-incident-07.png
+      :alt: Legal Entity Name typed for another legal entity, with the Back to link outlined
+      :target: ../_static/images/incident-notification/report-an-incident-07.png
+
 2. **Contact Information**: The person in charge of the incident notification: job title, first name, last name, email and telephone.
    It is filled in with the details of your account; change them if someone else is in charge.
 3. **Technical Contact Information**: The person who can answer technical questions about the incident.
