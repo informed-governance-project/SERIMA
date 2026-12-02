@@ -20,7 +20,11 @@ def incidents_for_user(user: User, company: Company | None) -> QuerySet[Incident
     """``company`` is the API key's company: operators read only that one, as the web shows only the company in use."""
     queryset = Incident.objects.exclude(sector_regulation__isnull=True)
     if company is not None:
-        queryset = queryset.filter(company=company, company__companyuser__user=user, company__companyuser__approved=True)
+        # As on the web, the notifier also reads their incidents that no operator holds yet.
+        visible = Q(is_awaiting_assignment=True, contact_user=user)
+        if user.companyuser_set.filter(company=company, approved=True).exists():
+            visible |= Q(company=company)
+        queryset = queryset.filter(visible)
     elif user.is_regulator():
         if not user.regulators.exists():
             return queryset.none()

@@ -111,7 +111,7 @@ def _build_incident_payload(incident) -> dict:
         "incident": {
             "public_id": str(incident.public_id),
             "incident_id": incident.incident_id,
-            "company_name": incident.company_name,
+            "company_name": incident.machine_legal_entity_name,
             "complaint_reference": incident.complaint_reference,
             "status": incident.get_incident_status_display(),
             "is_significative_impact": incident.is_significative_impact,

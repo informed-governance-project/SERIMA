@@ -26,6 +26,12 @@ class IncidentFilter(django_filters.FilterSet):
         label=_("Significant impact"),
     )
     sector_regulation = django_filters.ModelChoiceFilter(queryset=sector_regulation)
+    operator_assignment = django_filters.ChoiceFilter(
+        choices=[("assigned", _("Assigned to an operator")), ("unassigned", _("Not assigned to any operator"))],
+        empty_label=_("All incidents"),
+        method="filter_operator_assignment",
+        label=_("Operator assignment"),
+    )
 
     search = django_filters.CharFilter(method="filter_search", label=_("Search"))
 
@@ -43,6 +49,11 @@ class IncidentFilter(django_filters.FilterSet):
             "affected_sectors",
             "sector_regulation",
         ]
+
+    def filter_operator_assignment(self, queryset, name, value):
+        if value == "assigned":
+            return queryset.filter(company__isnull=False)
+        return queryset.filter(is_awaiting_assignment=True)
 
     def filter_reference(self, queryset, name, value):
         return queryset.filter(incident_id__icontains=value)

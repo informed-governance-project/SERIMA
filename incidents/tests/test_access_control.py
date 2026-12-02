@@ -27,8 +27,8 @@ def test_can_access_incident_for_incident_owner(monkeypatch):
 
 def test_can_access_incident_rejects_non_owner(monkeypatch):
     """Reject an incident user who does not own the incident."""
-    user = object()
-    incident = SimpleNamespace(id=7)
+    user = SimpleNamespace(id=1, is_authenticated=True)
+    incident = SimpleNamespace(id=7, is_awaiting_assignment=True, is_notified_by=lambda user: False)
     monkeypatch.setattr(access_control, "is_user_regulator", lambda user: False)
     monkeypatch.setattr(access_control, "is_user_operator", lambda user: False)
     monkeypatch.setattr(access_control, "is_observer_user", lambda user: False)
@@ -46,14 +46,16 @@ def test_can_create_incident_report_rejects_unrelated_user(monkeypatch):
     monkeypatch.setattr(access_control, "is_user_regulator", lambda user: False)
     monkeypatch.setattr(access_control, "is_user_operator", lambda user: False)
 
-    assert access_control.can_create_incident_report(object(), SimpleNamespace(contact_user=None)) is False
+    incident = SimpleNamespace(contact_user=None, is_awaiting_assignment=False)
+
+    assert access_control.can_create_incident_report(object(), incident) is False
 
 
 def test_can_edit_incident_report_for_matching_regulator_admin(monkeypatch):
     """Allow a regulator administrator to edit an incident for their regulator."""
     regulator = object()
     user = SimpleNamespace(regulators=SimpleNamespace(first=lambda: regulator))
-    incident = SimpleNamespace(contact_user=None, sector_regulation=SimpleNamespace(regulator=regulator))
+    incident = SimpleNamespace(contact_user=None, is_awaiting_assignment=False, sector_regulation=SimpleNamespace(regulator=regulator))
     monkeypatch.setattr(access_control, "user_in_group", lambda user, group: group == "RegulatorAdmin")
     monkeypatch.setattr(access_control, "is_user_regulator", lambda user: False)
     monkeypatch.setattr(access_control, "is_user_operator", lambda user: False)

@@ -1,11 +1,12 @@
 import json
 from datetime import datetime
 from types import SimpleNamespace
+from typing import cast
 
 import pytz
 from django import forms
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.forms.widgets import ChoiceWidget
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
@@ -18,7 +19,7 @@ from governanceplatform.helpers import (
     get_active_company_from_session,
     is_user_regulator,
 )
-from governanceplatform.models import Regulation, Regulator, Sector, Service
+from governanceplatform.models import Company, Regulation, Regulator, Sector, Service
 from governanceplatform.settings import TIME_ZONE
 
 from .globals import CONDITIONAL_QUESTION_TYPES, INCIDENT_EXPORT_MODES, REGIONAL_AREA
@@ -656,6 +657,9 @@ class ContactForm(forms.Form):
         max_length=100,
         widget=forms.TextInput(attrs={"class": "company_name"}),
     )
+    # Set by the "I want to notify for another legal entity" button. Otherwise an operator user
+    # notifies for the operator in use, whatever the company name field holds.
+    notify_for_other_entity = forms.BooleanField(required=False, widget=forms.HiddenInput())
 
     contact_lastname = FreeTextField(
         required=True,
@@ -1304,6 +1308,14 @@ class QuestionOptionsInlineForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         self.fields["question"].label_from_instance = lambda obj: obj.get_question_label_with_reference()
+
+
+class AssignIncidentForm(forms.Form):
+    company = forms.ModelChoiceField(queryset=Company.objects.none(), label=_("Operator"))
+
+    def __init__(self, *args, companies: QuerySet[Company], **kwargs):
+        super().__init__(*args, **kwargs)
+        cast("forms.ModelChoiceField", self.fields["company"]).queryset = companies
 
 
 class ExportIncidentsForm(forms.Form):

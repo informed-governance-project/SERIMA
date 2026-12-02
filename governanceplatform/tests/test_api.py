@@ -190,6 +190,30 @@ def test_incident_user_sees_only_own_incidents(client, bearer, records):
     )
 
 
+def test_operator_key_also_reads_the_notifiers_unassigned_incidents(client, api_user, bearer, records):
+    CompanyUser.objects.create(user=api_user, company=records["company"], approved=True)
+    bind_key(bearer, records["company"])
+    own_unassigned = Incident.objects.create(
+        sector_regulation=records["workflow"], contact_user=api_user, company_name="Entity C", is_awaiting_assignment=True
+    )
+    others_unassigned = Incident.objects.create(sector_regulation=records["workflow"], company_name="Entity D", is_awaiting_assignment=True)
+
+    references = {incident["incident_id"] for incident in client.get(reverse("api:incident-list"), **auth(bearer)).json()["results"]}
+
+    assert references == {records["incident"].incident_id, own_unassigned.incident_id}
+    assert others_unassigned.incident_id not in references
+
+
+def test_api_marks_an_unassigned_incident_not_verified(client, api_user, bearer, records):
+    incident = Incident.objects.create(
+        sector_regulation=records["workflow"], contact_user=api_user, company_name="Entity C", is_awaiting_assignment=True
+    )
+
+    url = reverse("api:incident-detail", kwargs={"reference": incident.incident_id})
+
+    assert client.get(url, **auth(bearer)).json()["company_name"] == "Entity C (Not verified)"
+
+
 def test_a_declaration_keeps_its_public_id_across_versions(client, api_user, bearer, records):
     CompanyUser.objects.create(user=api_user, company=records["company"], approved=True)
     bind_key(bearer, records["company"])

@@ -21,7 +21,20 @@ Contact form
 Fill in the contact details, so that the authorities receiving your notification can get back to you.
 The form has four parts:
 
-1. **Legal Entity Name**: The organisation reporting the incident. It is filled in with the operator you are working for.
+1. **Legal Entity Name**: The organisation reporting the incident.
+
+   - If your account belongs to an operator, the field holds the operator you selected at login and cannot be changed.
+     To notify for another organisation, click **I want to notify for another legal entity** and type its name;
+     **Back to** *operator* returns to your operator. Such an incident is not linked to any operator:
+     no other user of your operator sees it until you assign it (see :ref:`incident-assignment`).
+   - If your account belongs to no operator yet, type the name of the organisation. The incident is not linked
+     to any operator either. To be attached to that organisation, contact the regulator using **Contact**
+     at the top right of the screen.
+
+   A name you type is shown followed by **(Not verified)** until an operator holds the incident,
+   since the platform cannot check it.
+   After you submit such a notification, a message reminds you that it is not linked to any operator.
+
 2. **Contact Information**: The person in charge of the incident notification: job title, first name, last name, email and telephone.
    It is filled in with the details of your account; change them if someone else is in charge.
 3. **Technical Contact Information**: The person who can answer technical questions about the incident.

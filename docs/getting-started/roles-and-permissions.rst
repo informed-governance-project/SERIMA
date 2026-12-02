@@ -49,7 +49,7 @@ gives you access to the administration console, and which modules you see.
    * - IncidentUser
      - Anyone who creates an account (see :doc:`create-account`)
      - Notifies incidents and sees only the incidents they reported. Once an operator administrator approves
-       the account as a member of their operator, those incidents move to that operator.
+       the account as a member of their operator, they assign each of those incidents to the operator concerned.
      - No
      - Incident notification
 

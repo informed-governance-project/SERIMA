@@ -120,7 +120,8 @@ in **Account actions**.
 2. Click **Approve** to accept the suggestion, or **Reject** to refuse it.
 3. In the **Attention** pop-up, which explains what the action does, click **Confirm**, or **Cancel** to change your mind.
 
-- **Approve**: the account becomes an operator user of your operator, and the incidents it notified move to your operator.
+- **Approve**: the account becomes an operator user of your operator. The incidents it notified earlier stay with it
+  until it assigns them to an operator (see :ref:`incident-assignment`).
 - **Reject**: the suggestion is removed, and the account is not linked to your operator.
 
 .. important::

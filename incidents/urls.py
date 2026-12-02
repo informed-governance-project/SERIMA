@@ -21,6 +21,7 @@ from governanceplatform.views import async_pdf_status
 
 from .views import (
     access_log,
+    assign_incident,
     create_workflow,
     delete_incident,
     download_incident_export,
@@ -50,6 +51,11 @@ urlpatterns = [
         "incident/<uuid:incident_id>",
         edit_incident,
         name="regulator_incident_edit",
+    ),
+    path(
+        "assign/<uuid:incident_id>",
+        assign_incident,
+        name="assign_incident",
     ),
     path(
         "access_log/<uuid:incident_id>",

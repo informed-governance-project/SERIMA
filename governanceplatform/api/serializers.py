@@ -78,6 +78,7 @@ class IncidentReportDetailSerializer(IncidentReportSerializer):
 
 class IncidentSerializer(serializers.ModelSerializer):
     reports = IncidentReportSerializer(source="incidentworkflow_set", many=True, read_only=True)
+    company_name = serializers.CharField(source="machine_legal_entity_name", read_only=True)
 
     class Meta:
         model = Incident
