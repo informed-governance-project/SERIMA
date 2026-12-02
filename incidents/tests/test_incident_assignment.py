@@ -12,7 +12,13 @@ from django.utils import translation
 from governanceplatform.connectors.payload import _build_incident_payload
 from governanceplatform.helpers import user_in_group
 from governanceplatform.models import Company, CompanyUser, Regulation, RegulatorUser, Sector, User
-from incidents.access_control import can_access_incident, can_assign_incident
+from incidents.access_control import (
+    assignable_incident_ids,
+    can_access_incident,
+    can_assign_incident,
+    can_create_incident_report,
+    can_edit_incident_report,
+)
 from incidents.models import Incident, LogReportRead
 
 
@@ -491,7 +497,7 @@ def test_an_unassigned_incident_is_marked_not_verified_in_the_readers_language(p
     incident = notify_unassigned(get_user("iu1@iu.lu"), populate_incident_db, "Entity C")
 
     with translation.override("fr"):
-        assert str(incident.legal_entity_name) == f"Entity C ({translation.gettext('Not verified')})"
+        assert str(incident.legal_entity_name) == "Entity C (Non vérifié)"
     assert str(incident.legal_entity_name) == "Entity C (Not verified)"
 
 
@@ -525,3 +531,75 @@ def test_migration_strips_the_stored_mark_in_any_language(populate_incident_db):
 
     names = set(Incident.objects.filter(pk__in=[marked_fr.pk, marked_de.pk, bracketed.pk]).values_list("company_name", flat=True))
     assert names == {"Entité C", "Firma D", "Acme (Luxembourg)"}
+
+
+@pytest.mark.django_db
+def test_connector_payload_marks_not_verified_in_english_whatever_the_locale(populate_incident_db):
+    incident = notify_unassigned(get_user("iu1@iu.lu"), populate_incident_db, "Entity C")
+
+    with translation.override("fr"):
+        assert _build_incident_payload(incident)["incident"]["company_name"] == "Entity C (Not verified)"
+
+
+# --- review fixes ---------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def reassigned_by_regulator(otp_client, populate_incident_db, com2):
+    """An operator user of COM1 notified an incident that a regulator then assigned to COM2."""
+    notifier = get_user("opuser@com1.lu")
+    incident = notify_unassigned(notifier, populate_incident_db)
+    assign(logged_in(otp_client, get_user("regadmin@reg1.lu")), incident, com2)
+    incident.refresh_from_db()
+    return notifier, incident
+
+
+@pytest.mark.django_db
+def test_former_notifier_cannot_file_a_report_once_assigned_to_another_operator(reassigned_by_regulator, com1):
+    notifier, incident = reassigned_by_regulator
+
+    assert not can_create_incident_report(notifier, incident, com1.id)
+
+
+@pytest.mark.django_db
+def test_former_notifier_cannot_edit_a_report_once_assigned_to_another_operator(reassigned_by_regulator, com1):
+    notifier, incident = reassigned_by_regulator
+
+    assert not can_edit_incident_report(notifier, incident, com1.id)
+
+
+@pytest.mark.django_db
+def test_former_notifier_cannot_delete_once_assigned_to_another_operator(otp_client, reassigned_by_regulator, com1):
+    notifier, incident = reassigned_by_regulator
+
+    logged_in(otp_client, notifier, com1).post(reverse("delete_incident", args=[incident.public_id]))
+
+    assert Incident.objects.filter(pk=incident.pk).exists()
+
+
+@pytest.mark.django_db
+def test_no_access_loss_warning_once_the_notifier_account_is_gone(otp_client, populate_incident_db):
+    incident = Incident.objects.create(
+        company_name="Entity C", is_awaiting_assignment=True, sector_regulation=populate_incident_db["incidents_workflows"][0]
+    )
+
+    shown = next(i for i in dashboard_incidents(logged_in(otp_client, get_user("regadmin@reg1.lu"))) if i.pk == incident.pk)
+
+    assert not any(c["notifier_loses_access"] for c in json.loads(shown.assignable_companies))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("email", ["regadmin@reg1.lu", "reguser@reg1.lu"])
+def test_assignable_incidents_cost_the_same_queries_for_a_whole_page(populate_incident_db, django_assert_max_num_queries, email):
+    gas = Sector.objects.get(acronym="GAS")
+    user = get_user(email)
+    RegulatorUser.objects.filter(user=user).first().sectors.set([gas])
+    incidents = [notify_unassigned(get_user("iu1@iu.lu"), populate_incident_db) for _ in range(20)]
+    for incident in incidents:
+        incident.affected_sectors.set([gas])
+    user = get_user(email)
+
+    with django_assert_max_num_queries(6):
+        assignable = assignable_incident_ids(user, incidents)
+
+    assert assignable == {incident.pk for incident in incidents}
