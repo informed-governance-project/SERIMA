@@ -7,13 +7,13 @@ from django.urls import resolve, reverse
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 
+from governanceplatform.globals import FUNCTIONALITIES
 from governanceplatform.helpers import (
     is_observer_user,
     is_user_operator,
     is_user_regulator,
     user_in_group,
 )
-from governanceplatform.models import Functionality
 from governanceplatform.settings import TERMS_ACCEPTANCE_TIME_IN_DAYS
 from governanceplatform.views import select_company
 
@@ -214,7 +214,8 @@ class CheckFunctionalityAccessMiddleware:
             # The admin catch-all view has no url_name.
             module = resolver.kwargs.get("app_label", (resolver.url_name or "").split("_", 1)[0])
 
-        if Functionality.objects.filter(type=module).exists() and module not in user.get_module_permissions():
+        # Gated by the code, not by the row: a module whose row is missing stays closed.
+        if module in FUNCTIONALITIES and module not in user.get_module_permissions():
             raise Http404()
 
         return self.get_response(request)
