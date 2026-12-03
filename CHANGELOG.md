@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Self-registration procedures have a readable reference shared by all versions. Operators can start a new version from the dashboard, and operators and regulators can open submitted versions and their feedback from **Versions**.
 - Regulators can open an **Under review** self-registration procedure and read the submitted answers in the original questionnaire tabs. **Submit review** saves the decision and optional comment, updates the procedure status, and records the deadline when a revision is required.
 - Regulators with access to Self-registration have a dashboard for their procedures and a separate Register data page.
-- Operator users with access to Self-registration land on its dashboard by default. Operator administrators open it from the homepage module chooser. **New procedure** lets operators choose a regulation and an available procedure and shows the entity name and registered address from their operator record.
+- Operators with access to Self-registration open it from the homepage module chooser. **New procedure** lets operators choose a regulation and an available procedure and shows the entity name and registered address from their operator record.
 - New self-registration procedures display the selected template’s pages in order, keep answers during navigation, validate required fields and show a confirmation summary. Templates that require signing open a separate signature step.
 - The Self-registration dashboard opens a regulation and procedure picker. Starting a procedure creates a versioned draft for the active operator and lists it in the dashboard.
 - The incidents API and the JSON sent by the webhook and GPG-encrypted JSON observer connectors now give the `public_id` of each incident and of each of its reports: a random identifier that, unlike the incident reference, is unique across SERIMA instances and names each report version, so a receiving system can match a notification with what it already holds. The API still looks incidents up by their reference (#936)
@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The text of each module's card on the homepage is the new **Description** of its functionality, which the platform administrator can edit and translate. After the update it holds the text the card showed before
+- The homepage no longer requires logging in: visitors see a card for each module a new account can use, with **Go to request**, which opens the login form, and **Login** and **Create account** in the header. Logged-in users see a card for each module they can use, and a user with a single module goes straight to it. **Log out** now returns to the homepage instead of the login form
+- Incident notification is now a functionality like security objectives and reporting: the platform administrator can switch it off for the whole platform and choose the roles that use it. After the update it is active for every role that used it before. It is never switched per regulator. Switching it off while incidents are ongoing asks for confirmation, since their deadlines and reminders keep running
+- A functionality has an **Active** switch: unticking it closes the module for everyone and keeps its roles and regulators, so ticking it again reopens it as it was
+- A module whose functionality is missing is now closed. Before, its pages could still be opened by address although the menu hid them; create the functionality and choose its roles to open it
 - The pencil icon on an operator's **Under review** self-registration procedure opens a prefilled draft for resubmission.
 - Operators can submit self-registration procedures that require no signature. Submission saves the questionnaire answers, records the submission date and moves the procedure to **Under review**.
 - The Self-registration confirmation step groups answers into expandable, read-only sections and requires an accuracy confirmation before continuing.
