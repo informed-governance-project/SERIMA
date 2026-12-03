@@ -5,8 +5,10 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import IntegrityError, models, transaction
+from django.db.models.functions import Cast, Substr
 from django.utils import formats, timezone
+from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel, TranslatedFields
 
@@ -84,7 +86,8 @@ class ProcedureTemplateAnswer(models.Model):
         UPDATE_REQUIRED = "UPDATE_REQUIRED", _("Update required")
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    reference = models.UUIDField(default=uuid.uuid4, editable=False)
+    reference_group = models.UUIDField(editable=False)
+    reference = models.CharField(max_length=64, editable=False, db_index=True)
     procedure_template = models.ForeignKey(ProcedureTemplate, on_delete=models.PROTECT, related_name="procedure_answers")
     company = models.ForeignKey("governanceplatform.Company", on_delete=models.SET_NULL, null=True, related_name="procedure_answers")
     status = models.CharField(max_length=24, choices=Status, default=Status.UNSUBMITTED)
@@ -98,13 +101,60 @@ class ProcedureTemplateAnswer(models.Model):
     company_name = models.CharField(max_length=64)
 
     def __str__(self) -> str:
-        return str(self.reference)
+        return self.reference
+
+    def lock_group(self) -> None:
+        type(self).objects.select_for_update().get(public_id=self.reference_group)
+
+    def save(self, *args, **kwargs) -> None:
+        if not self._state.adding:
+            super().save(*args, **kwargs)
+            return
+
+        with transaction.atomic():
+            if self.reference_group is not None and self.reference_group != self.public_id:
+                first = type(self).objects.select_for_update().get(public_id=self.reference_group, reference_group=self.reference_group)
+                if self.company_id != first.company_id or self.procedure_template_id != first.procedure_template_id:
+                    raise ValidationError(_("Versions must belong to the same operator and procedure template."))
+                self.reference = first.reference
+                super().save(*args, **kwargs)
+                return
+
+            # The first version anchors the shared reference and serializes changes to its group.
+            self.reference_group = self.public_id
+            regulation = self.procedure_template.regulation
+            label = regulation.safe_translation_getter("label", language_code="en", any_language=True) or ""
+            regulation_code = (slugify(label) or f"REG-{regulation.pk}")[:30].upper()
+            company_code = (slugify(self.company.identifier).upper() or f"ID-{self.company_id}") if self.company_id else "UNKNOWN"
+            prefix = f"SR_{regulation_code}_{company_code}_{timezone.localdate().year}_"
+            initial_versions = type(self).objects.filter(reference_group=models.F("public_id"), reference__startswith=prefix)
+            while True:
+                last_index = initial_versions.aggregate(
+                    latest=models.Max(Cast(Substr("reference", len(prefix) + 1), models.BigIntegerField()))
+                )["latest"]
+                self.reference = f"{prefix}{(last_index or 0) + 1}"
+                try:
+                    with transaction.atomic():
+                        super().save(*args, **kwargs)
+                except IntegrityError:
+                    if not initial_versions.filter(reference=self.reference).exists():
+                        raise
+                else:
+                    return
 
     class Meta:
         verbose_name = _("procedure answer")
         verbose_name_plural = _("procedure answers")
         ordering = ["-last_update", "-pk"]
-        indexes = [models.Index(fields=["company", "reference", "-creation_date", "-id"], name="sr_answer_latest_idx")]
+        indexes = [models.Index(fields=["company", "reference_group", "-creation_date", "-id"], name="sr_answer_latest_idx")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["reference"],
+                condition=models.Q(reference_group=models.F("public_id")),
+                name="sr_answer_initial_reference_unique",
+            ),
+            models.UniqueConstraint(fields=["reference_group"], condition=models.Q(status="UNSUBMITTED"), name="sr_answer_one_draft"),
+        ]
 
 
 class ProcedureTemplatePage(TranslatableModel):

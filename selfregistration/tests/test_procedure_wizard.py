@@ -199,7 +199,10 @@ def test_popup_creates_one_version_and_dashboard_is_scoped_to_active_operator(wi
     assert b'value="10 Example Street"' in details.content
 
     newer = ProcedureTemplateAnswer.objects.create(
-        reference=answer.reference, company=answer.company, procedure_template=procedure, status=ProcedureTemplateAnswer.Status.PASSED
+        reference_group=answer.reference_group,
+        company=answer.company,
+        procedure_template=procedure,
+        status=ProcedureTemplateAnswer.Status.PASSED,
     )
     ProcedureTemplateAnswer.objects.filter(pk=answer.pk).update(creation_date=newer.creation_date, last_update=timezone.now())
     foreign = ProcedureTemplateAnswer.objects.create(
@@ -213,6 +216,9 @@ def test_popup_creates_one_version_and_dashboard_is_scoped_to_active_operator(wi
     assert not client.get(dashboard, {"status": "UNSUBMITTED"}).context["answers"]
     assert not client.get(dashboard, {"search": "missing"}).context["answers"]
     assert client.get(reverse("selfregistration_procedure", args=[foreign.public_id])).status_code == 404
+    assert client.get(reverse("selfregistration_versions", args=[foreign.public_id])).status_code == 404
+    assert client.get(reverse("selfregistration_snapshot", args=[foreign.public_id])).status_code == 404
+    assert client.post(reverse("selfregistration_new_version", args=[foreign.public_id])).status_code == 404
 
     procedure.state = ProcedureTemplate.State.ARCHIVED
     procedure.save(update_fields=["state"])
@@ -291,6 +297,60 @@ def test_submission_keeps_typed_values_and_shared_group_occurrences(wizard):
         "value": {"choice_references": sorted([str(first_choice.reference), str(second_choice.reference)]), "comment": "Both"}
     }
 
+    original = ProcedureTemplateAnswer.objects.get()
+    original.review_comment = "<p>Please confirm the site counts.</p>"
+    original.save(update_fields=["review_comment"])
+    new_version = reverse("selfregistration_new_version", args=[original.public_id])
+    dashboard = client.get(reverse("selfregistration"))
+    assert re.search(
+        rb'<form method="post" action="'
+        + re.escape(new_version.encode())
+        + rb'">[^<]*<input[^>]*>\s*<button[^>]*aria-label="Edit procedure"',
+        dashboard.content,
+    )
+    assert client.get(new_version).status_code == 405
+    response = client.post(new_version, follow=True)
+    draft = response.context["answer"]
+    assert draft.reference == original.reference == f"SR_NIS2_WIZARD_{timezone.localdate().year}_1"
+    assert draft.reference_group == original.reference_group
+    assert draft.public_id != original.public_id
+    assert draft.status == ProcedureTemplateAnswer.Status.UNSUBMITTED
+    assert not draft.review_comment
+    assert not draft.submission_date
+    assert client.post(new_version).url == response.request["PATH_INFO"]
+    assert ProcedureTemplateAnswer.objects.filter(reference_group=original.reference_group).count() == 2
+    assert list(client.get(reverse("selfregistration")).context["answers"]) == [draft]
+
+    history = client.get(reverse("selfregistration_versions", args=[draft.public_id]))
+    assert list(history.context["versions"]) == [original]
+    snapshot = reverse("selfregistration_snapshot", args=[original.public_id])
+    assert snapshot.encode() in history.content
+    assert b"Please confirm the site counts." in client.get(snapshot, {"step": "confirmation"}).content
+    assert client.post(snapshot).status_code == 405
+
+    response = advance(client, response)
+    assert response.context["form"]["group-2-2-question-1"].value() == "5"
+    response = advance(
+        client,
+        response,
+        **{
+            "question-1": "ABC",
+            "group-2-1-question-1": "1",
+            "group-2-2-question-1": "5",
+            "group-2-1-question-2": "2026-12-01",
+            "group-2-2-question-2": "2026-12-02",
+            "question-3": [second_choice.reference],
+        },
+    )
+    assert response.context["form"]["question-1"].value() == "contact@example.test"
+    response = advance(client, response, **{"question-1": "contact@example.test"})
+    assert advance(client, response, confirm_information="1").url == reverse("selfregistration")
+    new_counts = draft.question_responses.get(placement=count).payload["occurrences"]
+    assert [item["occurrence_id"] for item in new_counts] == ids
+    assert [item["value"] for item in new_counts] == [1, 5]
+    assert stored.get(placement=count).payload["occurrences"] == counts
+    assert list(client.get(reverse("selfregistration_versions", args=[draft.public_id])).context["versions"]) == [draft, original]
+
 
 def test_dashboard_filters_combine_with_search_and_multiple_statuses(wizard):
     client, _, procedure, _, _ = wizard
@@ -334,11 +394,20 @@ def test_submission_filter_uses_latest_submission_even_when_latest_version_is_a_
     client, _, procedure, _, _ = wizard
     company = Company.objects.get(identifier="WIZARD")
     now = timezone.now()
-    earlier = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure, submission_date=now - timedelta(days=8))
-    ProcedureTemplateAnswer.objects.create(
-        company=company, procedure_template=procedure, reference=earlier.reference, submission_date=now - timedelta(days=2)
+    earlier = ProcedureTemplateAnswer.objects.create(
+        company=company,
+        procedure_template=procedure,
+        submission_date=now - timedelta(days=8),
+        status=ProcedureTemplateAnswer.Status.PASSED,
     )
-    current = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure, reference=earlier.reference)
+    ProcedureTemplateAnswer.objects.create(
+        company=company,
+        procedure_template=procedure,
+        reference_group=earlier.reference_group,
+        submission_date=now - timedelta(days=2),
+        status=ProcedureTemplateAnswer.Status.PASSED,
+    )
+    current = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure, reference_group=earlier.reference_group)
     ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure)
 
     dashboard = reverse("selfregistration")

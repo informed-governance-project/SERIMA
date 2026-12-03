@@ -1,7 +1,9 @@
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 
-from governanceplatform.models import Regulation, Regulator
+from governanceplatform.models import Company, Regulation, Regulator
 from selfregistration.models import (
     ProcedureTemplate,
     ProcedureTemplateChoice,
@@ -91,3 +93,19 @@ def test_grouped_response_is_loaded_by_procedure_version_and_question():
     assert response.creator_name == "Operator"
     assert response.company_name == "Example"
     assert response.creation_date <= response.last_update
+
+
+@pytest.mark.django_db
+def test_reference_sequence_counts_procedures_and_each_has_at_most_one_draft():
+    template = ProcedureTemplate.objects.create(regulator=Regulator.objects.create(), regulation=Regulation.objects.create(label="NIS2"))
+    company = Company.objects.create(identifier="OP", name="Operator")
+    first = template.procedure_answers.create(company=company, status="PASSED")
+    revision = template.procedure_answers.create(company=company, reference_group=first.reference_group)
+    second = template.procedure_answers.create(company=company)
+
+    prefix = f"SR_NIS2_OP_{timezone.localdate().year}_"
+    assert first.reference == revision.reference == f"{prefix}1"
+    assert second.reference == f"{prefix}2"
+    assert second.reference_group != first.reference_group
+    with pytest.raises(IntegrityError, match="sr_answer_one_draft"), transaction.atomic():
+        template.procedure_answers.create(company=company, reference_group=first.reference_group)

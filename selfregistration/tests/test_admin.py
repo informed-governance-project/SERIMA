@@ -1,4 +1,5 @@
-from datetime import date
+import re
+from datetime import date, timedelta
 
 import pytest
 from django.urls import reverse
@@ -89,7 +90,9 @@ def test_sr_regulator_dashboard_shows_only_latest_visible_version_from_own_regul
     visible = ProcedureTemplateAnswer.objects.create(
         procedure_template=own_template, company_name="Allowed Operator", status=ProcedureTemplateAnswer.Status.UNDER_REVIEW
     )
-    ProcedureTemplateAnswer.objects.create(procedure_template=own_template, reference=visible.reference, company_name="Newer draft")
+    ProcedureTemplateAnswer.objects.create(
+        procedure_template=own_template, reference_group=visible.reference_group, company_name="Newer draft"
+    )
     ProcedureTemplateAnswer.objects.create(
         procedure_template=other_template, company_name="Other Operator", status=ProcedureTemplateAnswer.Status.UNDER_REVIEW
     )
@@ -191,7 +194,7 @@ def test_sr_regulator_reads_an_under_review_submission_and_opens_confirmation(sr
     assert b"Regulator decision & feedback" in confirmation.content
     assert b'name="review_status"' in confirmation.content
     assert b'name="revision_deadline"' in confirmation.content
-    assert b'id="sr-revision-deadline-field" hidden' in confirmation.content
+    assert re.search(rb'id="sr-revision-deadline-field"\s+hidden\b', confirmation.content)
     assert b'name="review_comment"' in confirmation.content
     assert b"Submit review" in confirmation.content
     answer.refresh_from_db()
@@ -249,6 +252,39 @@ def test_sr_regulator_cannot_read_another_regulators_or_a_reviewed_submission(sr
     assert client.get(reverse("selfregistration_procedure", args=[reviewed.public_id])).status_code == 404
     assert client.get(reverse("selfregistration_procedure", args=[foreign.public_id])).status_code == 404
     assert client.post(reverse("selfregistration_procedure", args=[foreign.public_id]), {"review_status": "PASSED"}).status_code == 404
+
+
+def test_sr_regulator_can_read_previous_versions_but_can_only_review_latest_submission(sr_regulator_admin, otp_client):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    template = ProcedureTemplate.objects.create(regulator=regulator, regulation=Regulation.objects.create(label="NIS2"))
+    pending = ProcedureTemplateAnswer.Status.UNDER_REVIEW
+    now = timezone.now()
+    older = template.procedure_answers.create(
+        status=pending, submission_date=now - timedelta(days=1), review_comment="<p>Earlier feedback</p>"
+    )
+    latest = template.procedure_answers.create(reference_group=older.reference_group, status=pending, submission_date=now)
+    template.procedure_answers.filter(pk=older.pk).update(creation_date=latest.creation_date + timedelta(seconds=1))
+    draft = template.procedure_answers.create(reference_group=older.reference_group)
+    foreign_template = ProcedureTemplate.objects.create(regulator=Regulator.objects.create(), regulation=template.regulation)
+    foreign = foreign_template.procedure_answers.create(status=pending)
+    client = otp_client(user)
+
+    dashboard = client.get(reverse("selfregistration_regulator_dashboard"))
+    assert list(dashboard.context["answers"]) == [latest]
+    history = reverse("selfregistration_versions", args=[latest.public_id])
+    assert list(client.get(history).context["versions"]) == [latest, older]
+    snapshot = reverse("selfregistration_snapshot", args=[older.public_id])
+    response = client.get(snapshot, {"step": "confirmation"})
+    assert b"Earlier feedback" in response.content
+    assert b"Submit review" not in response.content
+    assert client.post(snapshot, {"review_status": "PASSED"}).status_code == 405
+    assert client.post(reverse("selfregistration_procedure", args=[older.public_id]), {"review_status": "PASSED"}).status_code == 404
+    assert client.get(reverse("selfregistration_procedure", args=[latest.public_id])).status_code == 200
+    for version in (draft, foreign):
+        assert client.get(reverse("selfregistration_versions", args=[version.public_id])).status_code == 404
+        assert client.get(reverse("selfregistration_snapshot", args=[version.public_id])).status_code == 404
 
 
 def test_regulator_admin_can_create_template_only_for_assigned_regulation(sr_regulator_admin, otp_client):

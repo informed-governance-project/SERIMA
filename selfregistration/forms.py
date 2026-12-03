@@ -85,21 +85,27 @@ class ProcedurePageForm(forms.Form):
         data: QueryDict | None = None,
         counts: dict[str, int] | None = None,
         responses: list[ProcedureQuestionResponse] | None = None,
+        *,
+        occurrence_ids: dict[str, list[str]] | None = None,
     ):
+        self.occurrence_ids = occurrence_ids if occurrence_ids is not None else {}
         if responses is not None:
             data = QueryDict(mutable=True)
             counts = {}
-            occurrence_ids: dict[str, list[str]] = {}
             for response in responses:
                 placement = response.placement
                 group = placement.parent_group
                 if group is None:
                     continue
                 group_key = f"group-{group.placement.position}"
-                group_occurrences = occurrence_ids.setdefault(group_key, [])
+                group_occurrences = self.occurrence_ids.setdefault(group_key, [])
                 for occurrence in response.payload.get("occurrences", []):
                     occurrence_id = occurrence["occurrence_id"]
-                    if occurrence_id not in group_occurrences:
+                    position = occurrence.get("position")
+                    if position is not None:
+                        group_occurrences.extend([""] * (position - len(group_occurrences)))
+                        group_occurrences[position - 1] = occurrence_id
+                    elif occurrence_id not in group_occurrences:
                         group_occurrences.append(occurrence_id)
                 counts[group_key] = len(group_occurrences)
 
@@ -112,7 +118,7 @@ class ProcedurePageForm(forms.Form):
                 else:
                     group_position = group.placement.position
                     group_key = f"group-{group_position}"
-                    indexes = {occurrence_id: index for index, occurrence_id in enumerate(occurrence_ids[group_key], start=1)}
+                    indexes = {occurrence_id: index for index, occurrence_id in enumerate(self.occurrence_ids[group_key], start=1)}
                     field_names = [
                         (f"{group_key}-{indexes[item['occurrence_id']]}-question-{placement.position}", item.get("value"))
                         for item in payload_items or []
@@ -125,9 +131,9 @@ class ProcedurePageForm(forms.Form):
                         if "choice_references" in value:
                             data.setlist(field_name, value["choice_references"])
                         else:
-                            data[field_name] = value.get("choice_reference", "")
+                            data[field_name] = value.get("choice_reference") or ""
                     elif value is not None:
-                        data[field_name] = value
+                        data[field_name] = str(value)
                     if comment:
                         data[f"{field_name}-comment"] = comment
 
@@ -261,8 +267,11 @@ class ProcedurePageForm(forms.Form):
     def response_payloads(self) -> dict[int, dict[str, Any]]:
         payloads: dict[int, dict[str, Any]] = {}
         for section in self.sections:
-            for row in section.rows:
-                occurrence_id = str(uuid4()) if section.key else None
+            previous = self.occurrence_ids.get(section.key, [])
+            for position, row in enumerate(section.rows, start=1):
+                occurrence_id = None
+                if section.key:
+                    occurrence_id = (previous[position - 1] if position <= len(previous) else "") or str(uuid4())
                 for item in row:
                     if not item.visible:
                         continue
@@ -287,7 +296,7 @@ class ProcedurePageForm(forms.Form):
                         payloads[item.placement_id] = {"value": value}
                     else:
                         payloads.setdefault(item.placement_id, {"occurrences": []})["occurrences"].append(
-                            {"occurrence_id": occurrence_id, "value": value}
+                            {"occurrence_id": occurrence_id, "position": position, "value": value}
                         )
         return payloads
 
