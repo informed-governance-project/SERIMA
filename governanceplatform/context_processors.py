@@ -1,9 +1,12 @@
+from typing import TYPE_CHECKING
+
 from django.conf import settings
 from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 
 from governanceplatform import __version__
 
+from .globals import FUNCTIONALITIES, SIGNUP_ROLE
 from .helpers import (
     is_observer_user,
     is_user_regulator,
@@ -11,6 +14,9 @@ from .helpers import (
 )
 from .models import ApplicationConfig, Functionality
 from .settings import COOKIEBANNER, REGULATOR_CONTACT, SITE_NAME
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
 
 
 def extra_content_for_all_templates(request):
@@ -50,21 +56,34 @@ def instance_configurations(request):
     }
 
 
+def ordered_modules(functionalities: QuerySet[Functionality]) -> list[dict[str, str]]:
+    """Type, translated name and description of each functionality, in the order of FUNCTIONALITIES, which is the menu's."""
+    by_type = {functionality.type: functionality for functionality in functionalities.prefetch_related("translations")}
+    language = get_language()
+    return [
+        {
+            "type": module_type,
+            "name": by_type[module_type].safe_translation_getter("name", language_code=language),
+            "description": by_type[module_type].safe_translation_getter("description", default="", language_code=language),
+        }
+        for module_type in FUNCTIONALITIES
+        if module_type in by_type
+    ]
+
+
+def newcomer_modules() -> list[dict[str, str]]:
+    """The modules an account created from the sign-up page reaches, offered to logged-out visitors."""
+    return ordered_modules(Functionality.objects.filter(is_active=True, roles__name=SIGNUP_ROLE))
+
+
 def user_modules(request):
     path = request.path
-    user_modules = [
-        {"type": "incidents", "name": _("Incident notification")},
-    ]
-    module_labels = {
-        "/incidents": _("Incident notification"),
-    }
+    user_modules = []
+    module_labels = {}
 
     if request.user.is_authenticated:
-        app_module_availables = Functionality.objects.filter(type__in=request.user.get_module_permissions()).order_by("id")
-        for module in app_module_availables:
-            module_name = module.safe_translation_getter("name", language_code=get_language())
-            user_modules.append({"type": module.type, "name": module_name})
-            module_labels[f"/{module.type}"] = module_name
+        user_modules = ordered_modules(Functionality.objects.filter(type__in=request.user.get_module_permissions()))
+        module_labels = {f"/{module['type']}": module["name"] for module in user_modules}
 
     name = next(
         (label for prefix, label in module_labels.items() if path.startswith(prefix)),
