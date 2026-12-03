@@ -4,10 +4,12 @@ Log in
 Open the login form
 ~~~~~~~~~~~~~~~~~~~
 
-Use the **Login** button in the top right corner, or the **Report an incident with account** button in the centre of the screen.
+On the homepage, use the **Login** button in the top right corner, or **Go to request** on a module's card.
+Once you are logged in, the homepage shows the modules your account can use, or opens the module directly
+when it is the only one.
 
 .. figure:: /_static/images/getting-started/login-01.png
-   :alt: Login page with the Login button and the Report an incident with account button highlighted
+   :alt: Homepage with the Login button and the Go to request button of a module highlighted
    :target: ../_static/images/getting-started/login-01.png
 
 Enter your credentials

@@ -44,6 +44,7 @@ Create a regulator
    a copy of the emails the platform sends about the incidents and security objectives declarations of the regulator.
 3. In **Functionalities**, move the optional modules the regulator may use from **Available Functionalities**
    to **Chosen Functionalities**. Only platform administrators can change this list; regulator administrators see it read-only.
+   Incident notification is not listed: it is switched on or off for the whole platform (see :ref:`functionalities`).
 
    .. figure:: /_static/images/administration/platform-admin/governance-02.png
       :alt: Change Regulator form with the contact fields and the Security Objectives and Report generation functionalities chosen
@@ -130,8 +131,9 @@ Observers receive incidents per regulation (see `Observer regulations`_).
 Functionalities
 ~~~~~~~~~~~~~~~
 
-The **Functionalities** list holds the optional modules of the platform, including **Self-registration**.
-It shows the **Type** of each functionality, its **Name** and the **Roles** that may use it.
+The **Functionalities** list holds the modules of the platform: **Incident notification**, **Security Objective**,
+**Reporting** and **Self-registration**. It shows the **Type** of each functionality, its **Name**, whether it is
+**Active** and the **Roles** that may use it.
 
 .. figure:: /_static/images/administration/platform-admin/governance-05.png
    :alt: Functionalities list with the Functionalities entry of the sidebar outlined, showing the Reporting and Security Objective functionalities and their roles
@@ -141,6 +143,8 @@ A functionality has:
 
 - a **Type**, the module it opens. There can be only one functionality per type.
 - a **Name**, the label of the module in the menu of the platform, which can be translated.
+- a **Description**, the text of the module's card on the homepage, which can be translated.
+- **Active**, the switch that opens or closes the module for everyone.
 - **Roles**, the roles allowed to use the module.
 
 .. figure:: /_static/images/administration/platform-admin/governance-06.png
@@ -150,19 +154,24 @@ A functionality has:
 Who can use a module
 """"""""""""""""""""
 
-Access is checked in two steps, in this order:
+A module must be **Active**. Access is then checked in two steps, in this order:
 
 1. **By role.** On the functionality, move the roles that may use it from **Available Roles** to **Chosen Roles**.
    Only the roles that can work with the module are accepted:
 
+   - Incident notification: RegulatorAdmin, RegulatorUser, OperatorAdmin, OperatorUser, IncidentUser,
+     ObserverAdmin, ObserverUser.
    - Security objectives: RegulatorAdmin, RegulatorUser, OperatorAdmin, OperatorUser.
    - Reporting: RegulatorAdmin, RegulatorUser.
-   - Self-registration: RegulatorAdmin, OperatorAdmin, OperatorUser.
+   - Self-registration: RegulatorAdmin, RegulatorUser, OperatorAdmin, OperatorUser, IncidentUser, ObserverAdmin,
+     ObserverUser. Self-registration does not yet have pages for RegulatorUser, IncidentUser and the observer roles,
+     which get a "not found" error: choose only RegulatorAdmin, OperatorAdmin and OperatorUser for now.
 
    Any other role is refused when you save, with the message *These roles cannot access this functionality*.
 
 2. **By regulator.** Regulator accounts also need the functionality chosen on their regulator
    (see `Create a regulator`_). Operators have no such setting: their role is enough.
+   Incident notification skips this step: it is open or closed for the whole platform, never per regulator.
 
 To enable Self-registration, add a functionality of type **Self-registration** and select
 the roles that need it. For **RegulatorAdmin**, also assign it to the relevant regulators.
@@ -173,7 +182,7 @@ If a role is not chosen, the regulator setting is not checked: the module stays 
 and its pages return a "not found" error. A new functionality has no role chosen, so nobody can use it
 until roles are added.
 
-Observers can use neither module. For the roles, see :doc:`/getting-started/roles-and-permissions`.
+Observers can use incident notification only. For the roles, see :doc:`/getting-started/roles-and-permissions`.
 
 Open a module in stages
 """""""""""""""""""""""
@@ -187,9 +196,23 @@ The two steps let you open a module in stages. For example, for security objecti
 
 Removing a role from the functionality hides the module again for every account with that role.
 
+Before logging in, visitors see on the homepage the active modules whose roles include **IncidentUser**,
+the role a new account gets when it signs up: choosing that role on a functionality offers the module to newcomers.
+
+Close a module
+""""""""""""""
+
+To close a module for everyone, untick **Active** and save. Its roles and regulators are kept, so ticking
+**Active** again opens it as it was. A module whose functionality is missing is closed too.
+
 .. warning::
 
-   To close a module, remove its roles; do not delete the functionality.
+   Close a module with **Active**; do not delete the functionality, which loses its roles and regulators.
+   The incident notification functionality cannot be deleted.
+
+Closing incident notification while incidents are ongoing stops operators and regulators from acting on them,
+while their deadlines and reminder e-mails keep running. The form then refuses to save and gives the number of
+ongoing incidents. Tick **Switch off despite ongoing incidents** to close it anyway.
 
 .. _platform-api-access:
 

@@ -13,7 +13,7 @@ SERIMA is a Django application made of a core and three modules:
 - **Reporting** (``reporting``): regulators build report projects, import MONARC risk analyses,
   and generate DOCX and PDF reports for operators.
 
-Incident notification is available to every regulator, operator and observer.
-Security objectives and reporting are gated by the platform administrator in two steps:
-a module must be enabled for the user's role and, for regulator accounts, for their regulator.
+Every module is a functionality that the platform administrator switches on or off and opens per role.
+Security objectives and reporting also need, for regulator accounts, the module enabled on their regulator;
+incident notification is open or closed for the whole platform, for regulators, operators and observers alike.
 See :doc:`/getting-started/roles-and-permissions` and :ref:`functionalities`.

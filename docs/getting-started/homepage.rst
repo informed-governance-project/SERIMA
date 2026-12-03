@@ -1,8 +1,16 @@
 The homepage
 ------------
 
-Operator users whose role has access to **Self-registration** land on its dashboard by default after login.
-Operator administrators choose a module from the homepage after login.
+Before you log in, the homepage shows a card for each module that a new account can use, with
+**Go to request**: it opens the login form, then your homepage, or the module directly when it is the only one
+your account can use. **Login** and **Create account** sit in the header, at the top right.
+Which modules appear follows the platform administrator's settings (see :ref:`functionalities`).
+
+Once logged in, the homepage shows a card for each module your account can use, with **Go to dashboard**.
+If your account can use a single module, the platform opens it directly instead.
+
+Operators whose role has access to **Self-registration** open it from the homepage after login,
+beside **Incident notification**.
 Use **Overview** to return to the dashboard. **New procedure** opens a dialog where you choose a
 regulation and then one of its available procedures. The dialog lists regulations with at least
 one active, published template applicable to the operator's sectors. **Start procedure** creates
@@ -94,7 +102,9 @@ On the homepage, you will find the following main functionalities (as numbered i
 
 .. note::
 
-   The modules shown depend on your role and on what your regulator has enabled.
+   The modules shown depend on your role and on the modules the platform administrator has switched on.
+   For a regulator user, security objectives, reporting and self-registration must also be enabled for their regulator;
+   incident notification needs no regulator setting.
 
 .. _module-selector:
 
