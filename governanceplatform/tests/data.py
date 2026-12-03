@@ -22,6 +22,7 @@ companies_data = [
 ]
 
 functionalities_data = [
+    {"name": "Incident notification", "type": "incidents"},
     {"name": "Reporting", "type": "reporting"},
     {"name": "so", "type": "securityobjectives"},
 ]

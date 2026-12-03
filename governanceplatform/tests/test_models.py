@@ -38,23 +38,22 @@ def test_user_functionnalities(populate_db):
     """
     users = populate_db["users"]
     for user in users:
-        if (
-            user_in_group(user, "PlatformAdmin")
-            or user_in_group(user, "IncidentUser")
-            or user_in_group(user, "ObserverAdmin")
-            or user_in_group(user, "ObserverUser")
-        ):
-            assert len(user.get_module_permissions()) == 0, f"User {user.email} should have no permission"
+        modules = set(user.get_module_permissions())
+        if user_in_group(user, "PlatformAdmin"):
+            assert modules == set(), f"User {user.email} should have no permission"
+        # Incident notification is switched for the whole instance, so no entity switch applies
+        if user_in_group(user, "IncidentUser") or user_in_group(user, "ObserverAdmin") or user_in_group(user, "ObserverUser"):
+            assert modules == {"incidents"}, f"User {user.email} should have incidents only"
         # Operators have no entity switch, so their enabled role is enough
         if user_in_group(user, "OperatorUser") or user_in_group(user, "OperatorAdmin"):
-            assert user.get_module_permissions() == ["securityobjectives"], f"User {user.email} should have SO"
+            assert modules == {"incidents", "securityobjectives"}, f"User {user.email} should have incidents and SO"
         if user_in_group(user, "RegulatorUser") or user_in_group(user, "RegulatorAdmin"):
             # REG1 has access to other modules
             if user.regulators.first().name == "REG1":
-                assert len(user.get_module_permissions()) > 0, f"User {user.email} should have permission(s)"
+                assert modules > {"incidents"}, f"User {user.email} should have permission(s) beyond incidents"
             # REG2 doesn't have access to other module
             if user.regulators.first().name == "REG2":
-                assert len(user.get_module_permissions()) == 0, f"User {user.email} should have no permission"
+                assert modules == {"incidents"}, f"User {user.email} should have incidents only"
 
 
 def test_distinct_acronyms_are_not_renamed():

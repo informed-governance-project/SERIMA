@@ -33,7 +33,7 @@ from governanceplatform.tests.data import (
 # Creates the group assigned to temporary incident-reporting users.
 @pytest.fixture
 def incident_user_group(db):
-    return Group.objects.create(name="IncidentUser")
+    return Group.objects.get_or_create(name="IncidentUser")[0]
 
 
 # Returns a factory that creates a user with controlled account activity dates.
@@ -95,8 +95,10 @@ def populate_db(db):
     # Create companies
     created_companies = import_from_json(Company, companies_data)
 
-    # Create functionnality
-    created_functionalities = import_from_json(Functionality, functionalities_data)
+    # Create functionnality; the incidents one comes from a migration unless a transactional test flushed it
+    created_functionalities = [
+        Functionality.objects.get_or_create(type=entry["type"], defaults={"name": entry["name"]})[0] for entry in functionalities_data
+    ]
 
     # Create regulators
     created_regulators = import_from_json(Regulator, regulators_data)
@@ -105,7 +107,8 @@ def populate_db(db):
     created_observers = import_from_json(Observer, observers_data)
 
     # Create permission groups
-    created_permission_groups = import_from_json(Group, permission_groups)
+    # The incidents functionality migration already creates the role groups
+    created_permission_groups = [Group.objects.get_or_create(**entry)[0] for entry in permission_groups]
     # Open every functionality to all its eligible roles, so the per-entity switches decide access
     for functionality in created_functionalities:
         functionality.roles.set(Group.objects.filter(name__in=FUNCTIONALITY_ELIGIBLE_ROLES[functionality.type]))
