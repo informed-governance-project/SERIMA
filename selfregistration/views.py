@@ -5,9 +5,11 @@ from uuid import UUID, uuid4
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core import signing
+from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
@@ -19,7 +21,7 @@ from governanceplatform.models import Company, Sector, User
 
 from .dashboard import STATUS_APPEARANCES, STATUS_LEGEND
 from .forms import ProcedurePageForm
-from .models import ProcedureTemplate, ProcedureTemplateAnswer
+from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -315,8 +317,11 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
         public_id=public_id,
         company=company,
     )
+    if answer.status != ProcedureTemplateAnswer.Status.UNSUBMITTED:
+        return redirect("selfregistration")
+
     template = answer.procedure_template
-    # Keep questionnaire answers out of the database for now and bind the signed state to this procedure and session.
+    # Bind draft answers to this procedure and session until submission.
     salt = f"selfregistration.procedure.{answer.public_id}.{user.pk}.{request.session.session_key}"
     draft: ProcedureDraft = {"step": 0, "furthest_step": 0, "answers": {}, "counts": {}}
     action = ""
@@ -331,7 +336,6 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
     step = draft["step"]
     furthest_step = draft.get("furthest_step", step)
     form = None
-    error = ""
     if step == 0 and action == "next":
         step = 1
     elif 1 <= step <= len(pages) and request.method == "POST":
@@ -353,6 +357,8 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
             form = None
 
     confirmation_step = len(pages) + 1
+    confirmed = draft["step"] == confirmation_step and request.POST.get("confirm_information") == "1"
+    confirmation_error = ""
 
     def saved_form(page_index: int) -> ProcedurePageForm:
         key = str(page_index)
@@ -370,6 +376,11 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
         if target.isascii() and target.isdigit() and len(target) <= len(str(furthest_step)):
             destination = int(target)
             if destination <= furthest_step and destination != step:
+                # Revisiting the signature step must go through confirmation again.
+                if destination > confirmation_step:
+                    destination = confirmation_step
+                    if step == confirmation_step:
+                        action = "signature"
                 # Returning is always allowed. A forward jump must check any pages the user edited on the way back.
                 for page_index in range(max(step, 1), min(destination, confirmation_step)):
                     page_form = saved_form(page_index)
@@ -380,6 +391,7 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
                     step, form = destination, None
 
     summary = []
+    validated_forms = []
     if step >= confirmation_step:
         # Confirmation must reflect validated answers from every page, including any page edited after going back.
         for page_index, page in enumerate(pages, start=1):
@@ -387,12 +399,44 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
             if not page_form.is_bound or not page_form.is_valid():
                 step, form = page_index, page_form
                 break
+            validated_forms.append(page_form)
             summary.append((page.category, page_form.summary()))
         else:
-            if step == confirmation_step and action == "signature" and template.signature_required:
-                step += 1
-            elif step == confirmation_step and action == "submit" and not template.signature_required:
-                error = _("Procedure submission is not yet available.")
+            if step == confirmation_step:
+                expected_action = "signature" if template.signature_required else "submit"
+                if action == expected_action:
+                    if not confirmed:
+                        confirmation_error = _("Confirm that the information is accurate and complete before continuing.")
+                    elif template.signature_required:
+                        step += 1
+                    else:
+                        submitted_at = timezone.now()
+                        with transaction.atomic():
+                            # Claim the draft before inserting responses so concurrent submits cannot overwrite them.
+                            submitted = ProcedureTemplateAnswer.objects.filter(
+                                pk=answer.pk, company=company, status=ProcedureTemplateAnswer.Status.UNSUBMITTED
+                            ).update(
+                                status=ProcedureTemplateAnswer.Status.UNDER_REVIEW,
+                                submission_date=submitted_at,
+                                last_update=submitted_at,
+                            )
+                            if submitted:
+                                creator_name = (user.get_full_name() or user.email)[:255]
+                                ProcedureQuestionResponse.objects.bulk_create(
+                                    [
+                                        ProcedureQuestionResponse(
+                                            procedure_answer=answer,
+                                            placement_id=placement_id,
+                                            payload=payload,
+                                            created_by=user,
+                                            creator_name=creator_name,
+                                            company_name=company.name,
+                                        )
+                                        for page_form in validated_forms
+                                        for placement_id, payload in page_form.response_payloads().items()
+                                    ]
+                                )
+                        return redirect("selfregistration")
 
     if 1 <= step <= len(pages) and form is None:
         form = saved_form(step)
@@ -404,10 +448,25 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
         navigation_steps.append(_("Signature"))
 
     primary_action = ""
+    confirmation_sections = []
     if step < confirmation_step:
         primary_action = "next"
     elif step == confirmation_step:
         primary_action = "signature" if template.signature_required else "submit"
+        template_name = template.safe_translation_getter("name", any_language=True)
+        procedure_label = " — ".join(filter(None, (template_name, str(template.regulator))))
+        confirmation_sections = [
+            (
+                _("Procedure information"),
+                [
+                    (_("Regulation"), str(template.regulation)),
+                    (_("Procedure"), procedure_label),
+                    (_("Entity name"), company.name),
+                    (_("Registered address"), company.address or ""),
+                ],
+            ),
+            *summary,
+        ]
 
     draft["step"] = step
     draft["furthest_step"] = max(furthest_step, step)
@@ -426,8 +485,10 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
             "page": pages[step - 1] if 1 <= step <= len(pages) else None,
             "confirmation_step": confirmation_step,
             "summary": summary,
+            "confirmation_sections": confirmation_sections,
+            "confirmed": confirmed,
+            "confirmation_error": confirmation_error,
             "form": form,
-            "error": error,
             "show_form_errors": action != "refresh" and not action.startswith(("add:", "remove:")),
         },
     )

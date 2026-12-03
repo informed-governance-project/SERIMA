@@ -87,10 +87,29 @@ def test_required_page_answers_are_retained_and_summarized(wizard):
         (second.category, [("Contact email", "contact@example.test")]),
     ]
     assert b"Submit procedure" in response.content
+    assert response.content.count(b"<details ") == 3
+    assert b"I confirm that the information provided is accurate and complete" in response.content
     assert "ABC-12" not in repr(dict(client.session))
     assert "no-store" in response.headers["Cache-Control"]
-    response = advance(client, response)
-    assert b"Procedure submission is not yet available" in response.content
+    confirmation = advance(client, response)
+    assert confirmation.context["confirmation_error"]
+    answer = ProcedureTemplateAnswer.objects.get()
+    assert answer.status == ProcedureTemplateAnswer.Status.UNSUBMITTED
+    assert not answer.question_responses.exists()
+
+    submitted = advance(client, confirmation, confirm_information="1")
+    assert submitted.url == reverse("selfregistration")
+    answer.refresh_from_db()
+    assert answer.status == ProcedureTemplateAnswer.Status.UNDER_REVIEW
+    assert answer.submission_date is not None
+    responses = list(answer.question_responses.order_by("placement__page__position"))
+    assert [item.payload for item in responses] == [{"value": "ABC-12"}, {"value": "contact@example.test"}]
+    assert all(item.created_by == answer.created_by and item.creator_name == answer.creator_name for item in responses)
+    assert all(item.company_name == answer.company_name for item in responses)
+    assert advance(client, confirmation, confirm_information="1").url == submitted.url
+    assert client.get(confirmation.request["PATH_INFO"]).url == submitted.url
+    assert answer.question_responses.count() == 2
+    assert ProcedureTemplateAnswer.objects.get(pk=answer.pk).submission_date == answer.submission_date
 
 
 def test_signature_is_a_separate_step_after_confirmation(wizard):
@@ -104,8 +123,18 @@ def test_signature_is_a_separate_step_after_confirmation(wizard):
     assert b"Submit procedure" not in response.content
     assert b'value="signature"' in response.content
     response = advance(client, response)
+    assert response.context["step"] == response.context["confirmation_step"]
+    assert response.context["confirmation_error"]
+    response = advance(client, response, confirm_information="1")
     assert response.context["step"] == response.context["confirmation_step"] + 1
     assert b"Signing is not yet available" in response.content
+    assert ProcedureTemplateAnswer.objects.get().status == ProcedureTemplateAnswer.Status.UNSUBMITTED
+    assert not ProcedureTemplateAnswer.objects.get().question_responses.exists()
+    signature_step = response.context["step"]
+    response = advance(client, response, action=f"go:{signature_step - 1}")
+    response = advance(client, response, action=f"go:{signature_step}")
+    assert response.context["step"] == signature_step - 1
+    assert response.context["confirmation_error"]
 
 
 def test_step_menu_reopens_a_visited_page_with_validation(wizard):
@@ -203,7 +232,7 @@ def test_conditional_group_answers_are_required_only_when_shown(wizard):
     ProcedureTemplateConditionalQuestion.objects.create(
         template_version=procedure, trigger_question=trigger, trigger_choice=yes, target=target
     )
-    ProcedureTemplateQuestionPlacement.objects.create(
+    child = ProcedureTemplateQuestionPlacement.objects.create(
         parent_group=group, question=ProcedureTemplateQuestion.objects.create(owner=procedure.regulator, label="Name"), position=1
     )
     response = choose(client, url, procedure)
@@ -214,6 +243,53 @@ def test_conditional_group_answers_are_required_only_when_shown(wizard):
     response = advance(client, response, **(answers | {"question-2": no.reference, "group-3-1-question-1": "Alice"}))
     response = advance(client, response, **{"question-1": "contact@example.test"})
     assert response.context["summary"][0][1] == [("Entity number", "ABC"), ("Provide contacts?", "No")]
+    assert advance(client, response, confirm_information="1").url == reverse("selfregistration")
+    stored = ProcedureTemplateAnswer.objects.get().question_responses
+    assert not stored.filter(placement=child).exists()
+    assert stored.get(placement=trigger).payload == {"value": {"choice_reference": str(no.reference)}}
+
+
+def test_submission_keeps_typed_values_and_shared_group_occurrences(wizard):
+    client, url, procedure, first, _ = wizard
+    group = ProcedureTemplateQuestionGroup.objects.create(owner=procedure.regulator, title="Sites", min_occurrences=2)
+    first.placements.create(question_group=group, position=2)
+    count = group.questions.create(
+        position=1, question=ProcedureTemplateQuestion.objects.create(owner=procedure.regulator, question_type="integer")
+    )
+    date = group.questions.create(
+        position=2, question=ProcedureTemplateQuestion.objects.create(owner=procedure.regulator, question_type="date")
+    )
+    activities = ProcedureTemplateQuestion.objects.create(owner=procedure.regulator, question_type="multi_comment")
+    first_choice = activities.choices.create(position=1)
+    second_choice = activities.choices.create(position=2)
+    choice = first.placements.create(question=activities, position=3)
+    response = choose(client, url, procedure)
+    response = advance(
+        client,
+        response,
+        **{
+            "question-1": "ABC",
+            "group-2-1-question-1": "0",
+            "group-2-2-question-1": "5",
+            "group-2-1-question-2": "2026-12-01",
+            "group-2-2-question-2": "2026-12-02",
+            "question-3": [second_choice.reference, first_choice.reference],
+            "question-3-comment": "Both",
+        },
+    )
+    response = advance(client, response, **{"question-1": "contact@example.test"})
+    assert advance(client, response, confirm_information="1").url == reverse("selfregistration")
+    stored = ProcedureTemplateAnswer.objects.get().question_responses
+    counts = stored.get(placement=count).payload["occurrences"]
+    dates = stored.get(placement=date).payload["occurrences"]
+    assert [item["value"] for item in counts] == [0, 5]
+    assert [item["value"] for item in dates] == ["2026-12-01", "2026-12-02"]
+    ids = [item["occurrence_id"] for item in counts]
+    assert len(set(ids)) == 2
+    assert [item["occurrence_id"] for item in dates] == ids
+    assert stored.get(placement=choice).payload == {
+        "value": {"choice_references": sorted([str(first_choice.reference), str(second_choice.reference)]), "comment": "Both"}
+    }
 
 
 def test_dashboard_filters_combine_with_search_and_multiple_statuses(wizard):

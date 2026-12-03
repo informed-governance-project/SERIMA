@@ -1,6 +1,7 @@
 import json
 from dataclasses import dataclass, field
-from typing import cast
+from typing import Any, cast
+from uuid import uuid4
 
 from django import forms
 from django.db.models import Prefetch, Q
@@ -17,6 +18,8 @@ from .models import PageInTemplate, ProcedureTemplateQuestion, ProcedureTemplate
 
 @dataclass
 class QuestionInput:
+    placement_id: int
+    question_type: str
     fields: list[forms.BoundField]
     visible: bool
     conditions: str = ""
@@ -152,6 +155,8 @@ class ProcedurePageForm(forms.Form):
                 self.answers.pop(field_name, None)
 
         return QuestionInput(
+            placement_id=placement.pk,
+            question_type=question.question_type,
             fields=[self[field_name] for field_name in names],
             visible=visible,
             conditions=conditions,
@@ -161,16 +166,49 @@ class ProcedurePageForm(forms.Form):
     def draft_answers(self) -> dict[str, list[str]]:
         return {name: self.answers.getlist(name) for name in self.active_fields if name in self.answers}
 
+    def response_payloads(self) -> dict[int, dict[str, Any]]:
+        payloads: dict[int, dict[str, Any]] = {}
+        for section in self.sections:
+            for row in section.rows:
+                occurrence_id = str(uuid4()) if section.key else None
+                for item in row:
+                    if not item.visible:
+                        continue
+                    answer, *comments = item.fields
+                    value = self.cleaned_data[answer.name]
+                    comment = self.cleaned_data[comments[0].name] if comments else ""
+                    if (value is None or value == "" or value == []) and not comment:
+                        continue
+
+                    if isinstance(answer.field, forms.MultipleChoiceField):
+                        value = {"choice_references": sorted(set(value))}
+                    elif item.question_type in ProcedureTemplateQuestion.CHOICE_TYPES:
+                        value = {"choice_reference": value or None}
+                    elif isinstance(answer.field, forms.DateField):
+                        value = value.isoformat()
+                    elif isinstance(answer.field, PhoneNumberField):
+                        value = value.as_rfc3966 if value.extension else value.as_e164
+                    if comments:
+                        value["comment"] = comment
+
+                    if occurrence_id is None:
+                        payloads[item.placement_id] = {"value": value}
+                    else:
+                        payloads.setdefault(item.placement_id, {"occurrences": []})["occurrences"].append(
+                            {"occurrence_id": occurrence_id, "value": value}
+                        )
+        return payloads
+
     def summary(self) -> list[tuple[str, str]]:
         rows = []
         for name in self.active_fields:
             value = self.cleaned_data[name]
-            if value is None or value == "" or value == []:
-                continue
             form_field = self.fields[name]
-            if isinstance(form_field, forms.ChoiceField):
+            if value is None or value == "" or value == []:
+                value = ""
+            elif isinstance(form_field, forms.ChoiceField):
                 choices = dict(cast("list[tuple[str, str]]", form_field.choices))
-                value = ", ".join(str(choices[item]) for item in value) if isinstance(value, list) else str(choices[value])
+                value = "\n".join(str(choices[item]) for item in value) if isinstance(value, list) else str(choices[value])
             label = str(form_field.label)
             if name in self.group_members:
                 group, number = self.group_members[name]

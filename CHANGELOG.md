@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Operators can submit self-registration procedures that require no signature. Submission saves the questionnaire answers, records the submission date and moves the procedure to **Under review**.
+- The Self-registration confirmation step groups answers into expandable, read-only sections and requires an accuracy confirmation before continuing.
 - Self-registration procedures use the new procedure statuses, and the dashboard identifies the latest version by creation date.
 - The self-registration questionnaire uses the same navigation buttons as incident notification and lets operators revisit reached steps directly from the step menu.
 - The self-registration operator dashboard includes a filter dialog for regulation, last submission date, status, sector and regulator, the status legend and icon-based procedure actions.

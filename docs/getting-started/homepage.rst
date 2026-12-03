@@ -18,10 +18,11 @@ Use **AZ** to open the status legend.
 The procedure's pages appear in the step menu after **Procedure information**. Use **Previous**, **Next**
 or a link to a step you have already reached to review or change your answers. Each data page checks
 its required fields before you can continue. **Cancel** returns to the dashboard. **Confirmation**
-shows the answers by page. It offers **Submit procedure** when no signature is required, or **Next**
-to open the signature step. Signing and submission are not yet
-available. Questionnaire answers stay in the open wizard. Reopening the draft starts a fresh
-questionnaire until answer saving is available.
+shows the answers in expandable, read-only sections. Confirm that the information is accurate and
+complete before using **Submit procedure**, or **Next** if a signature is required. **Submit procedure**
+saves the answers and returns you to the dashboard, where the procedure appears as **Under review**.
+Signing is not yet available. Until you submit, answers stay in the open wizard and reopening
+the draft starts a fresh questionnaire.
 
 Parts of the homepage
 ~~~~~~~~~~~~~~~~~~~~~
