@@ -36,7 +36,7 @@ def test_elements_in_db(populate_db):
     """
     activate("en")
     assert Company.objects.count() == 2
-    assert Functionality.objects.count() == 2
+    assert Functionality.objects.count() == 3
     assert Regulator.objects.count() == 2
     assert Observer.objects.count() == 1
     assert Group.objects.count() == 8

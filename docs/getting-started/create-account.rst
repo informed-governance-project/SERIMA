@@ -7,11 +7,11 @@ Once an operator administrator approves your account as a member of their operat
 the incidents you reported before stay with you: they may concern another legal entity, so you assign each one
 to the operator concerned yourself (see :ref:`incident-assignment`).
 
-If you do not have an account yet, create one by using the **Report an incident without account** button in the centre
-or by clicking the **Create account** link in the top right corner.
+If you do not have an account yet, create one by clicking the **Create account** link in the top right corner,
+or the **Create account** button below the sign-in form.
 
 .. figure:: /_static/images/getting-started/login-03.png
-   :alt: Login page with the Create account link and the Report an incident without account button highlighted
+   :alt: Login page with the Create account link and the Create account button highlighted
    :target: ../_static/images/getting-started/login-03.png
 
 Fill in your first name, last name and email address, and answer the captcha.

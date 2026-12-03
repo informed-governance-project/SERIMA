@@ -4,13 +4,14 @@ import string
 
 from captcha.fields import CaptchaField
 from django import forms
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordResetForm, UserChangeForm
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.template import loader
-from django.utils.translation import get_language_info
+from django.utils.translation import get_language_info, ngettext
 from django.utils.translation import gettext_lazy as _
 from parler.forms import TranslatableModelForm
 from unfold.widgets import UnfoldAdminPasswordWidget
@@ -405,6 +406,11 @@ class ObserverConnectorAdminForm(forms.ModelForm):
 
 
 class FunctionalityAdminForm(CustomTranslatableAdminForm):
+    confirm_deactivation = forms.BooleanField(
+        label=_("Switch off despite ongoing incidents"),
+        required=False,
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Users with view-only permission get a form whose fields are all read-only, so roles is absent.
@@ -428,7 +434,28 @@ class FunctionalityAdminForm(CustomTranslatableAdminForm):
                     params={"roles": ", ".join(not_eligible)},
                 ),
             )
+        self.check_incidents_deactivation(cleaned_data)
         return cleaned_data
+
+    def check_incidents_deactivation(self, cleaned_data):
+        switched_off = self.instance.pk and self.instance.is_active and cleaned_data.get("is_active") is False
+        if self.instance.type != "incidents" or not switched_off or cleaned_data.get("confirm_deactivation"):
+            return
+        ongoing = apps.get_model("incidents", "Incident").objects.filter(incident_status="GOING").count()
+        if ongoing:
+            self.add_error(
+                "is_active",
+                ValidationError(
+                    ngettext(
+                        "%(count)d incident is ongoing. Its deadlines and e-mails keep running while operators can no "
+                        "longer act on it. Tick the confirmation to switch incident notification off anyway.",
+                        "%(count)d incidents are ongoing. Their deadlines and e-mails keep running while operators can no "
+                        "longer act on them. Tick the confirmation to switch incident notification off anyway.",
+                        ongoing,
+                    ),
+                    params={"count": ongoing},
+                ),
+            )
 
 
 class APIModuleAccessAdminForm(forms.ModelForm):

@@ -25,7 +25,13 @@ from parler.models import TranslatableModel, TranslatedFields
 from phonenumber_field.modelfields import PhoneNumberField
 
 from .connectors.registry import connector_type_choices
-from .globals import ACTION_FLAG_CHOICES, API_ELIGIBLE_ROLES, get_api_module_choices, get_functionality_choices
+from .globals import (
+    ACTION_FLAG_CHOICES,
+    API_ELIGIBLE_ROLES,
+    INSTANCE_WIDE_FUNCTIONALITIES,
+    get_api_module_choices,
+    get_functionality_choices,
+)
 from .managers import CustomUserManager
 from .settings import CONNECTOR_SECRET_KEY
 
@@ -109,7 +115,11 @@ class Service(TranslatableModel):
 
 
 class Functionality(TranslatableModel):
-    translations = TranslatedFields(name=models.CharField(verbose_name=_("Name"), max_length=100))
+    translations = TranslatedFields(
+        name=models.CharField(verbose_name=_("Name"), max_length=100),
+        # Shown on the module's card on the homepage.
+        description=models.TextField(verbose_name=_("Description"), blank=True, default=""),
+    )
 
     type = models.CharField(
         verbose_name=_("Type"),
@@ -124,6 +134,8 @@ class Functionality(TranslatableModel):
         blank=True,
         related_name="functionalities",
     )
+    # Switching a module off keeps its roles and regulators, so switching it back on restores access as it was.
+    is_active = models.BooleanField(verbose_name=_("Active"), default=True)
 
     def __str__(self):
         name_translation = self.safe_translation_getter("name", any_language=True)
@@ -248,6 +260,8 @@ class Regulator(TranslatableModel):
         Functionality,
         verbose_name=_("Functionalities"),
         blank=True,
+        # An instance-wide functionality needs no switch per entity.
+        limit_choices_to=~models.Q(type__in=INSTANCE_WIDE_FUNCTIONALITIES),
     )
 
     def __str__(self):
@@ -283,6 +297,8 @@ class Observer(TranslatableModel):
         Functionality,
         verbose_name=_("Functionalities"),
         blank=True,
+        # An instance-wide functionality needs no switch per entity.
+        limit_choices_to=~models.Q(type__in=INSTANCE_WIDE_FUNCTIONALITIES),
     )
     # connector types this observer is allowed to use; set by PlatformAdmin, acts as a filter
     allowed_connector_types = models.JSONField(default=list, blank=True, verbose_name=_("Available connectors"))
@@ -494,15 +510,18 @@ class User(AbstractUser, PermissionsMixin):
         return sectors
 
     def get_module_permissions(self, roles: list[Group] | None = None) -> list[str]:
-        """A module needs the user's role enabled on it first; regulators then also need it
-        enabled on their regulator. Operators have no entity switch.
+        """A module must be active and the user's role enabled on it; regulators then also need it
+        enabled on their regulator, unless it is switched for the whole instance. Operators have
+        no entity switch.
 
         ``roles`` overrides the user's groups, for an API key acting with its company's role."""
         # Listing the groups reuses the prefetch done at authentication instead of a subquery
         roles = list(self.groups.all()) if roles is None else roles
-        functionalities = Functionality.objects.filter(roles__in=roles)
+        functionalities = Functionality.objects.filter(is_active=True, roles__in=roles)
         if self.is_regulator():
-            functionalities = functionalities.filter(regulator__in=self.regulators.all())
+            functionalities = functionalities.filter(
+                models.Q(type__in=INSTANCE_WIDE_FUNCTIONALITIES) | models.Q(regulator__in=self.regulators.all())
+            )
         return list(functionalities.values_list("type", flat=True).distinct())
 
     def get_api_modules(self, roles: list[Group] | None = None) -> set[str]:
@@ -514,7 +533,7 @@ class User(AbstractUser, PermissionsMixin):
         granted = set(APIModuleAccess.objects.filter(roles__in=roles).values_list("module", flat=True))
         # The API skips RestrictViewsMiddleware, so it re-checks eligibility in case a grant bypassed the admin form.
         eligible = {module for module in granted if role_names & set(API_ELIGIBLE_ROLES.get(module, []))}
-        return eligible & ({"incidents"} | set(self.get_module_permissions(roles)))
+        return eligible & set(self.get_module_permissions(roles))
 
     class Meta:
         verbose_name_plural = _("Users")

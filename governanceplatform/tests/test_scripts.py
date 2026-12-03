@@ -63,7 +63,7 @@ class TestCleanIncidentUser:
 
     # Keeps expired users who do not belong to the temporary incident-user group.
     def test_run_keeps_old_user_outside_incident_user_group(self, create_incident_user):
-        other_group = Group.objects.create(name="OperatorUser")
+        other_group = Group.objects.get_or_create(name="OperatorUser")[0]
         retention = clean_incident_user.DAY_BEFORE_DELETING_INC_USER_WITHOUT_INCIDENT
         user = create_incident_user(
             email="operator@example.com",

@@ -113,7 +113,6 @@ path = "/account/login"
 credentials_from = "operator_user"
 fresh = true
 steps = [
-  { action = "click", selector = "#with-account" },
   { action = "fill", selector = "#id_auth-username", value = "${username}" },
   { action = "fill", selector = "#id_auth-password", value = "${password}" },
   { action = "click", selector = "button.submit_login" },
@@ -129,7 +128,6 @@ credentials_from = "operator_user"
 # other anonymous shots.
 fresh = true
 steps = [
-  { action = "click", selector = "#with-account" },
   { action = "fill", selector = "#id_auth-username", value = "${username}" },
   { action = "fill", selector = "#id_auth-password", value = "${password}" },
   { action = "click", selector = "button.btn-primary.submit_login" },
@@ -159,18 +157,17 @@ full_page = true
 
 [[shots]]
 name = "images/getting-started/login-01"
-path = "/account/login"
+path = "/"
 full_page = true
 annotate = [
   { selector = "#login_button", box = true },
-  { selector = "#with-account", box = true },
+  { selector = ".card:has(img[src*='ico-incidents']) a.btn-primary", box = true },
 ]
 
 [[shots]]
 name = "images/getting-started/login-02"
 path = "/account/login"
 full_page = true
-steps = [{ action = "click", selector = "#with-account" }]
 annotate = [{ selector = ["#id_auth-username", "#id_auth-password"], box = true }]
 
 [[shots]]
@@ -178,10 +175,10 @@ name = "images/getting-started/login-03"
 path = "/account/login"
 full_page = true
 annotate = [
-  # Both the header link and the card button carry id="registration_button";
+  # Both the header link and the button below the form carry id="registration_button";
   # the class is what separates them.
   { selector = "a#registration_button.btn-link", box = true },
-  { selector = "#login_card a.report-incident-button", box = true },
+  { selector = "#login_card a#registration_button", box = true },
 ]
 
 [[shots]]
@@ -193,7 +190,6 @@ path = "/account/login"
 credentials_from = "operator_admin"
 fresh = true
 steps = [
-  { action = "click", selector = "#with-account" },
   { action = "fill", selector = "#id_auth-username", value = "${username}" },
   { action = "fill", selector = "#id_auth-password", value = "${password}" },
   { action = "click", selector = "button.btn-primary.submit_login" },
@@ -291,7 +287,6 @@ credentials_from = "operator_admin"
 fresh = true
 full_page = true
 steps = [
-  { action = "click", selector = "#with-account" },
   { action = "fill", selector = "#id_auth-username", value = "${username}" },
   { action = "fill", selector = "#id_auth-password", value = "${password}" },
   { action = "click", selector = "button.btn-primary.submit_login" },
@@ -310,7 +305,6 @@ credentials_from = "operator_admin"
 fresh = true
 full_page = true
 steps = [
-  { action = "click", selector = "#with-account" },
   { action = "fill", selector = "#id_auth-username", value = "${username}" },
   { action = "fill", selector = "#id_auth-password", value = "${password}" },
   { action = "click", selector = "button.btn-primary.submit_login" },
@@ -351,7 +345,6 @@ credentials_from = "regulator_user"
 fresh = true
 viewport = { width = 1440, height = 560 }
 steps = [
-  { action = "click", selector = "#with-account" },
   { action = "fill", selector = "#id_auth-username", value = "${username}" },
   { action = "fill", selector = "#id_auth-password", value = "${password}" },
   { action = "click", selector = "button.btn-primary.submit_login" },
@@ -1349,7 +1342,6 @@ fresh = true
 # Wide enough for the Account actions column, which the prose describes.
 viewport = { width = 1920, height = 700 }
 steps = [
-  { action = "click", selector = "#with-account" },
   { action = "fill", selector = "#id_auth-username", value = "${username}" },
   { action = "fill", selector = "#id_auth-password", value = "${password}" },
   { action = "click", selector = "button.btn-primary.submit_login" },
@@ -1380,7 +1372,6 @@ viewport = { width = 1440, height = 1000 }
 credentials_from = "operator_admin"
 fresh = true
 steps = [
-  { action = "click", selector = "#with-account" },
   { action = "fill", selector = "#id_auth-username", value = "${username}" },
   { action = "fill", selector = "#id_auth-password", value = "${password}" },
   { action = "click", selector = "button.btn-primary.submit_login" },

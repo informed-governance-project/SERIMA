@@ -357,6 +357,13 @@ def test_schema_hides_modules_whose_functionality_grants_no_role(client, api_use
     assert "/api/v1/security-objectives/" not in paths
 
 
+def test_schema_hides_incidents_switched_off_but_keeps_the_key_owner(client, api_user):
+    Functionality.objects.filter(type="incidents").update(is_active=False)
+    paths = yaml.safe_load(client.get(reverse("api:schema")).content)["paths"]
+    assert "/api/v1/me/" in paths
+    assert not any(path.startswith("/api/v1/incidents/") for path in paths)
+
+
 def test_schema_generated_outside_a_request_lists_every_module_without_reading_the_database(django_assert_num_queries):
     # What `check --deploy` and `make openapi` run, where no database may be reachable.
     with django_assert_num_queries(0):

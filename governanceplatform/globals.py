@@ -44,6 +44,7 @@ EXCEL_CELL_MAX_LENGTH = 32767
 
 # Functionalities list
 FUNCTIONALITIES = {
+    "incidents": _("Incident notification"),
     "securityobjectives": _("Security Objective"),
     "reporting": _("Reporting"),
     "selfregistration": _("Self-registration"),
@@ -52,17 +53,32 @@ FUNCTIONALITIES = {
 # Roles a platform admin may enable on each functionality. A role left out here can
 # never reach the module, so offering it in the admin would be a switch that does nothing.
 FUNCTIONALITY_ELIGIBLE_ROLES = {
+    "incidents": ["RegulatorAdmin", "RegulatorUser", "OperatorAdmin", "OperatorUser", "IncidentUser", "ObserverAdmin", "ObserverUser"],
     "securityobjectives": ["RegulatorAdmin", "RegulatorUser", "OperatorAdmin", "OperatorUser"],
     "reporting": ["RegulatorAdmin", "RegulatorUser"],
-    "selfregistration": ["RegulatorAdmin", "OperatorAdmin", "OperatorUser"],
+    "selfregistration": [
+        "RegulatorAdmin",
+        "RegulatorUser",
+        "OperatorAdmin",
+        "OperatorUser",
+        "IncidentUser",
+        "ObserverAdmin",
+        "ObserverUser",
+    ],
 }
+
+# Functionalities switched for the whole instance: a regulator user needs no switch on their regulator.
+INSTANCE_WIDE_FUNCTIONALITIES = {"incidents"}
+
+# Role given to an account created from the sign-up page. The landing page offers logged-out visitors
+# the modules this role opens, since those are the ones a new account reaches.
+SIGNUP_ROLE = "IncidentUser"
 
 # Modules the read-only API serves, one per viewset `module`. Listed explicitly rather than derived from
 # FUNCTIONALITIES: a module belongs here only once it has an endpoint, or granting it would do nothing.
-# Incidents is not a functionality: every role reaches it on the web. The APIModuleAccess rows follow
-# this dict on every migrate (signals.sync_api_modules).
+# The APIModuleAccess rows follow this dict on every migrate (signals.sync_api_modules).
 API_MODULES = {
-    "incidents": _("Incident notification"),
+    "incidents": FUNCTIONALITIES["incidents"],
     "securityobjectives": FUNCTIONALITIES["securityobjectives"],
     "reporting": FUNCTIONALITIES["reporting"],
 }
@@ -70,7 +86,7 @@ API_MODULES = {
 # Roles a platform admin may grant API access to, per module. The API never widens web access, so
 # each list stays within the roles that reach the module on the web.
 API_ELIGIBLE_ROLES = {
-    "incidents": ["RegulatorAdmin", "RegulatorUser", "OperatorAdmin", "OperatorUser", "IncidentUser", "ObserverAdmin", "ObserverUser"],
+    "incidents": FUNCTIONALITY_ELIGIBLE_ROLES["incidents"],
     "securityobjectives": FUNCTIONALITY_ELIGIBLE_ROLES["securityobjectives"],
     "reporting": FUNCTIONALITY_ELIGIBLE_ROLES["reporting"],
 }

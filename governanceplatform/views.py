@@ -21,7 +21,7 @@ from django.views.decorators.http import require_http_methods
 from django_otp.decorators import otp_required
 
 from .async_pdf import forget_pdf_task, get_pdf_task
-from .context_processors import user_modules
+from .context_processors import newcomer_modules, user_modules
 from .decorators import check_user_is_correct
 from .forms import (
     ContactForm,
@@ -31,7 +31,7 @@ from .forms import (
     SelectCompany,
     TermsAcceptanceForm,
 )
-from .globals import CLIENT_PREFERENCE_ASPECTS, LIST_PREFERENCE_PAGES
+from .globals import CLIENT_PREFERENCE_ASPECTS, LIST_PREFERENCE_PAGES, SIGNUP_ROLE
 from .helpers import (
     celery_health_check,
     clean_client_preference,
@@ -46,20 +46,26 @@ if TYPE_CHECKING:
     from uuid import UUID
 
 
-@login_required
-@check_user_is_correct
 def index(request):
-    user = request.user
-    if user.is_operator() and not user.in_group("OperatorAdmin") and "selfregistration" in user.get_module_permissions():
-        return redirect("selfregistration")
-    return render(request, "home/index.html")
+    if not request.user.is_authenticated:
+        return render(request, "home/index.html", {"modules": newcomer_modules()})
+    return user_home(request)
+
+
+@check_user_is_correct
+def user_home(request):
+    modules = user_modules(request)["user_modules"]
+    # With a single module the choice page adds a click and nothing else.
+    if len(modules) == 1:
+        return redirect(modules[0]["type"])
+    return render(request, "home/index.html", {"modules": modules})
 
 
 @login_required
 @check_user_is_correct
 def logout_view(request):
     logout(request)
-    return redirect("login")
+    return redirect("index")
 
 
 @login_required
@@ -181,8 +187,7 @@ def registration_view(request):
             user.accepted_terms = True
             user.accepted_terms_date = Now()
             user.save()
-            # default give the role IncidentUser
-            new_group = Group.objects.get_or_create(name="IncidentUser")[0]
+            new_group = Group.objects.get_or_create(name=SIGNUP_ROLE)[0]
             user.groups.add(new_group)
 
             # Send password reset email

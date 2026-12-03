@@ -209,13 +209,14 @@ class ProjectViewSet(ReadOnlyViewSet):
 
 
 class ActiveModulesEndpointEnumerator(EndpointEnumerator):
-    """A module whose functionality grants no role cannot answer anyone, so its endpoints are left out of
-    the served schema and the documentation page."""
+    """A module switched off, or whose functionality grants no role, cannot answer anyone, so its endpoints
+    are left out of the served schema and the documentation page. Endpoints of no module, such as the key
+    owner, stay."""
 
     def get_api_endpoints(self, patterns=None, prefix=""):
-        active = set(Functionality.objects.filter(roles__isnull=False).values_list("type", flat=True)) | {"incidents"}
+        active = set(Functionality.objects.filter(is_active=True, roles__isnull=False).values_list("type", flat=True))
         endpoints = super().get_api_endpoints(patterns, prefix)
-        return [endpoint for endpoint in endpoints if getattr(endpoint[3].cls, "module", "incidents") in active]
+        return [endpoint for endpoint in endpoints if getattr(endpoint[3].cls, "module", None) in active | {None}]
 
 
 class ActiveModulesSchemaGenerator(SchemaGenerator):

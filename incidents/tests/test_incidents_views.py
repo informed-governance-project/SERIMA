@@ -58,10 +58,12 @@ def test_incidents_admin_roles_addition_rights(otp_client, populate_incident_db)
         "sectorregulationworkflowemail",
     ]
     authorized_users = [u for u in users if user_in_group(u, "RegulatorAdmin")]
+    # PlatformAdmin is not eligible for incident notification, so its admin is not found rather than forbidden
+    module_unaccess_users = [u for u in users if user_in_group(u, "PlatformAdmin")]
     for u in list_admin_add_urls("incidents"):
         if any(model in u for model in regulator_admin_rights):
             url = "/" + u
-            test_get_with_otp(otp_client, users, authorized_users, [], url)
+            test_get_with_otp(otp_client, users, authorized_users, module_unaccess_users, url)
 
 
 @pytest.mark.django_db

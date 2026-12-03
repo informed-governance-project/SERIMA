@@ -1623,20 +1623,34 @@ class UserAdmin(ModelAdmin):
 @admin.register(Functionality, site=admin_site)
 class FunctionalityAdmin(CustomTranslatableAdmin):
     form = FunctionalityAdminForm
-    list_display = ["type", "name_display", "get_roles"]
+    list_display = ["type", "name_display", "is_active", "get_roles"]
     list_display_links = ["type", "name_display"]
     fields = (
         "type",
         "name",
+        "description",
+        "is_active",
         "roles",
     )
     filter_horizontal = ["roles"]
     search_fields = ["translations__name"]
     order_list = ["type"]
-    translated_fields = ["name"]
+    translated_fields = ["name", "description"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related("roles")
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if obj is not None and obj.type == "incidents" and self.has_change_permission(request, obj):
+            fields = (*fields, "confirm_deactivation")
+        return fields
+
+    # Deleting the row would switch incident notification off without the ongoing-incident check.
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.type == "incidents":
+            return False
+        return super().has_delete_permission(request, obj)
 
     @admin.display(description=_("Roles"))
     def get_roles(self, obj):

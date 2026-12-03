@@ -22,15 +22,14 @@ incident notification, security objectives and reporting. For each one, the
 platform administrator picks the roles allowed to read it through the API. A new
 installation grants no role, so the API serves nobody until access is granted.
 
-Only roles that can use a module on the web are offered for it. Incident
-notification is open to regulator, operator, incident and observer roles;
-security objectives and reporting to the roles listed for their functionality.
+Only roles that can use a module on the web are offered for it: the roles listed
+for its functionality (see :ref:`functionalities`).
 
 API access never widens web access. A user reads a module through the API only
-when their role is granted it here *and* they can use it on the web: for
-security objectives and reporting, the functionality must also be enabled for
-their role and, for regulator users, on their regulator. ``/api/v1/me/`` needs at
-least one module.
+when their role is granted it here *and* they can use it on the web: the
+functionality must be active and enabled for their role and, for security
+objectives and reporting, for regulator users on their regulator.
+``/api/v1/me/`` needs at least one module.
 
 The API returns the incidents and declarations a user can already open one by
 one on the web. The **Can export incidents** and **Can export security
@@ -163,9 +162,9 @@ their regulator and sector scope; regulator administrators retain their regulato
 scope. Observers retain their incident regulation rules. Detached accounts have
 no organization data.
 
-Every module requires the user's role to be granted in `API access per module`_.
-Security objectives and reporting additionally require the existing role and
-regulator functionality switches. Reporting remains restricted to regulator
+Every module requires the user's role to be granted in `API access per module`_,
+and its functionality to be active and enabled for that role. Security objectives
+and reporting additionally require the regulator functionality switch. Reporting remains restricted to regulator
 roles, and observers cannot read security-objective declarations or reporting
 projects. Regulators cannot read unsubmitted declarations. Operators see an
 in-progress review as ``DELIV`` until the review has been sent; draft verdicts and
@@ -180,10 +179,9 @@ two documentation endpoints are public, contain no application records, and
 vanish when the API is disabled. In Swagger, use **Authorize** to enter the full
 key. Authorization is not persisted across page reloads.
 
-Both list security objectives and reporting only while their functionality
-grants at least one role (see :ref:`functionalities`);
-otherwise those endpoints could not answer anyone. Incident notification and
-``/api/v1/me/`` are always listed.
+Both list a module only while its functionality is active and grants at least
+one role (see :ref:`functionalities`); otherwise its endpoints could not answer
+anyone. ``/api/v1/me/`` is always listed.
 
 Generate the same schema offline with:
 

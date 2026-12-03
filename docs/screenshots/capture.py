@@ -230,10 +230,6 @@ def log_in(context: BrowserContext, base_url: str, role: str, spec: dict[str, An
     page.goto(f"{base_url}/account/login", wait_until="domcontentloaded")
     dismiss_cookie_banner(page)
 
-    # The theme keeps the credentials form hidden behind the landing card.
-    if page.locator("#with-account").count():
-        page.click("#with-account")
-
     page.fill("#id_auth-username", username)
     page.fill("#id_auth-password", password)
     page.click("button.submit_login")

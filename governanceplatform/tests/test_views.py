@@ -186,7 +186,8 @@ def test_regulator_user_without_regulator_is_told_why_login_fails(otp_client):
 
     response = client.get(reverse("index"), follow=True)
 
-    assert response.redirect_chain[-1][0].startswith(reverse("login"))
+    # Logged out, the account lands on the public homepage, which shows why
+    assert not response.wsgi_request.user.is_authenticated
     assert "Your account is not attached to a regulator yet." in [str(m) for m in response.context["messages"]][0]
 
 
