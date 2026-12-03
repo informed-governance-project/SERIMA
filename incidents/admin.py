@@ -31,7 +31,7 @@ from governanceplatform.helpers import (
     translated_queryset,
     user_in_group,
 )
-from governanceplatform.mixins import EmailPlaceholdersMixin, PermissionMixin
+from governanceplatform.mixins import EmailPlaceholdersMixin, FunctionalityMixin, PermissionMixin
 from governanceplatform.models import Regulation, Regulator, Sector, User
 from governanceplatform.settings import (
     LOG_RETENTION_TIME_IN_DAY,
@@ -194,7 +194,7 @@ class LogEntryAdmin(ModelAdmin):
 
 
 @admin.register(PredefinedAnswer, site=admin_site)
-class PredefinedAnswerAdmin(PermissionMixin, CustomTranslatableAdmin):
+class PredefinedAnswerAdmin(FunctionalityMixin, PermissionMixin, CustomTranslatableAdmin):
     list_display = ["predefined_answer", "creator"]
     search_fields = ["translations__predefined_answer"]
     exclude = ["creator_name", "creator"]
@@ -209,7 +209,7 @@ class PredefinedAnswerAdmin(PermissionMixin, CustomTranslatableAdmin):
 
 
 @admin.register(QuestionCategory, site=admin_site)
-class QuestionCategoryAdmin(PermissionMixin, CustomTranslatableAdmin):
+class QuestionCategoryAdmin(FunctionalityMixin, PermissionMixin, CustomTranslatableAdmin):
     list_display = ["label", "creator"]
     search_fields = ["translations__label"]
     exclude = ["creator_name", "creator"]
@@ -368,6 +368,7 @@ class QuestionTypeListFilter(SimpleListFilter):
 
 @admin.register(Question, site=admin_site)
 class QuestionAdmin(
+    FunctionalityMixin,
     PermissionMixin,
     CustomTranslatableAdmin,
 ):
@@ -423,7 +424,7 @@ for name, method in generate_display_methods(
 
 
 @admin.register(QuestionOptions, site=admin_site)
-class QuestionOptionsAdmin(ModelAdmin):
+class QuestionOptionsAdmin(FunctionalityMixin, ModelAdmin):
     list_display = ["position", "question", "is_mandatory", "is_conditional", "category_option"]
     list_display_links = ["position", "question"]
     ordering = ["position"]
@@ -440,7 +441,7 @@ class QuestionOptionsAdmin(ModelAdmin):
 
 
 @admin.register(ConditionalQuestionOption, site=admin_site)
-class ConditionalQuestionOptionAdmin(PermissionMixin, ModelAdmin):
+class ConditionalQuestionOptionAdmin(FunctionalityMixin, PermissionMixin, ModelAdmin):
     form = ConditionalQuestionOptionForm
     list_display = ["get_workflow", "question_options", "predefined_answer", "next_question_options", "creator"]
     list_display_links = ["question_options"]
@@ -581,7 +582,7 @@ class ConditionalQuestionOptionAdmin(PermissionMixin, ModelAdmin):
 
 
 @admin.register(QuestionCategoryOptions, site=admin_site)
-class QuestionCategoryOptionsAdmin(PermissionMixin, ModelAdmin):
+class QuestionCategoryOptionsAdmin(FunctionalityMixin, PermissionMixin, ModelAdmin):
     list_display = ["question_category", "position"]
     list_display_links = ["position", "question_category"]
     fields = ["question_category", "position"]
@@ -626,7 +627,7 @@ class ImpactRegulationListFilter(SimpleListFilter):
 
 
 @admin.register(Impact, site=admin_site)
-class ImpactAdmin(PermissionMixin, CustomTranslatableAdmin):
+class ImpactAdmin(FunctionalityMixin, PermissionMixin, CustomTranslatableAdmin):
     list_display = [
         "get_regulations",
         "get_sector_name",
@@ -783,7 +784,7 @@ class EmailTypeListFilter(SimpleListFilter):
 
 
 @admin.register(Email, site=admin_site)
-class EmailAdmin(EmailPlaceholdersMixin, CustomTranslatableAdmin):
+class EmailAdmin(FunctionalityMixin, EmailPlaceholdersMixin, CustomTranslatableAdmin):
     email_placeholders = INCIDENT_EMAIL_PLACEHOLDERS
     list_display = [
         "name",
@@ -820,7 +821,7 @@ for name, method in generate_display_methods(["subject", "content"]).items():
 
 
 @admin.register(Workflow, site=admin_site)
-class WorkflowAdmin(PermissionMixin, CustomTranslatableAdmin):
+class WorkflowAdmin(FunctionalityMixin, PermissionMixin, CustomTranslatableAdmin):
     list_display = [
         "name",
         "label_display",
@@ -938,7 +939,7 @@ def toggle_active_status(modeladmin, request, queryset):
 
 
 @admin.register(SectorRegulation, site=admin_site)
-class SectorRegulationAdmin(PermissionMixin, CustomTranslatableAdmin):
+class SectorRegulationAdmin(FunctionalityMixin, PermissionMixin, CustomTranslatableAdmin):
     list_display = ["active", "name_display", "regulation", "regulator", "is_detection_date_needed"]
     readonly_fields = ["name_display"]
     list_display_links = ["name_display"]
@@ -1104,7 +1105,7 @@ for name, method in generate_display_methods(["name"]).items():
 
 
 @admin.register(SectorRegulationWorkflowEmail, site=admin_site)
-class SectorRegulationWorkflowEmailAdmin(CustomTranslatableAdmin):
+class SectorRegulationWorkflowEmailAdmin(FunctionalityMixin, CustomTranslatableAdmin):
     list_display = [
         "regulation",
         "sector_regulation_workflow",
