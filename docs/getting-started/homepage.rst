@@ -24,10 +24,10 @@ saves the answers and returns you to the dashboard, where the procedure appears 
 Signing is not yet available. Until you submit, answers stay in the open wizard and reopening
 the draft starts a fresh questionnaire.
 
-Open **More options** on the dashboard and choose **New version** to revise an existing procedure.
+Open **More actions** on the dashboard and choose **Update** to revise an existing procedure.
 For a procedure marked **Under review**, you can also use the pencil icon to start the revision.
 The new draft keeps the procedure reference and starts with the latest submitted answers.
-You can have one draft per procedure. **Versions** in the same menu lists past submissions and
+You can have one draft per procedure. **Version control** in the same menu lists past submissions and
 lets you open their answers and regulator feedback in read-only mode.
 
 Parts of the homepage

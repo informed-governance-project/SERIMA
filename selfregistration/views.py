@@ -360,11 +360,16 @@ def visible_procedure_versions(request: HttpRequest) -> tuple[QuerySet[Procedure
 def procedure_versions(request: HttpRequest, public_id: UUID) -> HttpResponse:
     scope, dashboard = visible_procedure_versions(request)
     answer = get_object_or_404(scope, public_id=public_id)
-    versions = scope.filter(reference_group=answer.reference_group).exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
+    versions = (
+        scope.filter(reference_group=answer.reference_group)
+        .exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
+        .order_by(*SUBMISSION_ORDER)
+    )
+    version_rows = [(version, *STATUS_APPEARANCES.get(version.status, ("", ""))) for version in versions]
     return render(
         request,
-        "selfregistration/versions.html",
-        {"answer": answer, "versions": versions.order_by(*SUBMISSION_ORDER), "dashboard_url_name": dashboard},
+        "selfregistration/version_rows.html" if request.GET.get("dialog") == "1" else "selfregistration/versions.html",
+        {"answer": answer, "versions": versions, "version_rows": version_rows, "dashboard_url_name": dashboard},
     )
 
 

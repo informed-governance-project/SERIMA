@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Self-registration procedures have a readable reference shared by all versions. Operators can start a new version from the dashboard, and operators and regulators can open submitted versions and their feedback from **Versions**.
+- Self-registration procedures have a readable reference shared by all versions. Operators can start a new version from the dashboard, and operators and regulators can open submitted versions and their feedback from **Version control** in **More actions**.
 - Regulators can open an **Under review** self-registration procedure and read the submitted answers in the original questionnaire tabs. **Submit review** saves the decision and optional comment, updates the procedure status, and records the deadline when a revision is required.
 - Regulators with access to Self-registration have a dashboard for their procedures and a separate Register data page.
 - Operator users with access to Self-registration land on its dashboard by default. Operator administrators open it from the homepage module chooser. **New procedure** lets operators choose a regulation and an available procedure and shows the entity name and registered address from their operator record.

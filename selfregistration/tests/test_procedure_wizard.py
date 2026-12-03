@@ -302,6 +302,8 @@ def test_submission_keeps_typed_values_and_shared_group_occurrences(wizard):
     original.save(update_fields=["review_comment"])
     new_version = reverse("selfregistration_new_version", args=[original.public_id])
     dashboard = client.get(reverse("selfregistration"))
+    assert b'aria-label="More actions"' in dashboard.content
+    assert b"data-sr-versions" in dashboard.content
     assert re.search(
         rb'<form method="post" action="'
         + re.escape(new_version.encode())
@@ -325,6 +327,10 @@ def test_submission_keeps_typed_values_and_shared_group_occurrences(wizard):
     assert list(history.context["versions"]) == [original]
     snapshot = reverse("selfregistration_snapshot", args=[original.public_id])
     assert snapshot.encode() in history.content
+    fragment = client.get(reverse("selfregistration_versions", args=[draft.public_id]), {"dialog": "1"})
+    assert snapshot.encode() in fragment.content
+    assert b"?step=confirmation" in fragment.content
+    assert b"<html" not in fragment.content
     assert b"Please confirm the site counts." in client.get(snapshot, {"step": "confirmation"}).content
     assert client.post(snapshot).status_code == 405
 

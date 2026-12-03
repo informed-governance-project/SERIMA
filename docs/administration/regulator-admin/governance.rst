@@ -16,7 +16,7 @@ opens the regulator dashboard. It shows the latest visible procedures for your r
 search and filters. Open an **Under review** procedure and select a questionnaire tab to read the submitted answers.
 On the **Confirmation** tab, select **Passed** or **Revision required** and add a review comment if needed.
 **Revision required** requires a deadline. Use **Submit review** to save the decision and update the status.
-The dashboard shows the latest submitted version of each procedure. Use **More options** and then **Versions**
+The dashboard shows the latest submitted version of each procedure. Use **More actions** and then **Version control**
 to read older submissions and their regulator feedback. When a new version is submitted, any earlier version
 can be opened from this history in read-only mode.
 **Register data** opens a separate page reserved for the future register.
