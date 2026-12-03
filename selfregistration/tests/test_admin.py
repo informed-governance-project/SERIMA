@@ -1,10 +1,12 @@
+from datetime import date
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
 from governanceplatform.admin import admin_site
 from governanceplatform.context_processors import user_modules
-from governanceplatform.models import Functionality, Regulation, Regulator, RegulatorUser, Sector, User
+from governanceplatform.models import Company, Functionality, Regulation, Regulator, RegulatorUser, Sector, User
 from selfregistration.models import (
     PageInTemplate,
     ProcedureTemplate,
@@ -104,6 +106,149 @@ def test_sr_regulator_dashboard_shows_only_latest_visible_version_from_own_regul
     assert b"sr-new-procedure" not in response.content
     assert f'href="{reverse("selfregistration_register_data")}"'.encode() in response.content
     assert not client.get(dashboard, {"search": "Other Operator"}).context["answers"]
+
+
+def test_sr_regulator_reads_an_under_review_submission_and_opens_confirmation(sr_regulator_admin, otp_client):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    template = ProcedureTemplate.objects.create(
+        name="Registration procedure",
+        regulator=regulator,
+        regulation=Regulation.objects.create(label="NIS2"),
+        state=ProcedureTemplate.State.PUBLISHED,
+    )
+    page = PageInTemplate.objects.create(
+        template_version=template,
+        category=ProcedureTemplatePage.objects.create(owner=regulator, title="Entity data"),
+        position=1,
+    )
+    placement = page.placements.create(
+        question=ProcedureTemplateQuestion.objects.create(owner=regulator, label="Entity number"),
+        position=1,
+    )
+    second_page = PageInTemplate.objects.create(
+        template_version=template,
+        category=ProcedureTemplatePage.objects.create(owner=regulator, title="Contact details"),
+        position=2,
+    )
+    second_placement = second_page.placements.create(
+        question=ProcedureTemplateQuestion.objects.create(owner=regulator, label="Contact name"),
+        position=1,
+    )
+    company = Company.objects.create(identifier="REVIEW", name="Review Operator", address="1 Example Street")
+    answer = ProcedureTemplateAnswer.objects.create(
+        procedure_template=template,
+        company=company,
+        company_name=company.name,
+        status=ProcedureTemplateAnswer.Status.UNDER_REVIEW,
+        submission_date=timezone.now(),
+    )
+    answer.question_responses.create(
+        placement=placement,
+        payload={"value": "ABC-12"},
+        creator_name="Operator",
+        company_name=company.name,
+    )
+    answer.question_responses.create(
+        placement=second_placement,
+        payload={"value": "Contact example"},
+        creator_name="Operator",
+        company_name=company.name,
+    )
+    client = otp_client(user)
+    url = reverse("selfregistration_procedure", args=[answer.public_id])
+
+    dashboard = client.get(reverse("selfregistration_regulator_dashboard"))
+    assert f'href="{url}"'.encode() in dashboard.content
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.context["review_step"] == "information"
+    assert b"Review Operator" in response.content
+    assert b"1 Example Street" in response.content
+    assert b"readonly" in response.content
+
+    assert response.context["review_steps"] == [
+        ("information", "Procedure information"),
+        ("1", "Entity data"),
+        ("2", "Contact details"),
+        ("confirmation", "Confirmation"),
+    ]
+
+    data = client.get(url, {"step": "1"})
+    assert data.status_code == 200
+    assert b"Entity data" in data.content
+    assert b"Entity number" in data.content
+    assert b"ABC-12" in data.content
+    assert b"<fieldset disabled>" in data.content
+    assert b"Contact example" not in data.content
+    second_data = client.get(url, {"step": "2"})
+    assert b"ABC-12" not in second_data.content
+    assert b"Contact example" in second_data.content
+
+    confirmation = client.get(url, {"step": "confirmation"})
+    assert confirmation.status_code == 200
+    assert b"Regulator decision & feedback" in confirmation.content
+    assert b'name="review_status"' in confirmation.content
+    assert b'name="revision_deadline"' in confirmation.content
+    assert b'id="sr-revision-deadline-field" hidden' in confirmation.content
+    assert b'name="review_comment"' in confirmation.content
+    assert b"Submit review" in confirmation.content
+    answer.refresh_from_db()
+    assert answer.status == ProcedureTemplateAnswer.Status.UNDER_REVIEW
+
+
+@pytest.mark.parametrize(
+    ("status", "deadline", "saved_deadline"),
+    [
+        ("PASSED", "2027-01-31", None),
+        ("REVISION_REQUIRED", "2027-01-31", date(2027, 1, 31)),
+    ],
+)
+def test_sr_regulator_submits_a_review(sr_regulator_admin, otp_client, status, deadline, saved_deadline):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    template = ProcedureTemplate.objects.create(regulator=regulator, regulation=Regulation.objects.create(label="NIS2"))
+    answer = ProcedureTemplateAnswer.objects.create(procedure_template=template, status=ProcedureTemplateAnswer.Status.UNDER_REVIEW)
+    client = otp_client(user)
+    url = reverse("selfregistration_procedure", args=[answer.public_id])
+
+    invalid = client.post(url, {"review_status": "REVISION_REQUIRED"})
+    assert invalid.status_code == 400
+    assert invalid.context["decision"].has_error("revision_deadline", "required")
+    answer.refresh_from_db()
+    assert answer.status == ProcedureTemplateAnswer.Status.UNDER_REVIEW
+
+    response = client.post(
+        url,
+        {"review_status": status, "revision_deadline": deadline, "review_comment": '<p><strong onclick="bad()">Feedback</strong></p>'},
+    )
+    assert response.url == reverse("selfregistration_regulator_dashboard")
+    answer.refresh_from_db()
+    assert answer.status == status
+    assert answer.revision_deadline == saved_deadline
+    assert answer.review_comment == "<p><strong>Feedback</strong></p>"
+    assert client.post(url, {"review_status": "PASSED"}).status_code == 404
+
+
+def test_sr_regulator_cannot_read_another_regulators_or_a_reviewed_submission(sr_regulator_admin, otp_client):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    regulation = Regulation.objects.create(label="NIS2")
+    own_template = ProcedureTemplate.objects.create(regulator=regulator, regulation=regulation)
+    other_template = ProcedureTemplate.objects.create(regulator=Regulator.objects.create(), regulation=regulation)
+    reviewed = ProcedureTemplateAnswer.objects.create(procedure_template=own_template, status=ProcedureTemplateAnswer.Status.PASSED)
+    foreign = ProcedureTemplateAnswer.objects.create(
+        procedure_template=other_template,
+        status=ProcedureTemplateAnswer.Status.UNDER_REVIEW,
+    )
+    client = otp_client(user)
+
+    assert client.get(reverse("selfregistration_procedure", args=[reviewed.public_id])).status_code == 404
+    assert client.get(reverse("selfregistration_procedure", args=[foreign.public_id])).status_code == 404
+    assert client.post(reverse("selfregistration_procedure", args=[foreign.public_id]), {"review_status": "PASSED"}).status_code == 404
 
 
 def test_regulator_admin_can_create_template_only_for_assigned_regulation(sr_regulator_admin, otp_client):

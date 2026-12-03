@@ -90,6 +90,8 @@ class ProcedureTemplateAnswer(models.Model):
     status = models.CharField(max_length=24, choices=Status, default=Status.UNSUBMITTED)
     creation_date = models.DateTimeField(auto_now_add=True)
     submission_date = models.DateTimeField(null=True, blank=True, db_index=True, verbose_name=_("Submission date"))
+    revision_deadline = models.DateField(null=True, blank=True, verbose_name=_("Revision deadline"))
+    review_comment = models.TextField(blank=True, verbose_name=_("Review comment"))
     last_update = models.DateTimeField(auto_now=True)
     created_by = models.ForeignKey("governanceplatform.User", on_delete=models.SET_NULL, null=True)
     creator_name = models.CharField(max_length=255)

@@ -11,9 +11,50 @@ from django.utils.translation import gettext_lazy as _
 from django_countries import countries
 from phonenumber_field.formfields import PhoneNumberField
 
+from governanceplatform.forms import FreeTextField
+from governanceplatform.helpers import sanitize_html
 from incidents.globals import REGIONAL_AREA
 
-from .models import PageInTemplate, ProcedureTemplateQuestion, ProcedureTemplateQuestionPlacement
+from .models import (
+    PageInTemplate,
+    ProcedureQuestionResponse,
+    ProcedureTemplateAnswer,
+    ProcedureTemplateQuestion,
+    ProcedureTemplateQuestionPlacement,
+)
+
+
+class ProcedureReviewForm(forms.Form):
+    review_status = forms.ChoiceField(
+        label=_("Review status"),
+        choices=[
+            ("", _("Select a status")),
+            (ProcedureTemplateAnswer.Status.PASSED, ProcedureTemplateAnswer.Status.PASSED.label),
+            (ProcedureTemplateAnswer.Status.REVISION_REQUIRED, ProcedureTemplateAnswer.Status.REVISION_REQUIRED.label),
+        ],
+        widget=forms.Select(attrs={"id": "sr-review-status"}),
+    )
+    revision_deadline = forms.DateField(
+        label=_("Revision deadline"),
+        widget=forms.DateInput(attrs={"type": "date", "id": "sr-revision-deadline"}, format="%Y-%m-%d"),
+        input_formats=["%Y-%m-%d"],
+        required=False,
+    )
+    review_comment = FreeTextField(
+        label=_("Review comment"),
+        widget=forms.Textarea(attrs={"class": "summernote", "id": "sr-review-comment", "rows": 8}),
+        max_length=10000,
+        required=False,
+    )
+
+    def __init__(self, data: QueryDict | None = None):
+        super().__init__(data)
+        self.needs_revision = data is not None and data.get("review_status") == ProcedureTemplateAnswer.Status.REVISION_REQUIRED
+        self.fields["revision_deadline"].required = self.needs_revision
+        self.fields["revision_deadline"].disabled = not self.needs_revision
+
+    def clean_review_comment(self) -> str:
+        return sanitize_html(self.cleaned_data["review_comment"])
 
 
 @dataclass
@@ -38,7 +79,58 @@ class PageSection:
 
 
 class ProcedurePageForm(forms.Form):
-    def __init__(self, page: PageInTemplate, data: QueryDict | None = None, counts: dict[str, int] | None = None):
+    def __init__(
+        self,
+        page: PageInTemplate,
+        data: QueryDict | None = None,
+        counts: dict[str, int] | None = None,
+        responses: list[ProcedureQuestionResponse] | None = None,
+    ):
+        if responses is not None:
+            data = QueryDict(mutable=True)
+            counts = {}
+            occurrence_ids: dict[str, list[str]] = {}
+            for response in responses:
+                placement = response.placement
+                group = placement.parent_group
+                if group is None:
+                    continue
+                group_key = f"group-{group.placement.position}"
+                group_occurrences = occurrence_ids.setdefault(group_key, [])
+                for occurrence in response.payload.get("occurrences", []):
+                    occurrence_id = occurrence["occurrence_id"]
+                    if occurrence_id not in group_occurrences:
+                        group_occurrences.append(occurrence_id)
+                counts[group_key] = len(group_occurrences)
+
+            for response in responses:
+                placement = response.placement
+                group = placement.parent_group
+                payload_items = response.payload.get("occurrences")
+                if group is None:
+                    field_names = [(f"question-{placement.position}", response.payload.get("value"))]
+                else:
+                    group_position = group.placement.position
+                    group_key = f"group-{group_position}"
+                    indexes = {occurrence_id: index for index, occurrence_id in enumerate(occurrence_ids[group_key], start=1)}
+                    field_names = [
+                        (f"{group_key}-{indexes[item['occurrence_id']]}-question-{placement.position}", item.get("value"))
+                        for item in payload_items or []
+                    ]
+
+                for field_name, value in field_names:
+                    comment = ""
+                    if isinstance(value, dict):
+                        comment = value.get("comment", "")
+                        if "choice_references" in value:
+                            data.setlist(field_name, value["choice_references"])
+                        else:
+                            data[field_name] = value.get("choice_reference", "")
+                    elif value is not None:
+                        data[field_name] = value
+                    if comment:
+                        data[f"{field_name}-comment"] = comment
+
         self.answers = data.copy() if data is not None else QueryDict()
         super().__init__(data=self.answers if data is not None else None, use_required_attribute=False)
         self.sections: list[PageSection] = []

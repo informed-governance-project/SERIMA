@@ -17,10 +17,10 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from governanceplatform.decorators import check_user_is_correct
 from governanceplatform.helpers import get_active_company_from_session
-from governanceplatform.models import Company, Sector, User
+from governanceplatform.models import Company, RegulatorUser, Sector, User
 
 from .dashboard import STATUS_APPEARANCES, STATUS_LEGEND
-from .forms import ProcedurePageForm
+from .forms import ProcedurePageForm, ProcedureReviewForm
 from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer
 
 if TYPE_CHECKING:
@@ -59,7 +59,9 @@ def regulator_dashboard(request: HttpRequest) -> HttpResponse:
     user = request.user
     if not isinstance(user, User) or not user.in_group("RegulatorAdmin") or "selfregistration" not in user.get_module_permissions():
         raise Http404
-    regulators = user.regulators.filter(functionalities__type="selfregistration")
+    regulators = RegulatorUser.objects.filter(
+        user=user, is_regulator_administrator=True, regulator__functionalities__type="selfregistration"
+    ).values("regulator_id")
     # Pick the latest version visible to the regulator, even if an operator is working on a newer draft.
     answers = ProcedureTemplateAnswer.objects.filter(procedure_template__regulator__in=regulators).exclude(
         status=ProcedureTemplateAnswer.Status.UNSUBMITTED
@@ -311,6 +313,75 @@ def new_procedure(request: HttpRequest) -> HttpResponse:
 @require_http_methods(["GET", "HEAD", "POST"])
 @never_cache
 def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
+    user = request.user
+    if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
+        regulators = RegulatorUser.objects.filter(
+            user=user, is_regulator_administrator=True, regulator__functionalities__type="selfregistration"
+        ).values("regulator_id")
+        pending = ProcedureTemplateAnswer.objects.filter(
+            public_id=public_id,
+            procedure_template__regulator__in=regulators,
+            status=ProcedureTemplateAnswer.Status.UNDER_REVIEW,
+        )
+        answer = get_object_or_404(
+            pending.select_related("company", "procedure_template__regulation", "procedure_template__regulator").prefetch_related(
+                "procedure_template__translations",
+                "procedure_template__regulation__translations",
+                "procedure_template__regulator__translations",
+            )
+        )
+        decision = ProcedureReviewForm(request.POST if request.method == "POST" else None)
+        if decision.is_valid():
+            updated = pending.update(
+                status=decision.cleaned_data["review_status"],
+                revision_deadline=decision.cleaned_data["revision_deadline"],
+                review_comment=decision.cleaned_data["review_comment"],
+                last_update=timezone.now(),
+            )
+            if not updated:
+                raise Http404
+            return redirect("selfregistration_regulator_dashboard")
+
+        template = answer.procedure_template
+        pages = list(template.pages.select_related("category").prefetch_related("category__translations"))
+        review_steps = [
+            ("information", _("Procedure information")),
+            *((str(index), str(page.category)) for index, page in enumerate(pages, start=1)),
+            ("confirmation", _("Confirmation")),
+        ]
+        step_indexes = {key: index for index, (key, _) in enumerate(review_steps)}
+        step_index = step_indexes.get("confirmation" if decision.is_bound else request.GET.get("step", ""), 0)
+        review_step = review_steps[step_index][0]
+        review_page = None
+        review_form = None
+        if 1 <= step_index <= len(pages):
+            review_page = pages[step_index - 1]
+            responses = answer.question_responses.filter(
+                Q(placement__page=review_page) | Q(placement__parent_group__placement__page=review_page)
+            ).select_related("placement__parent_group__placement")
+            review_form = ProcedurePageForm(review_page, responses=list(responses))
+
+        tone, icon = STATUS_APPEARANCES[answer.status]
+        return render(
+            request,
+            "selfregistration/regulator_procedure.html",
+            {
+                "answer": answer,
+                "operator_name": answer.company_name or (answer.company.name if answer.company else "—"),
+                "procedure": template,
+                "review_step": review_step,
+                "review_steps": review_steps,
+                "previous_step": review_steps[step_index - 1][0] if step_index else None,
+                "next_step": review_steps[step_index + 1][0] if step_index < len(review_steps) - 1 else None,
+                "page": review_page,
+                "form": review_form,
+                "decision": decision,
+                "status_tone": tone,
+                "status_icon": icon,
+            },
+            status=400 if decision.is_bound else 200,
+        )
+
     user, company = operator_company(request)
     answer = get_object_or_404(
         ProcedureTemplateAnswer.objects.select_related("procedure_template__regulation", "procedure_template__regulator"),
