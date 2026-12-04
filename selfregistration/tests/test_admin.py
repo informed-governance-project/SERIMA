@@ -271,19 +271,23 @@ def test_sr_regulator_can_read_previous_versions_but_can_only_review_latest_subm
     foreign = foreign_template.procedure_answers.create(status=pending)
     client = otp_client(user)
 
-    dashboard = client.get(reverse("selfregistration_regulator_dashboard"))
+    dashboard_url = reverse("selfregistration_regulator_dashboard")
+    dashboard = client.get(dashboard_url)
     assert list(dashboard.context["answers"]) == [latest]
     history = reverse("selfregistration_versions", args=[latest.public_id])
-    assert list(client.get(history).context["versions"]) == [latest, older]
+    assert client.get(history).url == dashboard_url
+    assert list(client.get(history, {"dialog": "1"}).context["versions"]) == [latest, older]
     snapshot = reverse("selfregistration_snapshot", args=[older.public_id])
     response = client.get(snapshot, {"step": "confirmation"})
     assert b"Earlier feedback" in response.content
     assert b"Submit review" not in response.content
+    assert re.search(rb'<a[^>]+href="' + re.escape(dashboard_url.encode()) + rb'">\s*Close', response.content)
     assert client.post(snapshot, {"review_status": "PASSED"}).status_code == 405
     assert client.post(reverse("selfregistration_procedure", args=[older.public_id]), {"review_status": "PASSED"}).status_code == 404
     assert client.get(reverse("selfregistration_procedure", args=[latest.public_id])).status_code == 200
     for version in (draft, foreign):
         assert client.get(reverse("selfregistration_versions", args=[version.public_id])).status_code == 404
+        assert client.get(reverse("selfregistration_versions", args=[version.public_id]), {"dialog": "1"}).status_code == 404
         assert client.get(reverse("selfregistration_snapshot", args=[version.public_id])).status_code == 404
 
 

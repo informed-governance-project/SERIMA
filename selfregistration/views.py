@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.db import transaction
-from django.db.models import Count, F, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
@@ -175,6 +175,14 @@ def render_dashboard(
         if company is None:
             search_match |= Q(company__name__icontains=search) | Q(company_name__icontains=search)
         answers = answers.filter(search_match).distinct()
+
+    if company:
+        answers = answers.annotate(
+            has_responses=Exists(ProcedureQuestionResponse.objects.filter(procedure_answer_id=OuterRef("public_id"))),
+            has_other_versions=Exists(
+                ProcedureTemplateAnswer.objects.filter(reference_group=OuterRef("reference_group")).exclude(pk=OuterRef("pk"))
+            ),
+        )
 
     dashboard_options: dict[str, object]
     if company:
@@ -345,6 +353,29 @@ def new_version(request: HttpRequest, public_id: UUID) -> HttpResponse:
     return redirect("selfregistration_procedure", public_id=draft.public_id)
 
 
+@login_required
+@check_user_is_correct
+@require_POST
+@never_cache
+def delete_procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
+    _, company = operator_company(request)
+    answer = get_object_or_404(ProcedureTemplateAnswer, public_id=public_id, company=company)
+    with transaction.atomic():
+        try:
+            answer.lock_group()
+            answer.refresh_from_db(fields=["status"])
+        except ProcedureTemplateAnswer.DoesNotExist:
+            return redirect("selfregistration")
+        has_other_versions = ProcedureTemplateAnswer.objects.filter(reference_group=answer.reference_group).exclude(pk=answer.pk).exists()
+        if (
+            answer.status == ProcedureTemplateAnswer.Status.UNSUBMITTED
+            and not answer.question_responses.exists()
+            and not has_other_versions
+        ):
+            answer.delete()
+    return redirect("selfregistration")
+
+
 def visible_procedure_versions(request: HttpRequest) -> tuple[QuerySet[ProcedureTemplateAnswer], str]:
     user = request.user
     if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
@@ -360,6 +391,8 @@ def visible_procedure_versions(request: HttpRequest) -> tuple[QuerySet[Procedure
 def procedure_versions(request: HttpRequest, public_id: UUID) -> HttpResponse:
     scope, dashboard = visible_procedure_versions(request)
     answer = get_object_or_404(scope, public_id=public_id)
+    if request.GET.get("dialog") != "1":
+        return redirect(dashboard)
     versions = (
         scope.filter(reference_group=answer.reference_group)
         .exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
@@ -368,8 +401,8 @@ def procedure_versions(request: HttpRequest, public_id: UUID) -> HttpResponse:
     version_rows = [(version, *STATUS_APPEARANCES.get(version.status, ("", ""))) for version in versions]
     return render(
         request,
-        "selfregistration/version_rows.html" if request.GET.get("dialog") == "1" else "selfregistration/versions.html",
-        {"answer": answer, "versions": versions, "version_rows": version_rows, "dashboard_url_name": dashboard},
+        "modals/sr_version_rows.html",
+        {"answer": answer, "versions": versions, "version_rows": version_rows},
     )
 
 

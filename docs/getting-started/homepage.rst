@@ -22,6 +22,8 @@ filter uses the most recent submission of any version of the procedure for its r
 Procedures with no submission date are excluded when a date filter is active. **Reset all**
 clears the filters and keeps your search.
 Use **AZ** to open the status legend.
+The trash icon opens a confirmation dialog for an unsubmitted procedure with no saved answers
+or other versions. Select **Delete** to confirm or **Cancel** to keep the draft.
 
 The procedure's pages appear in the step menu after **Procedure information**. Use **Previous**, **Next**
 or a link to a step you have already reached to review or change your answers. Each data page checks
@@ -35,8 +37,8 @@ the draft starts a fresh questionnaire.
 Open **More actions** on the dashboard and choose **Update** to revise an existing procedure.
 For a procedure marked **Under review**, you can also use the pencil icon to start the revision.
 The new draft keeps the procedure reference and starts with the latest submitted answers.
-You can have one draft per procedure. **Version control** in the same menu lists past submissions and
-lets you open their answers and regulator feedback in read-only mode.
+You can have one draft per procedure. **Version control** in the same menu opens a dialog listing past
+submissions. Open a version to read its answers and regulator feedback. **Close** returns to the dashboard.
 
 Parts of the homepage
 ~~~~~~~~~~~~~~~~~~~~~

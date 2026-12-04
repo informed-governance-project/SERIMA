@@ -219,10 +219,78 @@ def test_popup_creates_one_version_and_dashboard_is_scoped_to_active_operator(wi
     assert client.get(reverse("selfregistration_versions", args=[foreign.public_id])).status_code == 404
     assert client.get(reverse("selfregistration_snapshot", args=[foreign.public_id])).status_code == 404
     assert client.post(reverse("selfregistration_new_version", args=[foreign.public_id])).status_code == 404
+    assert client.post(reverse("selfregistration_delete_procedure", args=[foreign.public_id])).status_code == 404
 
     procedure.state = ProcedureTemplate.State.ARCHIVED
     procedure.save(update_fields=["state"])
     assert client.get(created.url).status_code == 200
+
+
+def test_operator_can_delete_an_empty_unsubmitted_procedure_without_versions(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    answer = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure)
+    delete_url = reverse("selfregistration_delete_procedure", args=[answer.public_id])
+
+    dashboard = client.get(reverse("selfregistration"))
+    assert f'data-delete-url="{delete_url}"'.encode() in dashboard.content
+    assert b'data-bs-target="#sr-delete-procedure"' in dashboard.content
+    assert b'id="sr-delete-procedure-form" method="post"' in dashboard.content
+    assert b"Are you sure you want to delete this procedure?" in dashboard.content
+    assert client.get(delete_url).status_code == 405
+
+    response = client.post(delete_url)
+    assert response.url == reverse("selfregistration")
+    assert not ProcedureTemplateAnswer.objects.filter(pk=answer.pk).exists()
+
+
+def test_operator_cannot_delete_a_procedure_with_responses(wizard):
+    client, _, procedure, first, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    answered = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure)
+    answered.question_responses.create(
+        placement=first.placements.get(position=1),
+        payload={"value": "ABC"},
+        creator_name="Operator",
+        company_name=company.name,
+    )
+    delete_url = reverse("selfregistration_delete_procedure", args=[answered.public_id])
+    assert delete_url.encode() not in client.get(reverse("selfregistration")).content
+    client.post(delete_url)
+    assert ProcedureTemplateAnswer.objects.filter(pk=answered.pk).exists()
+
+
+def test_operator_cannot_delete_a_submitted_procedure(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    submitted = ProcedureTemplateAnswer.objects.create(
+        company=company,
+        procedure_template=procedure,
+        status=ProcedureTemplateAnswer.Status.PASSED,
+    )
+    delete_url = reverse("selfregistration_delete_procedure", args=[submitted.public_id])
+    assert delete_url.encode() not in client.get(reverse("selfregistration")).content
+    client.post(delete_url)
+    assert ProcedureTemplateAnswer.objects.filter(pk=submitted.pk).exists()
+
+
+def test_operator_cannot_delete_a_draft_with_an_earlier_version(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    submitted = ProcedureTemplateAnswer.objects.create(
+        company=company,
+        procedure_template=procedure,
+        status=ProcedureTemplateAnswer.Status.PASSED,
+    )
+    draft = ProcedureTemplateAnswer.objects.create(
+        company=company,
+        procedure_template=procedure,
+        reference_group=submitted.reference_group,
+    )
+    delete_url = reverse("selfregistration_delete_procedure", args=[draft.public_id])
+    assert delete_url.encode() not in client.get(reverse("selfregistration")).content
+    client.post(delete_url)
+    assert ProcedureTemplateAnswer.objects.filter(pk=draft.pk).exists()
 
 
 def test_conditional_group_answers_are_required_only_when_shown(wizard):
@@ -323,15 +391,19 @@ def test_submission_keeps_typed_values_and_shared_group_occurrences(wizard):
     assert ProcedureTemplateAnswer.objects.filter(reference_group=original.reference_group).count() == 2
     assert list(client.get(reverse("selfregistration")).context["answers"]) == [draft]
 
-    history = client.get(reverse("selfregistration_versions", args=[draft.public_id]))
-    assert list(history.context["versions"]) == [original]
+    history = reverse("selfregistration_versions", args=[draft.public_id])
+    dashboard = reverse("selfregistration")
+    assert client.get(history).url == dashboard
     snapshot = reverse("selfregistration_snapshot", args=[original.public_id])
-    assert snapshot.encode() in history.content
-    fragment = client.get(reverse("selfregistration_versions", args=[draft.public_id]), {"dialog": "1"})
+    assert f'data-sr-versions="{history}?dialog=1"'.encode() in client.get(dashboard).content
+    fragment = client.get(history, {"dialog": "1"})
+    assert list(fragment.context["versions"]) == [original]
     assert snapshot.encode() in fragment.content
     assert b"?step=confirmation" in fragment.content
     assert b"<html" not in fragment.content
-    assert b"Please confirm the site counts." in client.get(snapshot, {"step": "confirmation"}).content
+    snapshot_response = client.get(snapshot, {"step": "confirmation"})
+    assert b"Please confirm the site counts." in snapshot_response.content
+    assert re.search(rb'<a[^>]+href="' + re.escape(dashboard.encode()) + rb'">\s*Close', snapshot_response.content)
     assert client.post(snapshot).status_code == 405
 
     response = advance(client, response)
@@ -355,7 +427,7 @@ def test_submission_keeps_typed_values_and_shared_group_occurrences(wizard):
     assert [item["occurrence_id"] for item in new_counts] == ids
     assert [item["value"] for item in new_counts] == [1, 5]
     assert stored.get(placement=count).payload["occurrences"] == counts
-    assert list(client.get(reverse("selfregistration_versions", args=[draft.public_id])).context["versions"]) == [draft, original]
+    assert list(client.get(history, {"dialog": "1"}).context["versions"]) == [draft, original]
 
 
 def test_dashboard_filters_combine_with_search_and_multiple_statuses(wizard):
