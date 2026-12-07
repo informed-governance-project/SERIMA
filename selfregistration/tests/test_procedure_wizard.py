@@ -2,6 +2,7 @@ import re
 from datetime import timedelta
 
 import pytest
+from django.contrib.auth.models import Group
 from django.urls import reverse
 from django.utils import timezone
 
@@ -49,6 +50,7 @@ def wizard(db, otp_client):
         position=1,
     )
     client = otp_client(user)
+    client.post(reverse("selfregistration_confirm_company"), {"company_choice": "current"})
     url = reverse("selfregistration_new_procedure")
     return client, url, procedure, first, second
 
@@ -494,3 +496,97 @@ def test_submission_filter_uses_latest_submission_even_when_latest_version_is_a_
     assert list(client.get(dashboard, date_filter | {"submission_comparison": "after"}).context["answers"]) == [current]
     date_filter["submission_date"] = timezone.localdate(now).isoformat()
     assert list(client.get(dashboard, date_filter).context["answers"]) == [current]
+
+
+CONFIRM_ON_HOME = f"{reverse('index')}?confirm-selfregistration"
+
+
+def test_operator_confirms_company_from_the_homepage(wizard):
+    client, *_ = wizard
+    home = client.get(reverse("index"))
+    assert home.status_code == 200
+    assert b'data-bs-target="#sr-confirm-company"' in home.content
+    assert b'id="sr-confirm-company"' in home.content
+    assert b"data-sr-open" not in home.content
+    assert b"Wizard Operator" in home.content
+
+    response = client.post(reverse("selfregistration_confirm_company"), {"company_choice": "current"})
+    assert response.url == reverse("selfregistration")
+    dashboard = client.get(response.url)
+    assert dashboard.status_code == 200
+    assert b'id="sr-confirm-company"' not in dashboard.content
+
+
+def test_invalid_company_choice_is_refused(wizard):
+    client, *_ = wizard
+    assert client.post(reverse("selfregistration_confirm_company"), {"company_choice": "unknown"}).status_code == 400
+    assert client.get(reverse("selfregistration_confirm_company")).status_code == 405
+
+
+def test_module_without_a_company_choice_reopens_the_homepage_dialog(wizard):
+    client, url, *_ = wizard
+    session = client.session
+    del session["selfregistration_company"]
+    session.save()
+    response = client.get(reverse("selfregistration"))
+    assert response.url == CONFIRM_ON_HOME
+    assert b"data-sr-open" in client.get(response.url).content
+    assert client.get(url).status_code == 404
+
+
+def test_operator_with_only_selfregistration_is_asked_on_the_homepage(wizard):
+    client, *_ = wizard
+    Functionality.objects.filter(type="incidents").update(is_active=False)
+    session = client.session
+    del session["selfregistration_company"]
+    session.save()
+    assert client.get(reverse("index")).url == reverse("selfregistration")
+    assert client.get(CONFIRM_ON_HOME).status_code == 200
+
+
+def test_changing_active_company_requires_a_new_confirmation(wizard):
+    client, url, *_ = wizard
+    other = Company.objects.create(identifier="SUBSIDIARY", name="Subsidiary")
+    CompanyUser.objects.create(user=User.objects.get(email="operator-sr@example.test"), company=other, approved=True)
+    session = client.session
+    session["company_in_use"] = other.pk
+    session.save()
+    assert client.get(reverse("selfregistration")).url == CONFIRM_ON_HOME
+    assert b"Subsidiary" in client.get(CONFIRM_ON_HOME).content
+    assert client.get(url).status_code == 404
+
+
+def test_operator_choosing_another_company_works_without_a_linked_company(wizard):
+    client, url, procedure, _, _ = wizard
+    user = User.objects.get(email="operator-sr@example.test")
+    company_answer = ProcedureTemplateAnswer.objects.create(company=Company.objects.get(identifier="WIZARD"), procedure_template=procedure)
+    ProcedureTemplateAnswer.objects.create(procedure_template=procedure, created_by=User.objects.create(email="someone-else@example.test"))
+    dashboard = reverse("selfregistration")
+
+    assert client.post(reverse("selfregistration_confirm_company"), {"company_choice": "other"}).url == dashboard
+    response = client.get(dashboard)
+    assert not response.context["answers"]
+    data = {"creation_token": response.context["creation_token"], "regulation": procedure.reference, "procedure": procedure.reference}
+    assert client.post(url, data).status_code == 302
+
+    answer = ProcedureTemplateAnswer.objects.get(created_by=user)
+    assert answer.company is None
+    assert answer.company_name == ""
+    assert list(client.get(dashboard).context["answers"]) == [answer]
+    assert client.get(reverse("selfregistration_procedure", args=[company_answer.public_id])).status_code == 404
+
+
+def test_independent_user_enters_without_company_confirmation(db, otp_client):
+    user = User.objects.create(
+        email="independent-sr@example.test", email_verified=True, accepted_terms=True, accepted_terms_date=timezone.now()
+    )
+    group, _ = Group.objects.get_or_create(name="IncidentUser")
+    user.groups.add(group)
+    Functionality.objects.create(type="selfregistration", name="Self-registration").roles.add(group)
+    client = otp_client(user)
+
+    response = client.get(reverse("selfregistration"))
+    assert response.status_code == 200
+    assert "selfregistration/operator_dashboard.html" in [template.name for template in response.templates]
+    assert b'id="sr-confirm-company"' not in client.get(CONFIRM_ON_HOME, follow=True).content
+    assert client.post(reverse("selfregistration_confirm_company"), {"company_choice": "other"}).status_code == 404

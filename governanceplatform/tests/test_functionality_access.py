@@ -109,7 +109,7 @@ def test_operator_user_home_offers_incidents_and_selfregistration(otp_client, po
 
     assert response.status_code == 200
     assert f'href="{reverse("incidents")}"'.encode() in response.content
-    assert f'href="{reverse("selfregistration")}"'.encode() in response.content
+    assert b'data-bs-target="#sr-confirm-company"' in response.content
 
 
 @pytest.mark.django_db
@@ -118,9 +118,9 @@ def test_operator_user_opens_selfregistration_dashboard(otp_client, populate_db)
     functionality, _ = Functionality.objects.get_or_create(type="selfregistration", defaults={"name": "Self-registration"})
     functionality.roles.set(user.groups.all())
     client = otp_client(user)
-    url = reverse("selfregistration")
+    client.post(reverse("selfregistration_confirm_company"), {"company_choice": "current"})
 
-    response = client.get(url, {"search": "example"})
+    response = client.get(reverse("selfregistration"), {"search": "example"})
     assert response.status_code == 200
     assert "selfregistration/operator_dashboard.html" in [template.name for template in response.templates]
     assert b'value="example"' in response.content
@@ -137,7 +137,8 @@ def test_operator_admin_home_offers_module_choice(otp_client, operator_admin_wit
     response = client.get(reverse("index"))
     assert response.status_code == 200
     assert f'href="{reverse("incidents")}"'.encode() in response.content
-    assert f'href="{reverse("selfregistration")}"'.encode() in response.content
+    assert b'data-bs-target="#sr-confirm-company"' in response.content
+    client.post(reverse("selfregistration_confirm_company"), {"company_choice": "current"})
     assert client.get(reverse("selfregistration")).status_code == 200
 
 
@@ -174,7 +175,9 @@ def test_operator_new_procedure_offers_only_eligible_procedures(otp_client, popu
     )
     outside_scope.sectors.add(sector)
 
-    response = otp_client(user).get(reverse("selfregistration_new_procedure"))
+    client = otp_client(user)
+    client.post(reverse("selfregistration_confirm_company"), {"company_choice": "current"})
+    response = client.get(reverse("selfregistration_new_procedure"))
     assert response.status_code == 200
     assert response.context["regulations"] == [("SR NIS2", [eligible])]
     assert str(eligible.reference).encode() in response.content
