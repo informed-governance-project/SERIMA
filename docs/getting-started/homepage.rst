@@ -11,6 +11,13 @@ If your account can use a single module, the platform opens it directly instead.
 
 Operators whose role has access to **Self-registration** open it from the homepage after login,
 beside **Incident notification**.
+**Go to dashboard** on its card first opens the **Confirm company** dialog, which asks whether you are working for the operator selected
+at login. Choose **Yes, continue for** that operator to work on its procedures, or **No, I want to access the
+module for another company** for a new subsidiary or an external company. Procedures started this way are
+linked to no operator, as for an account that belongs to no operator: only you see them, every published
+procedure is offered, and the entity name and registered address are left empty. Accounts that belong to
+no operator skip this step. If you reach the module another way without having confirmed during the
+session, the homepage opens the dialog first.
 Use **Overview** to return to the dashboard. **New procedure** opens a dialog where you choose a
 regulation and then one of its available procedures. The dialog lists regulations with at least
 one active, published template applicable to the operator's sectors. **Start procedure** creates
