@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Go to dashboard** on the homepage's Self-registration card opens, for operators, a **Confirm company** dialog asking whether they are working for the operator selected at login or for another company (a new subsidiary or an external company). Procedures for another company are linked to no operator and visible only to the user who started them, as for an account that belongs to no operator, which skips this step. An operator reaching the module without having confirmed during the session is sent back to the dialog.
 - Operators can delete an unsubmitted self-registration procedure with no saved answers or other versions after confirming in the dashboard.
 - Self-registration procedures have a readable reference shared by all versions. Operators can start a new version from the dashboard, and operators and regulators can open submitted versions and their feedback from the **Version control** dialog in **More actions**. Closing a submitted version returns to the dashboard.
 - Regulators can open an **Under review** self-registration procedure and read the submitted answers in the original questionnaire tabs. **Submit review** saves the decision and optional comment, updates the procedure status, and records the deadline when a revision is required.
