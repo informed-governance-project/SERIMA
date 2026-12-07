@@ -641,7 +641,8 @@ msgstr ""
 #: governanceplatform/forms.py:427
 #, python-format
 msgid "These roles cannot access this functionality: %(roles)s"
-msgstr "Die folgenden Rollen haben keinen Zugriff auf diese Funktion: %(roles)s"
+msgstr ""
+"Die folgenden Rollen haben keinen Zugriff auf diese Funktion: %(roles)s"
 
 #: governanceplatform/formset.py:25
 msgid "There must be at least one administrator user."
@@ -690,8 +691,8 @@ msgid ""
 "({creator_name})"
 msgstr ""
 "<strong>Ändern oder Löschen ist nicht erlaubt.</strong><br> Dieses "
-"{object_name} wird entweder verwendet oder Sie sind nicht sein Ersteller ("
-"{creator_name})"
+"{object_name} wird entweder verwendet oder Sie sind nicht sein Ersteller "
+"({creator_name})"
 
 #: governanceplatform/helpers.py:732
 msgid "Invalid legend state."
@@ -3233,7 +3234,8 @@ msgstr "Beim Datenexport treten einige Fehler auf:"
 
 #: templates/admin/import_export_extensions/celery_export_results.html:25
 msgid "You can download exported data with following link"
-msgstr "Über den folgenden Link können Sie die exportierten Daten herunterladen"
+msgstr ""
+"Über den folgenden Link können Sie die exportierten Daten herunterladen"
 
 #: templates/admin/import_export_extensions/celery_export_results.html:30
 msgid "Download export data"

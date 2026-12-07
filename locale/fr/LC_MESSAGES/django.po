@@ -113,7 +113,8 @@ msgstr ""
 #: governanceplatform/admin.py:1098
 #, python-format
 msgid "%(user)s is no longer an administrator of your company."
-msgstr "%(user)s n'est plus administrateur de votre entreprise ou organisation."
+msgstr ""
+"%(user)s n'est plus administrateur de votre entreprise ou organisation."
 
 #: governanceplatform/admin.py:1118
 #, python-format
@@ -687,9 +688,9 @@ msgid ""
 "This {object_name} is either in use.<br>- You are not its creator "
 "({creator_name})"
 msgstr ""
-"<strong>Les actions de modification et de suppression ne sont pas "
-"autorisées.</strong><br>- Soit {object_name} est en cours d'utilisation, "
-"soit vous n'en êtes pas le créateur ({creator_name})"
+"<strong>Les actions de modification et de suppression ne sont pas autorisées."
+"</strong><br>- Soit {object_name} est en cours d'utilisation, soit vous n'en "
+"êtes pas le créateur ({creator_name})"
 
 #: governanceplatform/helpers.py:732
 msgid "Invalid legend state."
@@ -1295,8 +1296,8 @@ msgid ""
 "in use.<br>- You are not its creator ({creator_name})"
 msgstr ""
 "<strong>La suppression n'est pas autorisée.</strong><br> Soit {object_name} "
-"est en cours d'utilisation, soit vous n'êtes pas son créateur ("
-"{creator_name})"
+"est en cours d'utilisation, soit vous n'êtes pas son créateur "
+"({creator_name})"
 
 #: incidents/email.py:128 incidents/forms.py:728
 msgid "Incident reference"
@@ -1393,7 +1394,8 @@ msgstr "Référence de la plainte"
 msgid ""
 "Insert the file number of a criminal complaint that you have filed with the "
 "police."
-msgstr "Insérer le numéro de dossier de la plainte déposée auprès de la police."
+msgstr ""
+"Insérer le numéro de dossier de la plainte déposée auprès de la police."
 
 #: incidents/forms.py:810
 msgid "Send notification to"
