@@ -10,6 +10,7 @@ from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
@@ -21,7 +22,7 @@ from governanceplatform.helpers import get_active_company_from_session
 from governanceplatform.models import Company, RegulatorUser, Sector, User
 
 from .dashboard import STATUS_APPEARANCES, STATUS_LEGEND
-from .forms import ProcedurePageForm, ProcedureReviewForm
+from .forms import ConfirmCompanyForm, ProcedurePageForm, ProcedureReviewForm
 from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer
 
 if TYPE_CHECKING:
@@ -31,6 +32,10 @@ if TYPE_CHECKING:
 
 
 SUBMISSION_ORDER = (F("submission_date").desc(nulls_last=True), "-creation_date", "-pk")
+# Operators confirm from the homepage whether they act for their active company (its id) or for one not linked to them (None).
+COMPANY_CHOICE_SESSION_KEY = "selfregistration_company"
+# Opens the homepage dialog, for an operator who reached the module without confirming the company.
+CONFIRM_COMPANY_PARAMETER = "confirm-selfregistration"
 
 
 class ProcedureDraft(TypedDict):
@@ -52,20 +57,50 @@ def regulator_submissions(user: User) -> QuerySet[ProcedureTemplateAnswer]:
 
 @login_required
 @check_user_is_correct
+@require_safe
+@never_cache
 def index(request: HttpRequest) -> HttpResponse:
     user = request.user
-    if not isinstance(user, User) or "selfregistration" not in user.get_module_permissions():
-        raise Http404
-    if user.is_operator():
-        company = get_active_company_from_session(request)
-        if company is None:
-            raise Http404
-        return render_dashboard(
-            request, ProcedureTemplateAnswer.objects.filter(company=company), "selfregistration/operator_dashboard.html", company=company
-        )
-    if user.in_group("RegulatorAdmin"):
+    if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
         return redirect("selfregistration_regulator_dashboard")
-    raise Http404
+    user = applicant_user(request)
+    confirmed, company = chosen_company(request, user)
+    if not confirmed:
+        return redirect(f"{reverse('index')}?{CONFIRM_COMPANY_PARAMETER}")
+    return render_dashboard(
+        request, applicant_answers(user, company), "selfregistration/operator_dashboard.html", applicant=True, company=company
+    )
+
+
+@login_required
+@check_user_is_correct
+@require_POST
+def confirm_company(request: HttpRequest) -> HttpResponse:
+    user = applicant_user(request)
+    active_company = get_active_company_from_session(request)
+    if not user.is_operator() or active_company is None:
+        raise Http404
+    form = ConfirmCompanyForm(request.POST)
+    # One option is always preselected, so an invalid choice only comes from a forged request.
+    if not form.is_valid():
+        return HttpResponseBadRequest()
+    request.session[COMPANY_CHOICE_SESSION_KEY] = active_company.pk if form.cleaned_data["company_choice"] == form.CURRENT else None
+    return redirect("selfregistration")
+
+
+def company_confirmation(request: HttpRequest) -> dict[str, object]:
+    """Context for the homepage dialog in which an operator confirms the company before entering the module."""
+    user = request.user
+    if not isinstance(user, User) or not user.is_operator() or "selfregistration" not in user.get_module_permissions():
+        return {}
+    company = get_active_company_from_session(request)
+    if company is None:
+        return {}
+    return {
+        "sr_confirm_form": ConfirmCompanyForm(),
+        "sr_active_company": company,
+        "sr_confirm_open": CONFIRM_COMPANY_PARAMETER in request.GET,
+    }
 
 
 @login_required
@@ -90,7 +125,12 @@ def register_data(request: HttpRequest) -> HttpResponse:
 
 
 def render_dashboard(
-    request: HttpRequest, scoped_answers: QuerySet[ProcedureTemplateAnswer], template_name: str, *, company: Company | None = None
+    request: HttpRequest,
+    scoped_answers: QuerySet[ProcedureTemplateAnswer],
+    template_name: str,
+    *,
+    applicant: bool = False,
+    company: Company | None = None,
 ) -> HttpResponse:
     search = request.GET.get("search", "").strip()
     selected_statuses = [
@@ -98,7 +138,7 @@ def render_dashboard(
     ]
 
     # Pick the latest version before applying filters so an older match cannot replace it.
-    order = (Coalesce("submission_date", "creation_date").desc(), "-creation_date", "-pk") if company else SUBMISSION_ORDER
+    order = (Coalesce("submission_date", "creation_date").desc(), "-creation_date", "-pk") if applicant else SUBMISSION_ORDER
     latest_version = scoped_answers.filter(reference_group=OuterRef("reference_group")).order_by(*order).values("pk")[:1]
     answers = scoped_answers.filter(pk=Subquery(latest_version))
     filter_templates = (
@@ -172,11 +212,11 @@ def render_dashboard(
             | Q(procedure_template__regulator__translations__name__icontains=search)
             | Q(reference__icontains=search)
         )
-        if company is None:
+        if not applicant:
             search_match |= Q(company__name__icontains=search) | Q(company_name__icontains=search)
         answers = answers.filter(search_match).distinct()
 
-    if company:
+    if applicant:
         answers = answers.annotate(
             has_responses=Exists(ProcedureQuestionResponse.objects.filter(procedure_answer_id=OuterRef("public_id"))),
             has_other_versions=Exists(
@@ -185,11 +225,11 @@ def render_dashboard(
         )
 
     dashboard_options: dict[str, object]
-    if company:
+    if applicant:
         dashboard_options = {
             "dashboard_url_name": "selfregistration",
             "regulations": procedure_regulations(company),
-            "creation_token": signing.dumps(str(uuid4()), salt=f"selfregistration.create.{company.pk}.{request.session.session_key}"),
+            "creation_token": signing.dumps(str(uuid4()), salt=creation_salt(request, company)),
         }
     else:
         answers = answers.select_related("company")
@@ -241,15 +281,14 @@ def render_dashboard(
     )
 
 
-def procedure_regulations(company: Company) -> list[tuple[str, list[ProcedureTemplate]]]:
-    # A template with no sector restriction is available to every operator.
+def procedure_regulations(company: Company | None) -> list[tuple[str, list[ProcedureTemplate]]]:
+    templates = ProcedureTemplate.objects.filter(active=True, state=ProcedureTemplate.State.PUBLISHED)
+    # A template with no sector restriction is available to every operator. Without a linked company the
+    # sectors are unknown, so every procedure is offered.
+    if company is not None:
+        templates = templates.filter(Q(sectors__isnull=True) | Q(sectors__in=company.sectors.all()))
     templates = (
-        ProcedureTemplate.objects.filter(
-            active=True,
-            state=ProcedureTemplate.State.PUBLISHED,
-        )
-        .filter(Q(sectors__isnull=True) | Q(sectors__in=company.sectors.all()))
-        .select_related("regulation", "regulator")
+        templates.select_related("regulation", "regulator")
         .prefetch_related("translations", "regulation__translations", "regulator__translations")
         .distinct()
     )
@@ -261,14 +300,47 @@ def procedure_regulations(company: Company) -> list[tuple[str, list[ProcedureTem
     return sorted(grouped.values(), key=lambda entry: entry[0].casefold())
 
 
-def operator_company(request: HttpRequest) -> tuple[User, Company]:
+def applicant_user(request: HttpRequest) -> User:
     user = request.user
-    if not isinstance(user, User) or not user.is_operator() or "selfregistration" not in user.get_module_permissions():
+    if (
+        not isinstance(user, User)
+        or not (user.is_operator() or user.in_group("IncidentUser"))
+        or "selfregistration" not in user.get_module_permissions()
+    ):
         raise Http404
+    return user
+
+
+def chosen_company(request: HttpRequest, user: User) -> tuple[bool, Company | None]:
+    """Return whether the applicant has confirmed who they act for, and the company if it is a linked one."""
+    if not user.is_operator():
+        return True, None
+    if COMPANY_CHOICE_SESSION_KEY not in request.session:
+        return False, None
+    chosen = request.session[COMPANY_CHOICE_SESSION_KEY]
+    if chosen is None:
+        return True, None
     company = get_active_company_from_session(request)
-    if company is None:
+    # Switching the active company invalidates the earlier confirmation.
+    return company is not None and company.pk == chosen, company
+
+
+def applicant(request: HttpRequest) -> tuple[User, Company | None]:
+    user = applicant_user(request)
+    confirmed, company = chosen_company(request, user)
+    if not confirmed:
         raise Http404
     return user, company
+
+
+def applicant_answers(user: User, company: Company | None) -> QuerySet[ProcedureTemplateAnswer]:
+    if company is not None:
+        return ProcedureTemplateAnswer.objects.filter(company=company)
+    return ProcedureTemplateAnswer.objects.filter(company__isnull=True, created_by=user)
+
+
+def creation_salt(request: HttpRequest, company: Company | None) -> str:
+    return f"selfregistration.create.{company.pk if company else 'none'}.{request.session.session_key}"
 
 
 @login_required
@@ -276,9 +348,9 @@ def operator_company(request: HttpRequest) -> tuple[User, Company]:
 @require_http_methods(["GET", "HEAD", "POST"])
 @never_cache
 def new_procedure(request: HttpRequest) -> HttpResponse:
-    user, company = operator_company(request)
+    user, company = applicant(request)
     regulations = procedure_regulations(company)
-    salt = f"selfregistration.create.{company.pk}.{request.session.session_key}"
+    salt = creation_salt(request, company)
     selected_regulation = request.POST.get("regulation", "")
     selected_procedure = request.POST.get("procedure", "")
     error = ""
@@ -309,7 +381,7 @@ def new_procedure(request: HttpRequest) -> HttpResponse:
                         "procedure_template": selected,
                         "created_by": user,
                         "creator_name": (user.get_full_name() or user.email)[:255],
-                        "company_name": company.name,
+                        "company_name": company.name if company else "",
                     },
                 )
                 return redirect("selfregistration_procedure", public_id=answer.public_id)
@@ -332,11 +404,12 @@ def new_procedure(request: HttpRequest) -> HttpResponse:
 @require_POST
 @never_cache
 def new_version(request: HttpRequest, public_id: UUID) -> HttpResponse:
-    user, company = operator_company(request)
-    source = get_object_or_404(ProcedureTemplateAnswer, public_id=public_id, company=company)
+    user, company = applicant(request)
+    scope = applicant_answers(user, company)
+    source = get_object_or_404(scope, public_id=public_id)
     with transaction.atomic():
         source.lock_group()
-        group = ProcedureTemplateAnswer.objects.filter(company=company, reference_group=source.reference_group)
+        group = scope.filter(reference_group=source.reference_group)
         draft = group.filter(status=ProcedureTemplateAnswer.Status.UNSUBMITTED).first()
         if draft is None:
             latest = group.order_by(*SUBMISSION_ORDER).first()
@@ -348,7 +421,7 @@ def new_version(request: HttpRequest, public_id: UUID) -> HttpResponse:
                 company=company,
                 created_by=user,
                 creator_name=(user.get_full_name() or user.email)[:255],
-                company_name=company.name,
+                company_name=company.name if company else "",
             )
     return redirect("selfregistration_procedure", public_id=draft.public_id)
 
@@ -358,8 +431,7 @@ def new_version(request: HttpRequest, public_id: UUID) -> HttpResponse:
 @require_POST
 @never_cache
 def delete_procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
-    _, company = operator_company(request)
-    answer = get_object_or_404(ProcedureTemplateAnswer, public_id=public_id, company=company)
+    answer = get_object_or_404(applicant_answers(*applicant(request)), public_id=public_id)
     with transaction.atomic():
         try:
             answer.lock_group()
@@ -380,8 +452,7 @@ def visible_procedure_versions(request: HttpRequest) -> tuple[QuerySet[Procedure
     user = request.user
     if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
         return regulator_submissions(user), "selfregistration_regulator_dashboard"
-    _, company = operator_company(request)
-    return ProcedureTemplateAnswer.objects.filter(company=company), "selfregistration"
+    return applicant_answers(*applicant(request)), "selfregistration"
 
 
 @login_required
@@ -520,11 +591,11 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
     user = request.user
     if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
         return review_procedure(request, user, public_id)
-    user, company = operator_company(request)
+    user, company = applicant(request)
+    scope = applicant_answers(user, company)
     answer = get_object_or_404(
-        ProcedureTemplateAnswer.objects.select_related("procedure_template__regulation", "procedure_template__regulator"),
+        scope.select_related("procedure_template__regulation", "procedure_template__regulator"),
         public_id=public_id,
-        company=company,
     )
     if answer.status != ProcedureTemplateAnswer.Status.UNSUBMITTED:
         return redirect("selfregistration")
@@ -627,9 +698,7 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
                         with transaction.atomic():
                             # Serialize review, submission and version creation for the same procedure.
                             answer.lock_group()
-                            submitted = ProcedureTemplateAnswer.objects.filter(
-                                pk=answer.pk, company=company, status=ProcedureTemplateAnswer.Status.UNSUBMITTED
-                            ).update(
+                            submitted = scope.filter(pk=answer.pk, status=ProcedureTemplateAnswer.Status.UNSUBMITTED).update(
                                 status=ProcedureTemplateAnswer.Status.UNDER_REVIEW,
                                 submission_date=submitted_at,
                                 last_update=submitted_at,
@@ -644,7 +713,7 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
                                             payload=payload,
                                             created_by=user,
                                             creator_name=creator_name,
-                                            company_name=company.name,
+                                            company_name=company.name if company else "",
                                         )
                                         for page_form in validated_forms
                                         for placement_id, payload in page_form.response_payloads().items()
@@ -675,8 +744,8 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
                 [
                     (_("Regulation"), str(template.regulation)),
                     (_("Procedure"), procedure_label),
-                    (_("Entity name"), company.name),
-                    (_("Registered address"), company.address or ""),
+                    (_("Entity name"), company.name if company else ""),
+                    (_("Registered address"), (company.address or "") if company else ""),
                 ],
             ),
             *summary,

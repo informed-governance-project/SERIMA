@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("", views.index, name="selfregistration"),
+    path("confirm-company/", views.confirm_company, name="selfregistration_confirm_company"),
     path("new-procedure/", views.new_procedure, name="selfregistration_new_procedure"),
     path("procedures/<uuid:public_id>/", views.procedure, name="selfregistration_procedure"),
     path("procedures/<uuid:public_id>/delete/", views.delete_procedure, name="selfregistration_delete_procedure"),

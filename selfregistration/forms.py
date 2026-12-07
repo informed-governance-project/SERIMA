@@ -24,6 +24,17 @@ from .models import (
 )
 
 
+class ConfirmCompanyForm(forms.Form):
+    CURRENT = "current"
+    OTHER = "other"
+
+    company_choice = forms.ChoiceField(
+        choices=[(CURRENT, _("Yes, continue for this company")), (OTHER, _("No, I want to access the module for another company"))],
+        widget=forms.RadioSelect,
+        initial=CURRENT,
+    )
+
+
 class ProcedureReviewForm(forms.Form):
     review_status = forms.ChoiceField(
         label=_("Review status"),

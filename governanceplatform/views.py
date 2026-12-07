@@ -20,6 +20,8 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from django_otp.decorators import otp_required
 
+from selfregistration.views import company_confirmation
+
 from .async_pdf import forget_pdf_task, get_pdf_task
 from .context_processors import newcomer_modules, user_modules
 from .decorators import check_user_is_correct
@@ -55,10 +57,11 @@ def index(request):
 @check_user_is_correct
 def user_home(request):
     modules = user_modules(request)["user_modules"]
-    # With a single module the choice page adds a click and nothing else.
-    if len(modules) == 1:
+    confirmation = company_confirmation(request)
+    # With a single module the choice page adds a click and nothing else, unless it must ask for the company first.
+    if len(modules) == 1 and not confirmation.get("sr_confirm_open"):
         return redirect(modules[0]["type"])
-    return render(request, "home/index.html", {"modules": modules})
+    return render(request, "home/index.html", {"modules": modules, **confirmation})
 
 
 @login_required
