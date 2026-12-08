@@ -428,9 +428,6 @@ def render_dashboard(
     if applicant:
         answers = answers.annotate(
             has_responses=Exists(ProcedureQuestionResponse.objects.filter(procedure_answer_id=OuterRef("public_id"))),
-            has_other_versions=Exists(
-                ProcedureTemplateAnswer.objects.filter(reference_group=OuterRef("reference_group")).exclude(pk=OuterRef("pk"))
-            ),
         )
 
     dashboard_options: dict[str, object]
@@ -636,12 +633,8 @@ def delete_procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
             answer.refresh_from_db(fields=["status"])
         except ProcedureTemplateAnswer.DoesNotExist:
             return redirect("selfregistration")
-        has_other_versions = ProcedureTemplateAnswer.objects.filter(reference_group=answer.reference_group).exclude(pk=answer.pk).exists()
-        if (
-            answer.status == ProcedureTemplateAnswer.Status.UNSUBMITTED
-            and not answer.question_responses.exists()
-            and not has_other_versions
-        ):
+        # Earlier versions are all submitted, so dropping an empty draft never loses anything the group relies on.
+        if answer.status == ProcedureTemplateAnswer.Status.UNSUBMITTED and not answer.question_responses.exists():
             answer.delete()
     return redirect("selfregistration")
 
