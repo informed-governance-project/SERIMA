@@ -2,7 +2,7 @@ The homepage
 ------------
 
 Before you log in, the homepage shows a card for each module that a new account can use, with
-**Go to request**: it opens the login form, then your homepage, or the module directly when it is the only one
+**Access module**: it opens the login form, then your homepage, or the module directly when it is the only one
 your account can use. **Login** and **Create account** sit in the header, at the top right.
 Which modules appear follows the platform administrator's settings (see :ref:`functionalities`).
 

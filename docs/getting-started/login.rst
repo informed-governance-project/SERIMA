@@ -4,12 +4,12 @@ Log in
 Open the login form
 ~~~~~~~~~~~~~~~~~~~
 
-On the homepage, use the **Login** button in the top right corner, or **Go to request** on a module's card.
+On the homepage, use the **Login** button in the top right corner, or **Access module** on a module's card.
 Once you are logged in, the homepage shows the modules your account can use, or opens the module directly
 when it is the only one.
 
 .. figure:: /_static/images/getting-started/login-01.png
-   :alt: Homepage with the Login button and the Go to request button of a module highlighted
+   :alt: Homepage with the Login button and the Access module button of a module highlighted
    :target: ../_static/images/getting-started/login-01.png
 
 Enter your credentials
