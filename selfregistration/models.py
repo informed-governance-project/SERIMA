@@ -466,3 +466,83 @@ class ProcedureTemplateConditionalQuestion(models.Model):
             models.UniqueConstraint(fields=["trigger_question", "trigger_choice"], name="sr_one_conditional_target_per_answer"),
             models.CheckConstraint(condition=~models.Q(trigger_question=models.F("target")), name="sr_conditional_distinct_placements"),
         ]
+
+
+class RegisterConfiguration(ProcedureTemplate):
+    """Exposes a template's register columns in the admin, editable whatever the template's state."""
+
+    class Meta:
+        proxy = True
+        verbose_name = _("register configuration")
+        verbose_name_plural = _("register configurations")
+
+
+class RegisterColumn(TranslatableModel):
+    """A column of a template's register, filled from the answer to one question of that template."""
+
+    reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    procedure_template = models.ForeignKey(
+        ProcedureTemplate, on_delete=models.CASCADE, related_name="register_columns", verbose_name=_("Procedure")
+    )
+    placement = models.ForeignKey(
+        ProcedureTemplateQuestionPlacement, on_delete=models.CASCADE, related_name="+", verbose_name=_("Question")
+    )
+    position = models.PositiveIntegerField()
+    translations = TranslatedFields(
+        label=models.CharField(max_length=255, blank=True, help_text=_("Leave empty to use the question's label.")),
+    )
+
+    def __str__(self) -> str:
+        return self.safe_translation_getter("label", any_language=True) or str(self.placement)
+
+    def clean(self) -> None:
+        super().clean()
+        placement = getattr(self, "placement", None)
+        if placement is None or not self.procedure_template_id:
+            return
+        if not placement.question_id or placement.parent_group_id:
+            raise ValidationError({"placement": _("Select a question placed directly on a page, not a group or a question in a group.")})
+        if placement.page.template_version_id != self.procedure_template_id:
+            raise ValidationError({"placement": _("Select a question of this procedure.")})
+
+    class Meta:
+        verbose_name = _("register column")
+        verbose_name_plural = _("register columns")
+        ordering = ["position", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["procedure_template", "position"], name="sr_register_column_position", deferrable=models.Deferrable.DEFERRED
+            ),
+            models.UniqueConstraint(fields=["procedure_template", "placement"], name="sr_register_column_placement"),
+        ]
+
+
+class RegisterEntry(models.Model):
+    """An entity in the register: the procedure version a regulator saved to it."""
+
+    reference_group = models.UUIDField(unique=True, editable=False)
+    answer = models.ForeignKey(ProcedureTemplateAnswer, on_delete=models.PROTECT, related_name="register_entries")
+    first_registered_at = models.DateTimeField(verbose_name=_("Creation date"))
+    registered_at = models.DateTimeField(verbose_name=_("Last update"))
+    registered_by = models.ForeignKey("governanceplatform.User", on_delete=models.SET_NULL, null=True, related_name="+")
+    registered_by_name = models.CharField(max_length=255)
+
+    class Meta:
+        verbose_name = _("register entry")
+        verbose_name_plural = _("register entries")
+
+
+class RegisterValue(models.Model):
+    """One register field of an entity, as submitted and as the regulator saved it."""
+
+    entry = models.ForeignKey(RegisterEntry, on_delete=models.CASCADE, related_name="values")
+    column = models.ForeignKey(RegisterColumn, on_delete=models.CASCADE, related_name="values")
+    submitted_value = models.TextField(blank=True)
+    value = models.TextField(blank=True)
+    # Set only while the saved value differs from the submitted one.
+    edited_by = models.ForeignKey("governanceplatform.User", on_delete=models.SET_NULL, null=True, related_name="+")
+    edited_by_name = models.CharField(max_length=255, blank=True)
+    edited_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["entry", "column"], name="sr_register_value_per_column")]

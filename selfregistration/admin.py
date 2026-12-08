@@ -35,6 +35,8 @@ from .models import (
     ProcedureTemplateQuestion,
     ProcedureTemplateQuestionGroup,
     ProcedureTemplateQuestionPlacement,
+    RegisterColumn,
+    RegisterConfiguration,
 )
 
 if TYPE_CHECKING:
@@ -404,6 +406,52 @@ class ProcedureTemplateAdmin(ProcedureConfigurationAdmin[ProcedureTemplate], Cus
             if hasattr(inline.formset, "new_objects")
         ]
         return super().construct_change_message(request, form, [*formsets, *nested_formsets], add)
+
+
+class RegisterColumnInline(CustomTranslatableTabularInline):
+    """Choose the questions whose answers fill the register, and the column order."""
+
+    model = RegisterColumn
+    fields = ("position", "placement", "label")
+    extra = 0
+
+    def formfield_for_foreignkey(self, db_field: ForeignKey, request: HttpRequest, **kwargs):
+        if db_field.name == "placement":
+            kwargs["queryset"] = ProcedureTemplateQuestionPlacement.objects.filter(
+                page__template_version=getattr(request, "_sr_register_template", None), question__isnull=False
+            ).select_related("page__category", "question")
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if db_field.name == "placement" and field:
+            field.label_from_instance = lambda placement: f"{placement.page.category} / {placement.question}"
+        return field
+
+
+@admin.register(RegisterConfiguration, site=admin_site)
+class RegisterConfigurationAdmin(ProcedureConfigurationAdmin[RegisterConfiguration], CustomTranslatableAdmin):
+    """Configure a template's register columns, also once the template is published."""
+
+    regulator_field = "regulator_id"
+    fields = ("name", "regulator", "regulation", "state")
+    fixed_fields = fields
+    list_display = ("name", "regulator", "regulation", "state", "last_update")
+    list_select_related = ("regulator", "regulation")
+    list_filter = ("state",)
+    search_fields = ("translations__name", "reference")
+    inlines = [RegisterColumnInline]
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: RegisterConfiguration | None = None) -> bool:
+        return False
+
+    def get_inline_instances(self, request: HttpRequest, obj: RegisterConfiguration | None = None) -> list[InlineModelAdmin]:
+        request._sr_register_template = obj  # type: ignore[attr-defined]
+        return super().get_inline_instances(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        # Saving the template would move its last update, which identifies the edition; only the columns change here.
+        pass
 
 
 @admin.register(ProcedureTemplatePage, site=admin_site)

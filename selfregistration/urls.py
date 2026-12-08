@@ -11,5 +11,8 @@ urlpatterns = [
     path("procedures/<uuid:public_id>/new-version/", views.new_version, name="selfregistration_new_version"),
     path("procedures/<uuid:public_id>/versions/", views.procedure_versions, name="selfregistration_versions"),
     path("procedures/<uuid:public_id>/snapshot/", views.procedure_snapshot, name="selfregistration_snapshot"),
-    path("regulator/register-data/", views.register_data, name="selfregistration_register_data"),
+    path("procedures/<uuid:public_id>/register/", views.save_register, name="selfregistration_save_register"),
+    path("export/", views.dashboard_export, name="selfregistration_export"),
+    path("register-data/", views.register_data, name="selfregistration_register_data"),
+    path("register-data/export/", views.register_export, name="selfregistration_register_export"),
 ]

@@ -82,6 +82,8 @@ GROUP_PERMISSIONS = {
         "proceduretemplatechoice": ["view", "add", "change", "delete"],
         "proceduretemplatequestionplacement": ["view", "add", "change", "delete"],
         "proceduretemplateconditionalquestion": ["view", "add", "change", "delete"],
+        "registerconfiguration": ["view", "change"],
+        "registercolumn": ["view", "add", "change", "delete"],
     },
     "RegulatorUser": {
         "user": ["add", "view"],

@@ -16,6 +16,7 @@ from phonenumber_field.formfields import PhoneNumberField
 
 from governanceplatform.forms import FreeTextField
 from governanceplatform.helpers import sanitize_html
+from incidents.forms import DropdownCheckboxSelectMultiple
 from incidents.globals import REGIONAL_AREA
 
 from .models import (
@@ -25,6 +26,9 @@ from .models import (
     ProcedureTemplateQuestion,
     ProcedureTemplateQuestionPlacement,
 )
+
+if TYPE_CHECKING:
+    from .register import PopulationRow
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -72,6 +76,52 @@ class ProcedureReviewForm(forms.Form):
 
     def clean_review_comment(self) -> str:
         return sanitize_html(self.cleaned_data["review_comment"])
+
+
+EXPORT_FORMATS = [("xlsx", "Excel (.xlsx)"), ("csv", "CSV (.csv)")]
+
+
+# Regulators never see a procedure the operator has not submitted.
+EXPORT_STATUSES = [choice for choice in ProcedureTemplateAnswer.Status.choices if choice[0] != ProcedureTemplateAnswer.Status.UNSUBMITTED]
+
+
+class DashboardExportForm(forms.Form):
+    regulation = forms.ChoiceField(label=_("Regulation"))
+    statuses = forms.MultipleChoiceField(
+        choices=EXPORT_STATUSES,
+        initial=[status for status, _label in EXPORT_STATUSES],
+        widget=DropdownCheckboxSelectMultiple(),
+        label=_("Status"),
+    )
+    file_format = forms.ChoiceField(choices=EXPORT_FORMATS, initial="xlsx", label=_("File format"))
+
+    def __init__(self, *args: Any, regulations: list[tuple[str, str]], **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        cast("forms.ChoiceField", self.fields["regulation"]).choices = regulations
+
+
+class RegisterExportForm(forms.Form):
+    register = forms.ChoiceField(label=_("Register"))
+    version = forms.ChoiceField(label=_("Form version"))
+    file_format = forms.ChoiceField(choices=EXPORT_FORMATS, initial="xlsx", label=_("File format"))
+
+    def __init__(self, *args: Any, registers: list[tuple[str, str, list[tuple[str, str]]]], **kwargs: Any) -> None:
+        """`registers` holds each register's key and label, and its versions' references and labels."""
+        super().__init__(*args, **kwargs)
+        self.versions = {key: versions for key, _label, versions in registers}
+        cast("forms.ChoiceField", self.fields["register"]).choices = [(key, label) for key, label, _versions in registers]
+        selected = self.data.get("register") or self.initial.get("register") or next(iter(self.versions), "")
+        # Only the chosen register's versions are valid, so a version of another register is refused.
+        cast("forms.ChoiceField", self.fields["version"]).choices = self.versions.get(selected, [])
+
+
+class RegisterPopulationForm(forms.Form):
+    """The values a regulator saves to the register, one per register column, prefilled from the submission."""
+
+    def __init__(self, rows: list[PopulationRow], data: QueryDict | None = None):
+        super().__init__(data)
+        for row in rows:
+            self.fields[row.name] = forms.CharField(label=str(row.column), initial=row.value, required=False, max_length=4000)
 
 
 @dataclass

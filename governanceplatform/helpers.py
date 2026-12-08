@@ -7,7 +7,7 @@ import secrets
 import zipfile
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, BinaryIO, cast
 from uuid import UUID
 
 import bleach
@@ -29,6 +29,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.html import format_html
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.module_loading import import_string
 from django.utils.translation import gettext_lazy as _
 from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
@@ -654,7 +655,7 @@ def fit_excel_cell(value: object) -> object:
     return value
 
 
-def write_tables_xlsx(file_path: str, tables: list[tuple[str, list[list]]]) -> None:
+def write_tables_xlsx(file_path: str | BinaryIO, tables: list[tuple[str, list[list]]]) -> None:
     """Write each (title, rows) table on a sheet of its own."""
     workbook = Workbook()
     workbook.remove(workbook.active)
@@ -698,6 +699,12 @@ def preference_key(page: str, aspect: str) -> str:
     return f"{page}.{aspect}"
 
 
+def list_columns(user: User, page: str) -> tuple[str, ...]:
+    """The columns a list page can show the user."""
+    columns = LIST_PREFERENCE_PAGES[page].get("columns", ())
+    return tuple(import_string(columns)(user)) if isinstance(columns, str) else columns
+
+
 def get_preferences(user: User, page: str) -> dict[str, Any]:
     """Return every aspect of a list page, stored or default, in a single query."""
     config = LIST_PREFERENCE_PAGES[page]
@@ -705,7 +712,7 @@ def get_preferences(user: User, page: str) -> dict[str, Any]:
     stored = {keys[key]: value for key, value in UserPreference.objects.filter(user=user, key__in=keys).values_list("key", "value")}
 
     hidden_columns = config.get("hidden_columns", ())
-    columns = {column: column not in hidden_columns for column in config.get("columns", ())}
+    columns = {column: column not in hidden_columns for column in list_columns(user, page)}
     # Merged over the defaults so a column added after the user saved their choice still appears.
     columns.update({column: visible for column, visible in stored.get("columns", {}).items() if column in columns})
 
@@ -725,21 +732,25 @@ def delete_preference(user: User, page: str, aspect: str) -> None:
     UserPreference.objects.filter(user=user, key=preference_key(page, aspect)).delete()
 
 
-def clean_client_preference(page: str, aspect: str, value: Any) -> bool | dict[str, bool]:
-    """Validate a columns or legend value sent by the browser; raise ValidationError otherwise."""
+def clean_client_preference(user: User, page: str, aspect: str, value: Any) -> bool | dict[str, bool]:
+    """Validate a columns or legend value sent by the browser; raise ValidationError otherwise.
+
+    A columns value is merged into the stored choice: a page showing only some of its columns at once, as
+    the register shows one form version's, sends only those."""
     if aspect == "legend":
         if not isinstance(value, bool):
             raise ValidationError(_("Invalid legend state."))
         return value
 
-    columns = LIST_PREFERENCE_PAGES[page].get("columns", ())
+    columns = list_columns(user, page)
     if (
         not isinstance(value, dict)
         or not value
         or any(column not in columns or not isinstance(visible, bool) for column, visible in value.items())
     ):
         raise ValidationError(_("Invalid choice of columns."))
-    return value
+    stored = UserPreference.objects.filter(user=user, key=preference_key(page, aspect)).values_list("value", flat=True).first()
+    return {**(stored or {}), **value}
 
 
 def list_session_key(page: str) -> str:

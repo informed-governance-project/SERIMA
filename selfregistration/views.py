@@ -1,9 +1,11 @@
+import io
 from collections import Counter
 from functools import partial
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, TypedDict, TypeGuard
 from uuid import UUID, uuid4
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.paginator import Paginator
@@ -13,7 +15,9 @@ from django.db.models.functions import Coalesce
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import formats, timezone
+from django.utils.http import content_disposition_header
+from django.utils.text import slugify
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
@@ -23,17 +27,28 @@ from governanceplatform.globals import PER_PAGE_CHOICES
 from governanceplatform.helpers import (
     bind_applicable_filters,
     default_sort_key,
+    format_export_datetime,
     get_active_company_from_session,
     list_session_key,
     sort_queryset_by_field,
     update_list_params,
+    write_export_csv,
+    write_tables_xlsx,
 )
-from governanceplatform.models import Company, RegulatorUser, User
+from governanceplatform.models import Company, Regulation, RegulatorUser, User
 
 from .dashboard import ALLOWED_SORT_FIELDS, STATUS_APPEARANCES, STATUS_GROUPS, STATUS_LEGEND
-from .filters import ProcedureAnswerFilter
-from .forms import ConfirmCompanyForm, ProcedurePageForm, ProcedureReviewForm
-from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer
+from .filters import ProcedureAnswerFilter, RegisterEntryFilter
+from .forms import (
+    ConfirmCompanyForm,
+    DashboardExportForm,
+    ProcedurePageForm,
+    ProcedureReviewForm,
+    RegisterExportForm,
+    RegisterPopulationForm,
+)
+from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer, RegisterEntry, RegisterValue
+from .register import DATE_COLUMNS, population_rows, register_entries, register_rows, register_templates, save_to_register, template_columns
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -46,6 +61,10 @@ SUBMISSION_ORDER = (F("submission_date").desc(nulls_last=True), "-creation_date"
 COMPANY_CHOICE_SESSION_KEY = "selfregistration_company"
 # Opens the homepage dialog, for an operator who reached the module without confirming the company.
 CONFIRM_COMPANY_PARAMETER = "confirm-selfregistration"
+# The register's list preferences page, and the session key of its selected form version.
+REGISTER_PAGE = "selfregistration_register"
+REGISTER_SESSION_KEY = "selfregistration_register_template"
+XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 class ProcedureDraft(TypedDict):
@@ -54,6 +73,16 @@ class ProcedureDraft(TypedDict):
     answers: dict[str, dict[str, list[str]]]
     counts: dict[str, dict[str, int]]
     occurrences: dict[str, dict[str, list[str]]]
+
+
+def is_sr_reviewer(user: object) -> TypeGuard[User]:
+    """Regulator administrators review procedures and save them to the register."""
+    return isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions()
+
+
+def is_sr_regulator(user: object) -> TypeGuard[User]:
+    """Every regulator user with the module reads the register."""
+    return isinstance(user, User) and user.is_regulator() and "selfregistration" in user.get_module_permissions()
 
 
 def regulator_submissions(user: User) -> QuerySet[ProcedureTemplateAnswer]:
@@ -71,9 +100,11 @@ def regulator_submissions(user: User) -> QuerySet[ProcedureTemplateAnswer]:
 @never_cache
 def index(request: HttpRequest) -> HttpResponse:
     user = request.user
-    if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
+    if is_sr_reviewer(user):
         # Pick the latest version visible to the regulator, even if an operator is working on a newer draft.
         return render_dashboard(request, regulator_submissions(user), "regulator/sr_dashboard.html")
+    if is_sr_regulator(user):
+        return redirect("selfregistration_register_data")
     user = applicant_user(request)
     confirmed, company = chosen_company(request, user)
     if not confirmed:
@@ -115,11 +146,235 @@ def company_confirmation(request: HttpRequest) -> dict[str, object]:
 @login_required
 @check_user_is_correct
 @require_safe
+@never_cache
 def register_data(request: HttpRequest) -> HttpResponse:
     user = request.user
-    if not isinstance(user, User) or not user.in_group("RegulatorAdmin") or "selfregistration" not in user.get_module_permissions():
+    if not is_sr_regulator(user):
         raise Http404
-    return render(request, "selfregistration/register_data.html")
+    groups, default = register_versions(user)
+    by_reference = {str(edition.reference): edition for _label, editions in groups for edition in editions}
+    if "template" in request.GET and request.GET["template"] not in by_reference:
+        raise Http404
+
+    previous = request.session.get(REGISTER_SESSION_KEY, "")
+    template = by_reference.get(request.GET.get("template", "")) or by_reference.get(previous) or default
+    # One select picks the register: its regulation, as an option group, then its form version.
+    register_groups = [(label, [(str(edition.reference), edition_label(edition)) for edition in editions]) for label, editions in groups]
+    context: dict[str, object] = {"register_groups": register_groups, "template": template}
+    if template is None:
+        return render(request, "selfregistration/register_data.html", context)
+
+    request.session[REGISTER_SESSION_KEY] = str(template.reference)
+    if previous and previous != str(template.reference):
+        # The page number belongs to the other form version's register.
+        list_params = request.session.get(list_session_key(REGISTER_PAGE), {})
+        request.session[list_session_key(REGISTER_PAGE)] = {key: value for key, value in list_params.items() if key != "page"}
+
+    columns = template_columns(template)
+    sort_fields = {key: {"field": key, "type": "datetime"} for key in DATE_COLUMNS} | {
+        str(column.reference): {"field": "register_sort", "type": "string"} for column in columns
+    }
+    list_preferences = update_list_params(request, REGISTER_PAGE, RegisterEntryFilter, sort_fields)
+    if isinstance(list_preferences, HttpResponseRedirect):
+        return list_preferences
+    entry_filter, filter_params = bind_applicable_filters(
+        partial(RegisterEntryFilter, queryset=register_entries(template)), list_preferences.filters
+    )
+    sort_field = list_preferences.sort["sort_field"]
+    sort_direction = list_preferences.sort["sort_direction"]
+    entries = entry_filter.qs
+    if sort_column := next((column for column in columns if str(column.reference) == sort_field), None):
+        entries = entries.alias(
+            register_sort=Subquery(RegisterValue.objects.filter(entry=OuterRef("pk"), column=sort_column).values("value")[:1])
+        )
+    entries = sort_queryset_by_field(entries, sort_field, sort_direction, default_sort_key(REGISTER_PAGE), sort_fields)
+    page = Paginator(entries, list_preferences.per_page).get_page(filter_params.get("page"))
+    visible = list_preferences.columns
+    table_columns = [(str(column.reference), str(column), visible.get(str(column.reference), True)) for column in columns]
+    context |= {
+        "register_label": f"{next(label for label, editions in groups if template in editions)} — {edition_label(template)}",
+        "columns": columns,
+        "table_columns": table_columns,
+        "visible_columns": visible,
+        "entries": page,
+        "rows": [
+            (row.entry, [(key, shown, value) for (key, _label, shown), value in zip(table_columns, row.cells, strict=True)])
+            for row in register_rows(list(page), columns)
+        ],
+        "filter": entry_filter,
+        "is_filtered": any(key not in ("page", "per_page") for key in filter_params),
+        "sort_field": sort_field,
+        "sort_direction": sort_direction,
+        "default_sort_field": default_sort_key(REGISTER_PAGE),
+        "per_page_choices": PER_PAGE_CHOICES,
+    }
+    return render(request, "selfregistration/register_data.html", context)
+
+
+def register_versions(user: User) -> tuple[list[tuple[str, list[ProcedureTemplate]]], ProcedureTemplate | None]:
+    """The registers the regulator user may read, labelled and sorted by label, each with its form versions newest first,
+    and the register opened by default: the published version of the most recently published one."""
+    templates = list(
+        register_templates(user)
+        .select_related("regulation", "regulator")
+        .prefetch_related("translations", "regulation__translations", "regulator__translations")
+        .order_by(F("published_at").desc(nulls_last=True), "-pk")
+    )
+    # Each regulator and regulation has its own register, split by template edition.
+    versions: dict[tuple[int, int], list[ProcedureTemplate]] = {}
+    for candidate in templates:
+        versions.setdefault(register_scope(candidate), []).append(candidate)
+    several_regulators = len({regulator for regulator, _regulation in versions}) > 1
+    groups = sorted(
+        (
+            (f"{editions[0].regulation} — {editions[0].regulator}" if several_regulators else str(editions[0].regulation), editions)
+            for editions in versions.values()
+        ),
+        key=lambda group: group[0].casefold(),
+    )
+    first = next(iter(versions.values()), [])
+    default = next((item for item in first if item.state == ProcedureTemplate.State.PUBLISHED), next(iter(first), None))
+    return groups, default
+
+
+@login_required
+@check_user_is_correct
+@require_http_methods(["GET", "POST"])
+@never_cache
+def register_export(request: HttpRequest) -> HttpResponse:
+    user = request.user
+    if not is_sr_regulator(user):
+        raise Http404
+    groups, default = register_versions(user)
+    by_reference = {str(edition.reference): edition for _label, editions in groups for edition in editions}
+    registers = [
+        (str(index), label, [(str(edition.reference), edition_label(edition)) for edition in editions])
+        for index, (label, editions) in enumerate(groups)
+    ]
+    form = RegisterExportForm(request.POST or None, registers=registers)
+    title = _("Export register data")
+    if request.method == "POST":
+        if not form.is_valid():
+            return render(request, "modals/sr_export.html", {"form": form, "registers": registers, "title": title}, status=400)
+        return register_export_file(by_reference[form.cleaned_data["version"]], form.cleaned_data["file_format"])
+    # The modal opens on the register the user last looked at.
+    current = request.session.get(REGISTER_SESSION_KEY) or (str(default.reference) if default else "")
+    for key, _label, versions in registers:
+        if any(reference == current for reference, _version in versions):
+            form = RegisterExportForm(initial={"register": key, "version": current}, registers=registers)
+    return render(request, "modals/sr_export.html", {"form": form, "registers": registers, "title": title})
+
+
+def register_export_file(template: ProcedureTemplate, file_format: str) -> HttpResponse:
+    columns = template_columns(template)
+    table: list[list[str]] = [
+        [_("Last update"), _("Creation date"), *(str(column) for column in columns)],
+        *(
+            [format_export_datetime(row.entry.registered_at), format_export_datetime(row.entry.first_registered_at), *row.cells]
+            for row in register_rows(list(register_entries(template)), columns)
+        ),
+    ]
+    return export_response("SR_register", str(template.regulation), table, file_format)
+
+
+@login_required
+@check_user_is_correct
+@require_http_methods(["GET", "POST"])
+@never_cache
+def dashboard_export(request: HttpRequest) -> HttpResponse:
+    user = request.user
+    if not is_sr_reviewer(user):
+        raise Http404
+    submissions = regulator_submissions(user)
+    regulations = sorted(
+        Regulation.objects.filter(pk__in=submissions.values("procedure_template__regulation")).prefetch_related("translations"),
+        key=lambda regulation: str(regulation).casefold(),
+    )
+    choices = [(str(index), str(regulation)) for index, regulation in enumerate(regulations)]
+    form = DashboardExportForm(request.POST or None, regulations=choices)
+    title = _("Export procedures")
+    if request.method == "GET" or not form.is_valid():
+        status = 400 if request.method == "POST" else 200
+        return render(request, "modals/sr_export.html", {"form": form, "title": title}, status=status)
+    regulation = regulations[int(form.cleaned_data["regulation"])]
+    # One row per procedure: its latest submitted version, as on the dashboard.
+    latest_version = submissions.filter(reference_group=OuterRef("reference_group")).order_by(*SUBMISSION_ORDER).values("pk")[:1]
+    answers = (
+        submissions.filter(pk=Subquery(latest_version), procedure_template__regulation=regulation, status__in=form.cleaned_data["statuses"])
+        .select_related("company")
+        .order_by(*SUBMISSION_ORDER)
+    )
+    table: list[list[str]] = [
+        [_("Status"), _("Creation date"), _("Operator"), _("Regulation"), _("Reference")],
+        *(
+            [
+                answer.get_status_display(),
+                format_export_datetime(answer.creation_date),
+                answer.company_name or (answer.company.name if answer.company else ""),
+                str(regulation),
+                answer.reference,
+            ]
+            for answer in answers
+        ),
+    ]
+    return export_response("SR_procedures", str(regulation), table, form.cleaned_data["file_format"])
+
+
+def export_response(prefix: str, title: str, table: list[list[str]], file_format: str) -> HttpResponse:
+    """The table as a downloaded CSV file, or Excel workbook whose sheet is named after `title`."""
+    filename = f"{prefix}_{slugify(title)}_{timezone.localtime().strftime('%Y%m%d-%H%M')}.{file_format}"
+    if file_format == "csv":
+        response = HttpResponse(write_export_csv(table), content_type="text/csv; charset=utf-8")
+    else:
+        workbook = io.BytesIO()
+        write_tables_xlsx(workbook, [(title, table)])
+        response = HttpResponse(workbook.getvalue(), content_type=XLSX_CONTENT_TYPE)
+    response["Content-Disposition"] = content_disposition_header(as_attachment=True, filename=filename)
+    return response
+
+
+def register_scope(template: ProcedureTemplate) -> tuple[int, int]:
+    return template.regulator_id, template.regulation_id
+
+
+def edition_label(template: ProcedureTemplate) -> str:
+    published = formats.date_format(timezone.localtime(template.published_at), "SHORT_DATE_FORMAT") if template.published_at else ""
+    if template.state == ProcedureTemplate.State.PUBLISHED:
+        return _("Current version (%(date)s)") % {"date": published}
+    return _("Archived version (%(date)s)") % {"date": published}
+
+
+def registrable_version(user: User, answer: ProcedureTemplateAnswer) -> bool:
+    """Only the latest version of a procedure, once passed, can be saved to the register."""
+    if answer.status != ProcedureTemplateAnswer.Status.PASSED:
+        return False
+    latest = regulator_submissions(user).filter(reference_group=answer.reference_group).order_by(*SUBMISSION_ORDER).first()
+    return latest is not None and latest.pk == answer.pk
+
+
+@login_required
+@check_user_is_correct
+@require_POST
+@never_cache
+def save_register(request: HttpRequest, public_id: UUID) -> HttpResponse:
+    user = request.user
+    if not is_sr_reviewer(user):
+        raise Http404
+    answer = get_object_or_404(regulator_submissions(user).select_related("procedure_template"), public_id=public_id)
+    with transaction.atomic():
+        answer.lock_group()
+        answer.refresh_from_db(fields=["status"])
+        entry = RegisterEntry.objects.filter(reference_group=answer.reference_group).prefetch_related("values").first()
+        # A version is saved once; the next passed version replaces it in the register.
+        if not registrable_version(user, answer) or (entry is not None and entry.answer_id == answer.pk):
+            raise Http404
+        rows = population_rows(answer, entry)
+        form = RegisterPopulationForm(rows, request.POST)
+        if not form.is_valid():
+            return render_procedure_review(request, answer, register_form=form)
+        save_to_register(answer, rows, form.cleaned_data, user)
+    messages.success(request, _("The procedure was saved to the register."))
+    return redirect(f"{reverse('selfregistration_snapshot', args=[answer.public_id])}?step=confirmation")
 
 
 def render_dashboard(
@@ -208,6 +463,7 @@ def render_dashboard(
             "sort_direction": sort_direction,
             "default_sort_field": default_sort_key("selfregistration"),
             "per_page_choices": PER_PAGE_CHOICES,
+            "visible_columns": list_preferences.columns,
             "legend_columns": (STATUS_LEGEND[:3], STATUS_LEGEND[3:]),
             **dashboard_options,
         },
@@ -383,7 +639,7 @@ def delete_procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
 
 def visible_procedure_versions(request: HttpRequest) -> QuerySet[ProcedureTemplateAnswer]:
     user = request.user
-    if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
+    if is_sr_reviewer(user):
         return regulator_submissions(user)
     return applicant_answers(*applicant(request))
 
@@ -421,7 +677,10 @@ def procedure_snapshot(request: HttpRequest, public_id: UUID) -> HttpResponse:
 
 
 def render_procedure_review(
-    request: HttpRequest, answer: ProcedureTemplateAnswer, decision: ProcedureReviewForm | None = None
+    request: HttpRequest,
+    answer: ProcedureTemplateAnswer,
+    decision: ProcedureReviewForm | None = None,
+    register_form: RegisterPopulationForm | None = None,
 ) -> HttpResponse:
     template = answer.procedure_template
     pages = list(template.pages.select_related("category").prefetch_related("category__translations"))
@@ -432,9 +691,20 @@ def render_procedure_review(
     ]
     step_indexes = {key: index for index, (key, _) in enumerate(review_steps)}
     bound_decision = decision is not None and decision.is_bound
-    step_index = step_indexes.get("confirmation" if bound_decision else request.GET.get("step", ""), 0)
+    rejected = bound_decision or register_form is not None
+    step_index = step_indexes.get("confirmation" if rejected else request.GET.get("step", ""), 0)
     review_page = pages[step_index - 1] if 1 <= step_index <= len(pages) else None
     tone, icon = STATUS_APPEARANCES[answer.status]
+    register = None
+    user = request.user
+    if review_steps[step_index][0] == "confirmation" and decision is None and is_sr_reviewer(user) and registrable_version(user, answer):
+        entry = RegisterEntry.objects.filter(reference_group=answer.reference_group).prefetch_related("values").first()
+        if rows := population_rows(answer, entry):
+            form = register_form or RegisterPopulationForm(rows)
+            register = {
+                "rows": [(row, form[row.name]) for row in rows],
+                "saved": entry is not None and entry.answer_id == answer.pk,
+            }
     return render(
         request,
         "selfregistration/regulator_procedure.html",
@@ -451,8 +721,9 @@ def render_procedure_review(
             "decision": decision,
             "status_tone": tone,
             "status_icon": icon,
+            "register": register,
         },
-        status=400 if bound_decision else 200,
+        status=400 if rejected else 200,
     )
 
 
@@ -521,7 +792,7 @@ def review_procedure(request: HttpRequest, user: User, public_id: UUID) -> HttpR
 @never_cache
 def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
     user = request.user
-    if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
+    if is_sr_reviewer(user):
         return review_procedure(request, user, public_id)
     user, company = applicant(request)
     scope = applicant_answers(user, company)

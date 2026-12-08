@@ -2,13 +2,13 @@ from typing import TYPE_CHECKING
 
 import django_filters
 from django import forms
-from django.db.models import OuterRef, Q, QuerySet, Subquery
+from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from django.utils.translation import gettext_lazy as _
 
 from governanceplatform.models import Company, Sector
 from incidents.forms import DropdownCheckboxSelectMultiple
 
-from .models import ProcedureTemplate, ProcedureTemplateAnswer
+from .models import ProcedureTemplate, ProcedureTemplateAnswer, RegisterEntry, RegisterValue
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -104,3 +104,41 @@ class ProcedureAnswerFilter(django_filters.FilterSet):
         after = self.form.cleaned_data.get("submission_comparison") == "after"
         lookup = "last_submission__date__gt" if after else "last_submission__date__lt"
         return queryset.alias(last_submission=Subquery(latest_submission)).filter(**{lookup: value})
+
+
+class RegisterEntryFilter(django_filters.FilterSet):
+    search = django_filters.CharFilter(method="filter_search", label=_("Search"))
+    last_update_comparison = django_filters.ChoiceFilter(
+        choices=SUBMISSION_COMPARISONS, method="filter_comparison", label=_("Last update comparison"), empty_label=None
+    )
+    last_update = django_filters.DateFilter(
+        method="filter_last_update", label=_("Last update"), widget=forms.DateInput(attrs={"type": "date"})
+    )
+    creation_comparison = django_filters.ChoiceFilter(
+        choices=SUBMISSION_COMPARISONS, method="filter_comparison", label=_("Creation date comparison"), empty_label=None
+    )
+    creation_date = django_filters.DateFilter(
+        method="filter_creation_date", label=_("Creation date"), widget=forms.DateInput(attrs={"type": "date"})
+    )
+
+    class Meta:
+        model = RegisterEntry
+        fields: list[str] = []
+
+    def filter_search(self, queryset: QuerySet, name: str, value: str) -> QuerySet:
+        matching_value = RegisterValue.objects.filter(entry=OuterRef("pk"), value__icontains=value)
+        return queryset.filter(Exists(matching_value) | Q(answer__reference__icontains=value))
+
+    def filter_comparison(self, queryset: QuerySet, name: str, value: str) -> QuerySet:
+        # Only qualifies the date that follows it, which applies it.
+        return queryset
+
+    def filter_last_update(self, queryset: QuerySet, name: str, value: dt.date) -> QuerySet:
+        return self.compare(queryset, "registered_at", "last_update_comparison", value)
+
+    def filter_creation_date(self, queryset: QuerySet, name: str, value: dt.date) -> QuerySet:
+        return self.compare(queryset, "first_registered_at", "creation_comparison", value)
+
+    def compare(self, queryset: QuerySet, field: str, comparison: str, value: dt.date) -> QuerySet:
+        lookup = "gt" if self.form.cleaned_data.get(comparison) == "after" else "lt"
+        return queryset.filter(**{f"{field}__date__{lookup}": value})

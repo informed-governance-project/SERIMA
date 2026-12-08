@@ -30,6 +30,7 @@ def extra_content_for_all_templates(request):
         "api_enabled": settings.API_ENABLED and user.is_authenticated and bool(user.get_api_modules()),
     }
     extra_data["is_regulator"] = is_user_regulator(user)
+    extra_data["is_regulator_admin"] = user_in_group(user, "RegulatorAdmin")
     extra_data["is_observer"] = is_observer_user(user)
 
     if user_in_group(user, "PlatformAdmin"):

@@ -121,7 +121,8 @@ class ListPreferencePage(TypedDict, total=False):
     aspects: tuple[str, ...]
     # A key of the module's ALLOWED_SORT_FIELDS, and the direction.
     default_sort: tuple[str, str]
-    columns: tuple[str, ...]
+    # Or the dotted path of a function returning the user's columns, for a page whose columns are data.
+    columns: tuple[str, ...] | str
     hidden_columns: tuple[str, ...]
 
 
@@ -157,8 +158,16 @@ LIST_PREFERENCE_PAGES: dict[str, ListPreferencePage] = {
         "aspects": ("legend",),
     },
     "selfregistration": {
-        "aspects": ("filters", "sort"),
+        "aspects": ("filters", "sort", "columns"),
         "default_sort": ("last_update", "desc"),
+        # "company" is the operator for regulators and the procedure for operators; regulators have no regulator column.
+        "columns": ("status", "creation_date", "company", "regulator", "regulation", "reference", "sectors"),
+    },
+    "selfregistration_register": {
+        "aspects": ("filters", "sort", "columns"),
+        "default_sort": ("registered_at", "desc"),
+        # Besides the two dates, each form version has its own columns, configured by the regulator.
+        "columns": "selfregistration.register.register_column_keys",
     },
     "reporting": {
         "aspects": ("filters", "sort", "columns"),

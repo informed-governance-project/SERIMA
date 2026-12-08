@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from django_otp.decorators import otp_required
 
-from selfregistration.views import company_confirmation
+from selfregistration.views import company_confirmation, is_sr_regulator, is_sr_reviewer
 
 from .async_pdf import forget_pdf_task, get_pdf_task
 from .context_processors import newcomer_modules, user_modules
@@ -172,14 +172,17 @@ def sitemap(request):
                 modules[_("Reporting")] = reporting_pages
 
             if type_module == "selfregistration":
-                if is_user_operator(user):
-                    modules[_("Self-registration")] = [{"name": _("Overview"), "url": reverse("selfregistration")}]
-                else:
+                register_page = {"name": _("Register data"), "url": reverse("selfregistration_register_data")}
+                if is_sr_reviewer(user):
                     modules[_("Self-registration")] = [
-                        {"name": _("Register data"), "url": reverse("selfregistration_register_data")},
+                        register_page,
                         {"name": _("Dashboard"), "url": reverse("selfregistration")},
                         {"name": _("Administration"), "url": reverse("admin:app_list", args=["selfregistration"])},
                     ]
+                elif is_sr_regulator(user):
+                    modules[_("Self-registration")] = [register_page]
+                elif is_user_operator(user) or user.in_group("IncidentUser"):
+                    modules[_("Self-registration")] = [{"name": _("Overview"), "url": reverse("selfregistration")}]
 
     context = {"modules": modules}
     return render(request, "home/sitemap.html", context)
@@ -392,7 +395,7 @@ def save_list_preference(request, page: str, aspect: str):
         payload = json.loads(request.body)
         if not isinstance(payload, dict):
             raise ValidationError(_("Invalid request."))
-        value = clean_client_preference(page, aspect, payload.get("value"))
+        value = clean_client_preference(request.user, page, aspect, payload.get("value"))
     except ValueError, ValidationError:
         return JsonResponse({"error": _("Invalid preference.")}, status=400)
 
