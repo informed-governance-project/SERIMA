@@ -440,12 +440,10 @@ def test_submission_keeps_typed_values_and_shared_group_occurrences(wizard):
     original.save(update_fields=["review_comment"])
     new_version = reverse("selfregistration_new_version", args=[original.public_id])
     dashboard = client.get(reverse("selfregistration"))
-    assert b'aria-label="More actions"' in dashboard.content
+    assert b"More options" in dashboard.content
     assert b"data-sr-versions" in dashboard.content
     assert re.search(
-        rb'<form method="post" action="'
-        + re.escape(new_version.encode())
-        + rb'">[^<]*<input[^>]*>\s*<button[^>]*aria-label="Edit procedure"',
+        rb'<form method="post"\s+action="' + re.escape(new_version.encode()) + rb'">[^<]*<input[^>]*>\s*<button[^>]*title="Edit procedure"',
         dashboard.content,
     )
     assert client.get(new_version).status_code == 405
@@ -753,3 +751,20 @@ def test_dashboard_sorts_by_every_column(wizard, sort_field):
 
     response = client.get(reverse("selfregistration"), {"sort_field": sort_field, "sort_direction": "asc"})
     assert list(response.context["answers"]) == [answer]
+
+
+@pytest.mark.parametrize("status", [ProcedureTemplateAnswer.Status.PASSED, ProcedureTemplateAnswer.Status.REVISION_REQUIRED])
+def test_operator_edits_a_submitted_procedure_through_a_new_version(wizard, status):
+    client, _, procedure, _, _ = wizard
+    submitted = ProcedureTemplateAnswer.objects.create(
+        company=Company.objects.get(identifier="WIZARD"), procedure_template=procedure, status=status
+    )
+    content = client.get(reverse("selfregistration")).content.decode()
+    new_version = reverse("selfregistration_new_version", args=[submitted.public_id])
+    assert re.search(
+        rf'<form method="post"\s+action="{re.escape(new_version)}">[^<]*<input[^>]*>\s*<button[^>]*title="Edit procedure"', content
+    )
+    # Reading the submission without starting a version is in Version control, not a View entry of More options.
+    menu = content.split('class="dropdown-menu more-actions-dropdown"', 1)[1].split("</ul>", 1)[0]
+    assert "custom-icon-view" not in menu
+    assert reverse("selfregistration_versions", args=[submitted.public_id]) in menu
