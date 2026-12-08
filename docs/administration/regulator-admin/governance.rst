@@ -13,7 +13,8 @@ The lists, forms, language tabs and the icons beside the drop-downs work as desc
 
 When the platform administrator enables **Self-registration** for your role and regulator, its menu link
 opens the regulator dashboard. It shows the latest visible procedures for your regulator, with
-search and filters. Open an **Under review** procedure and select a questionnaire tab to read the submitted answers.
+search, filters, sortable columns and pages. As on the operator dashboard, the filter, the sort order and the number of
+entries per page are saved in your account; the search and the selected status group are kept until you log out. Open an **Under review** procedure and select a questionnaire tab to read the submitted answers.
 On the **Confirmation** tab, select **Passed** or **Revision required** and add a review comment if needed.
 **Revision required** requires a deadline. Use **Submit review** to save the decision and update the status.
 The dashboard shows the latest submitted version of each procedure. Use **More actions** and then **Version control**
