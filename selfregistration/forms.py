@@ -1,9 +1,12 @@
+from __future__ import annotations
+
 import json
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import uuid4
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.db.models import Prefetch, Q
 from django.http import QueryDict
 from django.utils import formats
@@ -22,6 +25,9 @@ from .models import (
     ProcedureTemplateQuestion,
     ProcedureTemplateQuestionPlacement,
 )
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 
 class ConfirmCompanyForm(forms.Form):
@@ -76,6 +82,26 @@ class QuestionInput:
     visible: bool
     conditions: str = ""
     mandatory: bool = False
+    autofill_question_id: int | None = None
+    suggestions: list[AutofillSuggestion] = field(default_factory=list)
+    taken_from: AutofillSuggestion | None = None
+
+
+@dataclass
+class AutofillSuggestion:
+    reference: str
+    regulation: str
+    submitted_at: datetime | None
+    label: str
+    inputs: str
+
+
+def stored_value_inputs(value: Any) -> tuple[list[str], str]:
+    if isinstance(value, dict):
+        if "choice_references" in value:
+            return value["choice_references"], value.get("comment", "")
+        return [value.get("choice_reference") or ""], value.get("comment", "")
+    return ([str(value)] if value is not None else []), ""
 
 
 @dataclass
@@ -136,15 +162,9 @@ class ProcedurePageForm(forms.Form):
                     ]
 
                 for field_name, value in field_names:
-                    comment = ""
-                    if isinstance(value, dict):
-                        comment = value.get("comment", "")
-                        if "choice_references" in value:
-                            data.setlist(field_name, value["choice_references"])
-                        else:
-                            data[field_name] = value.get("choice_reference") or ""
-                    elif value is not None:
-                        data[field_name] = str(value)
+                    values, comment = stored_value_inputs(value)
+                    if values or isinstance(value, dict):
+                        data.setlist(field_name, values)
                     if comment:
                         data[f"{field_name}-comment"] = comment
 
@@ -201,14 +221,16 @@ class ProcedurePageForm(forms.Form):
                 prefix = f"{key}-{index + 1}-"
                 for child in questions:
                     child_visible, child_conditions = display(child, prefix)
-                    item = self._add_question(child, prefix, visible and child_visible, child_conditions)
+                    item = self._add_question(
+                        child, prefix, visible and child_visible, child_conditions, allow_autofill=placement.autofill_allowed
+                    )
                     for bound_field in item.fields:
                         self.group_members[bound_field.name] = (section.title, index + 1)
                     row.append(item)
                 section.rows.append(row)
             self.sections.append(section)
 
-    def _add_question(self, placement, prefix, visible, conditions):
+    def _add_question(self, placement, prefix, visible, conditions, *, allow_autofill=True):
         question = placement.question
         kind = ProcedureTemplateQuestion.Kind
         field_types = {
@@ -270,10 +292,80 @@ class ProcedurePageForm(forms.Form):
             visible=visible,
             conditions=conditions,
             mandatory=placement.mandatory,
+            autofill_question_id=placement.question_id if allow_autofill and placement.autofill_allowed else None,
         )
 
     def draft_answers(self) -> dict[str, list[str]]:
-        return {name: self.answers.getlist(name) for name in self.active_fields if name in self.answers}
+        answers = {name: self.answers.getlist(name) for name in self.active_fields if name in self.answers}
+        for section in self.sections:
+            for row in section.rows:
+                for item in row:
+                    name = f"{item.fields[0].name}-source"
+                    source = self.answers.get(name, "")
+                    if item.visible and item.autofill_question_id and 0 < len(source) <= 64:
+                        answers[name] = [source]
+        return answers
+
+    def add_autofill_suggestions(self, answer: ProcedureTemplateAnswer) -> None:
+        items = [item for section in self.sections for row in section.rows for item in row if item.autofill_question_id]
+        if not items or answer.company_id is None or answer.public_id != answer.reference_group:
+            return
+        responses = (
+            ProcedureQuestionResponse.objects.filter(
+                procedure_answer__company_id=answer.company_id,
+                procedure_answer__submission_date__isnull=False,
+                placement__autofill_allowed=True,
+                placement__question_id__in={item.autofill_question_id for item in items},
+            )
+            .filter(Q(placement__parent_group__isnull=True) | Q(placement__parent_group__placement__autofill_allowed=True))
+            .exclude(procedure_answer__status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
+            .exclude(procedure_answer__reference_group=answer.reference_group)
+            .select_related("placement", "procedure_answer__procedure_template__regulation")
+            .prefetch_related("procedure_answer__procedure_template__regulation__translations")
+            .order_by("-procedure_answer__submission_date", "-pk")
+        )
+        by_question: dict[int | None, list[tuple[ProcedureTemplateAnswer, Any]]] = {}
+        for response in responses:
+            entries = response.payload.get("occurrences", [response.payload])
+            by_question.setdefault(response.placement.question_id, []).extend(
+                (response.procedure_answer, entry.get("value")) for entry in entries
+            )
+
+        for item in items:
+            primary, *comments = item.fields
+            multiple = isinstance(primary.field, forms.MultipleChoiceField)
+            choices = dict(cast("list[tuple[str, str]]", primary.field.choices)) if isinstance(primary.field, forms.ChoiceField) else {}
+            seen = set()
+            for source, value in by_question.get(item.autofill_question_id, ()):
+                values, comment = stored_value_inputs(value)
+                if not any(values) or (not multiple and len(values) != 1):
+                    continue
+                try:
+                    primary.field.clean(values if multiple else values[0])
+                    if comments:
+                        comments[0].field.clean(comment)
+                except ValidationError:
+                    continue
+                inputs = {primary.name: values}
+                if comments:
+                    inputs[comments[0].name] = [comment]
+                label = ", ".join(str(choices.get(value, value)) for value in values)
+                if comments and comment:
+                    label = f"{label} — {comment}"
+                suggestion = AutofillSuggestion(
+                    source.reference, str(source.procedure_template.regulation), source.submission_date, label, json.dumps(inputs)
+                )
+                if (
+                    item.taken_from is None
+                    and self.answers.get(f"{primary.name}-source") == source.reference
+                    and all(sorted(self.answers.getlist(name) or [""]) == sorted(values) for name, values in inputs.items())
+                ):
+                    item.taken_from = suggestion
+                key = (tuple(sorted(values)), comment)
+                if key in seen:
+                    continue
+                seen.add(key)
+                item.suggestions.append(suggestion)
 
     def response_payloads(self) -> dict[int, dict[str, Any]]:
         payloads: dict[int, dict[str, Any]] = {}

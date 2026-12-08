@@ -72,6 +72,72 @@ def choose(client, url, procedure):
     return advance(client, response)
 
 
+def test_autofill_uses_only_allowed_submitted_answers_for_the_active_operator(wizard):
+    client, url, procedure, first, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    other_company = Company.objects.create(identifier="FOREIGN", name="Foreign operator")
+    destination = first.placements.get()
+    source_template = ProcedureTemplate.objects.create(
+        name="Other procedure", regulation=Regulation.objects.create(label="Other regulation"), regulator=procedure.regulator
+    )
+    source_page = source_template.pages.create(category=first.category, position=1)
+    allowed = source_page.placements.create(question=destination.question, position=1)
+    confidential = source_page.placements.create(question=destination.question, position=2, autofill_allowed=False)
+    different_question = source_page.placements.create(
+        question=ProcedureTemplateQuestion.objects.create(owner=procedure.regulator, label="Entity number"), position=3
+    )
+    source = source_template.procedure_answers.create(
+        company=company, status=ProcedureTemplateAnswer.Status.UNDER_REVIEW, submission_date=timezone.now()
+    )
+    older = source_template.procedure_answers.create(
+        company=company, status=ProcedureTemplateAnswer.Status.PASSED, submission_date=timezone.now() - timedelta(days=1)
+    )
+    duplicate = source_template.procedure_answers.create(
+        company=company, status=ProcedureTemplateAnswer.Status.PASSED, submission_date=timezone.now() - timedelta(days=2)
+    )
+    same_regulation = procedure.procedure_answers.create(
+        company=company, status=ProcedureTemplateAnswer.Status.PASSED, submission_date=timezone.now() - timedelta(days=3)
+    )
+    draft = source_template.procedure_answers.create(company=company)
+    foreign = source_template.procedure_answers.create(
+        company=other_company, status=ProcedureTemplateAnswer.Status.PASSED, submission_date=timezone.now()
+    )
+    for submission, placement, value in (
+        (source, allowed, "123 known"),
+        (older, allowed, "456 known"),
+        (duplicate, allowed, "123 known"),
+        (same_regulation, destination, "789 known"),
+        (source, confidential, "Confidential value"),
+        (source, different_question, "Unrelated value"),
+        (draft, allowed, "Draft value"),
+        (foreign, allowed, "Foreign value"),
+    ):
+        submission.question_responses.create(placement=placement, payload={"value": value})
+
+    response = choose(client, url, procedure)
+    assert response.context["form"]["question-1"].value() is None
+    item = response.context["form"].sections[0].rows[0][0]
+    assert [(suggestion.label, suggestion.reference) for suggestion in item.suggestions] == [
+        ("123 known", source.reference),
+        ("456 known", older.reference),
+        ("789 known", same_regulation.reference),
+    ]
+    for excluded in (b"Confidential value", b"Unrelated value", b"Draft value", b"Foreign value"):
+        assert excluded not in response.content
+
+    second_page = advance(client, response, **{"question-1": "123 known", "question-1-source": source.reference})
+    back = advance(client, second_page, action="go:1")
+    assert back.context["form"].sections[0].rows[0][0].taken_from.reference == source.reference
+    edited = advance(client, back, action="refresh", **{"question-1": "Manual value", "question-1-source": source.reference})
+    assert edited.context["form"].sections[0].rows[0][0].taken_from is None
+
+    destination.autofill_allowed = False
+    destination.save(update_fields=["autofill_allowed"])
+    blocked = advance(client, edited, action="refresh")
+    assert b"123 known" not in blocked.content
+    assert b"data-sr-open-suggestions" not in blocked.content
+
+
 def test_required_page_answers_are_retained_and_summarized(wizard):
     client, url, procedure, first, second = wizard
     response = choose(client, url, procedure)

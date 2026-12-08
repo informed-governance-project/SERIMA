@@ -22,7 +22,14 @@ Use **Overview** to return to the dashboard. **New procedure** opens a dialog wh
 regulation and then one of its available procedures. The dialog lists regulations with at least
 one active, published template applicable to the operator's sectors. **Start procedure** creates
 a draft linked to the active operator and opens the questionnaire. The entity name and registered
-address come from that operator's record. The dashboard lists the latest version of each procedure
+address come from that operator's record. When a questionnaire field has known values, select the
+warning icon to see answers previously submitted in other registrations for the same operator,
+including under the same regulation.
+Only questions that allow autofill in both forms are eligible. Click **Use** to copy a value and
+see its source reference below the field. You can also enter or edit a value yourself. The
+questionnaire highlights empty required fields and counts how many remain on the current page.
+
+The dashboard lists the latest version of each procedure
 and lets you search by reference, procedure, regulator or regulation. Open the **Filter** dialog to narrow
 the list by regulation, last submission date, one or more statuses, sector and regulator. The date
 filter uses the most recent submission of any version of the procedure for its regulation.

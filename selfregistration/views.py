@@ -655,6 +655,8 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
 
     if 1 <= step <= len(pages) and form is None:
         form = saved_form(step)
+    if form is not None:
+        form.add_autofill_suggestions(answer)
 
     navigation_steps = [_("Procedure information")]
     navigation_steps.extend(str(page.category) for page in pages)
