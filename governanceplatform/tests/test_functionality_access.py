@@ -122,7 +122,7 @@ def test_operator_user_opens_selfregistration_dashboard(otp_client, populate_db)
 
     response = client.get(reverse("selfregistration"), {"search": "example"})
     assert response.status_code == 200
-    assert "selfregistration/operator_dashboard.html" in [template.name for template in response.templates]
+    assert "operator/sr_dashboard.html" in [template.name for template in response.templates]
     assert b'value="example"' in response.content
     assert f'href="{reverse("selfregistration_new_procedure")}"'.encode() in response.content
 

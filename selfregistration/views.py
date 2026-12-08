@@ -62,14 +62,13 @@ def regulator_submissions(user: User) -> QuerySet[ProcedureTemplateAnswer]:
 def index(request: HttpRequest) -> HttpResponse:
     user = request.user
     if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
-        return redirect("selfregistration_regulator_dashboard")
+        # Pick the latest version visible to the regulator, even if an operator is working on a newer draft.
+        return render_dashboard(request, regulator_submissions(user), "regulator/sr_dashboard.html")
     user = applicant_user(request)
     confirmed, company = chosen_company(request, user)
     if not confirmed:
         return redirect(f"{reverse('index')}?{CONFIRM_COMPANY_PARAMETER}")
-    return render_dashboard(
-        request, applicant_answers(user, company), "selfregistration/operator_dashboard.html", applicant=True, company=company
-    )
+    return render_dashboard(request, applicant_answers(user, company), "operator/sr_dashboard.html", applicant=True, company=company)
 
 
 @login_required
@@ -101,17 +100,6 @@ def company_confirmation(request: HttpRequest) -> dict[str, object]:
         "sr_active_company": company,
         "sr_confirm_open": CONFIRM_COMPANY_PARAMETER in request.GET,
     }
-
-
-@login_required
-@check_user_is_correct
-@require_safe
-def regulator_dashboard(request: HttpRequest) -> HttpResponse:
-    user = request.user
-    if not isinstance(user, User) or not user.in_group("RegulatorAdmin") or "selfregistration" not in user.get_module_permissions():
-        raise Http404
-    # Pick the latest version visible to the regulator, even if an operator is working on a newer draft.
-    return render_dashboard(request, regulator_submissions(user), "selfregistration/regulator_dashboard.html")
 
 
 @login_required
@@ -227,7 +215,6 @@ def render_dashboard(
     dashboard_options: dict[str, object]
     if applicant:
         dashboard_options = {
-            "dashboard_url_name": "selfregistration",
             "regulations": procedure_regulations(company),
             "creation_token": signing.dumps(str(uuid4()), salt=creation_salt(request, company)),
         }
@@ -260,7 +247,6 @@ def render_dashboard(
                 status__in=[status for status, appearance in STATUS_APPEARANCES.items() if appearance[0] == selected_group]
             )
         dashboard_options = {
-            "dashboard_url_name": "selfregistration_regulator_dashboard",
             "status_groups": status_groups,
             "selected_group": filter_params.get("group", ""),
         }
@@ -448,11 +434,11 @@ def delete_procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
     return redirect("selfregistration")
 
 
-def visible_procedure_versions(request: HttpRequest) -> tuple[QuerySet[ProcedureTemplateAnswer], str]:
+def visible_procedure_versions(request: HttpRequest) -> QuerySet[ProcedureTemplateAnswer]:
     user = request.user
     if isinstance(user, User) and user.in_group("RegulatorAdmin") and "selfregistration" in user.get_module_permissions():
-        return regulator_submissions(user), "selfregistration_regulator_dashboard"
-    return applicant_answers(*applicant(request)), "selfregistration"
+        return regulator_submissions(user)
+    return applicant_answers(*applicant(request))
 
 
 @login_required
@@ -460,10 +446,10 @@ def visible_procedure_versions(request: HttpRequest) -> tuple[QuerySet[Procedure
 @require_safe
 @never_cache
 def procedure_versions(request: HttpRequest, public_id: UUID) -> HttpResponse:
-    scope, dashboard = visible_procedure_versions(request)
+    scope = visible_procedure_versions(request)
     answer = get_object_or_404(scope, public_id=public_id)
     if request.GET.get("dialog") != "1":
-        return redirect(dashboard)
+        return redirect("selfregistration")
     versions = (
         scope.filter(reference_group=answer.reference_group)
         .exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
@@ -482,13 +468,13 @@ def procedure_versions(request: HttpRequest, public_id: UUID) -> HttpResponse:
 @require_safe
 @never_cache
 def procedure_snapshot(request: HttpRequest, public_id: UUID) -> HttpResponse:
-    scope, dashboard = visible_procedure_versions(request)
+    scope = visible_procedure_versions(request)
     answer = get_object_or_404(scope.exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED), public_id=public_id)
-    return render_procedure_review(request, answer, dashboard)
+    return render_procedure_review(request, answer)
 
 
 def render_procedure_review(
-    request: HttpRequest, answer: ProcedureTemplateAnswer, dashboard: str, decision: ProcedureReviewForm | None = None
+    request: HttpRequest, answer: ProcedureTemplateAnswer, decision: ProcedureReviewForm | None = None
 ) -> HttpResponse:
     template = answer.procedure_template
     pages = list(template.pages.select_related("category").prefetch_related("category__translations"))
@@ -518,7 +504,6 @@ def render_procedure_review(
             "decision": decision,
             "status_tone": tone,
             "status_icon": icon,
-            "dashboard_url_name": dashboard,
         },
         status=400 if bound_decision else 200,
     )
@@ -578,9 +563,9 @@ def review_procedure(request: HttpRequest, user: User, public_id: UUID) -> HttpR
                 last_update=timezone.now(),
             ):
                 raise Http404
-        return redirect("selfregistration_regulator_dashboard")
+        return redirect("selfregistration")
 
-    return render_procedure_review(request, answer, "selfregistration_regulator_dashboard", decision)
+    return render_procedure_review(request, answer, decision)
 
 
 @login_required

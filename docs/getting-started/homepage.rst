@@ -26,7 +26,7 @@ address come from that operator's record. The dashboard lists the latest version
 and lets you search by reference, procedure, regulator or regulation. Open the **Filter** dialog to narrow
 the list by regulation, last submission date, one or more statuses, sector and regulator. The date
 filter uses the most recent submission of any version of the procedure for its regulation.
-Procedures with no submission date are excluded when a date filter is active. **Reset all**
+Procedures with no submission date are excluded when a date filter is active. **Reset**
 clears the filters and keeps your search.
 Use **AZ** to open the status legend.
 The trash icon opens a confirmation dialog for an unsubmitted procedure with no saved answers

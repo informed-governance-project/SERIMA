@@ -170,7 +170,7 @@ def sitemap(request):
                 else:
                     modules[_("Self-registration")] = [
                         {"name": _("Register data"), "url": reverse("selfregistration_register_data")},
-                        {"name": _("Dashboard"), "url": reverse("selfregistration_regulator_dashboard")},
+                        {"name": _("Dashboard"), "url": reverse("selfregistration")},
                         {"name": _("Administration"), "url": reverse("admin:app_list", args=["selfregistration"])},
                     ]
 

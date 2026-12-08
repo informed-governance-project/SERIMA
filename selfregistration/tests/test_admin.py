@@ -71,11 +71,9 @@ def test_sr_entry_points_require_role_and_regulator(sr_regulator_admin, otp_clie
     enabled = role_enabled and regulator_enabled
     assert ("selfregistration" in {module["type"] for module in user_modules(request)["user_modules"]}) == enabled
     entry = client.get(module_url)
-    assert entry.status_code == (302 if enabled else 404)
-    dashboard = reverse("selfregistration_regulator_dashboard")
+    assert entry.status_code == (200 if enabled else 404)
     if enabled:
-        assert entry.url == dashboard
-    assert client.get(dashboard).status_code == (200 if enabled else 404)
+        assert "regulator/sr_dashboard.html" in [template.name for template in entry.templates]
     assert client.get(reverse("selfregistration_register_data")).status_code == (200 if enabled else 404)
     assert client.get(admin_url).status_code == (200 if enabled else 404)
 
@@ -100,7 +98,7 @@ def test_sr_regulator_dashboard_shows_only_latest_visible_version_from_own_regul
         procedure_template=own_template, company_name="Passed Operator", status=ProcedureTemplateAnswer.Status.PASSED
     )
     client = otp_client(user)
-    dashboard = reverse("selfregistration_regulator_dashboard")
+    dashboard = reverse("selfregistration")
     response = client.get(dashboard, {"group": "review"})
     assert list(response.context["answers"]) == [visible]
     assert b"Allowed Operator" in response.content
@@ -162,7 +160,7 @@ def test_sr_regulator_reads_an_under_review_submission_and_opens_confirmation(sr
     client = otp_client(user)
     url = reverse("selfregistration_procedure", args=[answer.public_id])
 
-    dashboard = client.get(reverse("selfregistration_regulator_dashboard"))
+    dashboard = client.get(reverse("selfregistration"))
     assert f'href="{url}"'.encode() in dashboard.content
     response = client.get(url)
     assert response.status_code == 200
@@ -227,7 +225,7 @@ def test_sr_regulator_submits_a_review(sr_regulator_admin, otp_client, status, d
         url,
         {"review_status": status, "revision_deadline": deadline, "review_comment": '<p><strong onclick="bad()">Feedback</strong></p>'},
     )
-    assert response.url == reverse("selfregistration_regulator_dashboard")
+    assert response.url == reverse("selfregistration")
     answer.refresh_from_db()
     assert answer.status == status
     assert answer.revision_deadline == saved_deadline
@@ -271,7 +269,7 @@ def test_sr_regulator_can_read_previous_versions_but_can_only_review_latest_subm
     foreign = foreign_template.procedure_answers.create(status=pending)
     client = otp_client(user)
 
-    dashboard_url = reverse("selfregistration_regulator_dashboard")
+    dashboard_url = reverse("selfregistration")
     dashboard = client.get(dashboard_url)
     assert list(dashboard.context["answers"]) == [latest]
     history = reverse("selfregistration_versions", args=[latest.public_id])

@@ -456,7 +456,6 @@ def test_dashboard_filters_combine_with_search_and_multiple_statuses(wizard):
     )
 
     dashboard = reverse("selfregistration")
-    assert client.get(reverse("selfregistration_regulator_dashboard")).status_code == 404
     assert client.get(reverse("selfregistration_register_data")).status_code == 404
     for field in ("regulation", "regulator"):
         assert list(client.get(dashboard, {field: str(other.reference)}).context["answers"]) == [unrelated]
@@ -587,6 +586,6 @@ def test_independent_user_enters_without_company_confirmation(db, otp_client):
 
     response = client.get(reverse("selfregistration"))
     assert response.status_code == 200
-    assert "selfregistration/operator_dashboard.html" in [template.name for template in response.templates]
+    assert "operator/sr_dashboard.html" in [template.name for template in response.templates]
     assert b'id="sr-confirm-company"' not in client.get(CONFIRM_ON_HOME, follow=True).content
     assert client.post(reverse("selfregistration_confirm_company"), {"company_choice": "other"}).status_code == 404
