@@ -580,6 +580,30 @@ def test_operator_with_only_selfregistration_is_asked_on_the_homepage(wizard):
     assert client.get(CONFIRM_ON_HOME).status_code == 200
 
 
+def test_module_chosen_before_login_still_asks_for_the_company(wizard):
+    client, *_ = wizard
+    session = client.session
+    del session["selfregistration_company"]
+    session.save()
+    response = client.get(reverse("index"), {"module": "selfregistration"}, follow=True)
+    assert response.redirect_chain[-1][0] == CONFIRM_ON_HOME
+    assert b"data-sr-open" in response.content
+
+
+def test_module_chosen_before_login_asks_to_select_the_company_first(wizard):
+    client, *_ = wizard
+    other = Company.objects.create(identifier="SUBSIDIARY", name="Subsidiary")
+    CompanyUser.objects.create(user=User.objects.get(email="operator-sr@example.test"), company=other, approved=True)
+    session = client.session
+    del session["company_in_use"]
+    session.save()
+    home = f"{reverse('index')}?module=selfregistration"
+    assert "registration/select_company.html" in [template.name for template in client.get(home).templates]
+    response = client.post(home, {"select_company": other.pk}, follow=True)
+    assert response.redirect_chain[-1][0] == CONFIRM_ON_HOME
+    assert b"Subsidiary" in response.content
+
+
 def test_changing_active_company_requires_a_new_confirmation(wizard):
     client, url, *_ = wizard
     other = Company.objects.create(identifier="SUBSIDIARY", name="Subsidiary")

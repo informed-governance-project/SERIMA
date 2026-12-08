@@ -3,6 +3,8 @@ from captcha.models import CaptchaStore
 from django.contrib.auth.models import Group
 from django.test import RequestFactory
 from django.urls import reverse
+from django_otp.oath import totp
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from governanceplatform.context_processors import user_modules
 from governanceplatform.globals import FUNCTIONALITIES, FUNCTIONALITY_ELIGIBLE_ROLES, SIGNUP_ROLE
@@ -508,8 +510,8 @@ def test_logged_out_home_offers_the_modules_a_new_account_reaches(client, popula
     assert response.status_code == 200
     # Security objectives and reporting are not open to the sign-up role
     assert home_types(response) == ["incidents"]
-    # Not ?next=<module>: an existing account that cannot use the module would land on a 404
-    assert f'href="{reverse("login")}?next='.encode() not in response.content
+    # ?next= goes through the homepage, not the module: an existing account that cannot use the module would land on a 404
+    assert f'href="{reverse("login")}?next=%2F%3Fmodule%3Dincidents"'.encode() in response.content
     assert f'href="{reverse("registration")}"'.encode() in response.content
 
 
@@ -539,6 +541,38 @@ def test_home_with_a_single_module_opens_it(otp_client, populate_db):
 
     assert response.status_code == 302
     assert response.url == reverse("incidents")
+
+
+@pytest.mark.django_db
+def test_home_opens_the_module_chosen_before_login(otp_client, populate_db):
+    response = otp_client(get_user("opuser@com1.lu")).get(reverse("index"), {"module": "securityobjectives"})
+
+    assert response.status_code == 302
+    assert response.url == reverse("securityobjectives")
+
+
+@pytest.mark.django_db
+def test_home_ignores_a_chosen_module_the_account_cannot_use(otp_client, populate_db):
+    response = otp_client(get_user("reguser@reg2.lu")).get(reverse("index"), {"module": "securityobjectives"})
+
+    # Their own homepage, which with a single module opens that module
+    assert response.status_code == 302
+    assert response.url == reverse("incidents")
+
+
+@pytest.mark.django_db
+def test_login_from_a_module_card_opens_that_module(client, populate_db):
+    user = get_user("opuser@com1.lu")
+    user.set_password("A-strong-password-1!")
+    user.save()
+    device = TOTPDevice.objects.create(user=user, name="default")
+    login_url = f"{reverse('login')}?next=%2F%3Fmodule%3Dsecurityobjectives"
+    client.get(login_url)
+
+    client.post(login_url, {"login_view-current_step": "auth", "auth-username": user.email, "auth-password": "A-strong-password-1!"})
+    response = client.post(login_url, {"login_view-current_step": "token", "token-otp_token": totp(device.bin_key)}, follow=True)
+
+    assert response.redirect_chain[-1][0] == reverse("securityobjectives")
 
 
 @pytest.mark.django_db
