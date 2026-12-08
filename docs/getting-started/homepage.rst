@@ -2,8 +2,8 @@ The homepage
 ------------
 
 Before you log in, the homepage shows a card for each module that a new account can use, with
-**Access module**: it opens the login form, then your homepage, or the module directly when it is the only one
-your account can use. **Login** and **Create account** sit in the header, at the top right.
+**Access module**: it opens the login form, then that module's dashboard, after the steps login may ask for (choosing your
+operator, and for Self-registration, confirming the company). If your account cannot use that module, you land on your homepage instead. **Login** and **Create account** sit in the header, at the top right.
 Which modules appear follows the platform administrator's settings (see :ref:`functionalities`).
 
 Once logged in, the homepage shows a card for each module your account can use, with **Go to dashboard**.
