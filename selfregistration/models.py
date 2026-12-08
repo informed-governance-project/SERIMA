@@ -6,11 +6,12 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import IntegrityError, models, transaction
-from django.db.models.functions import Cast, Substr
 from django.utils import formats, timezone
-from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel, TranslatedFields
+
+from governanceplatform.helpers import build_crockford_token
+from selfregistration.globals import REFERENCE_PREFIX
 
 
 class ProcedureTemplate(TranslatableModel):
@@ -122,22 +123,13 @@ class ProcedureTemplateAnswer(models.Model):
 
             # The first version anchors the shared reference and serializes changes to its group.
             self.reference_group = self.public_id
-            regulation = self.procedure_template.regulation
-            label = regulation.safe_translation_getter("label", language_code="en", any_language=True) or ""
-            regulation_code = (slugify(label) or f"REG-{regulation.pk}")[:30].upper()
-            company_code = (slugify(self.company.identifier).upper() or f"ID-{self.company_id}") if self.company_id else "UNKNOWN"
-            prefix = f"SR_{regulation_code}_{company_code}_{timezone.localdate().year}_"
-            initial_versions = type(self).objects.filter(reference_group=models.F("public_id"), reference__startswith=prefix)
             while True:
-                last_index = initial_versions.aggregate(
-                    latest=models.Max(Cast(Substr("reference", len(prefix) + 1), models.BigIntegerField()))
-                )["latest"]
-                self.reference = f"{prefix}{(last_index or 0) + 1}"
+                self.reference = f"{REFERENCE_PREFIX}{build_crockford_token()}"
                 try:
                     with transaction.atomic():
                         super().save(*args, **kwargs)
                 except IntegrityError:
-                    if not initial_versions.filter(reference=self.reference).exists():
+                    if not type(self).objects.filter(reference_group=models.F("public_id"), reference=self.reference).exists():
                         raise
                 else:
                     return
