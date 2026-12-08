@@ -1,7 +1,7 @@
 import io
 from collections import Counter
 from functools import partial
-from typing import TYPE_CHECKING, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict, TypeGuard
 from uuid import UUID, uuid4
 
 from django.conf import settings
@@ -65,6 +65,15 @@ CONFIRM_COMPANY_PARAMETER = "confirm-selfregistration"
 REGISTER_PAGE = "selfregistration_register"
 REGISTER_SESSION_KEY = "selfregistration_register_template"
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+class ProcedureStep(NamedTuple):
+    """One entry of the step bar: the wizard moves by submitting `action`, the read-only view by following `href`."""
+
+    label: str
+    state: Literal["current", "reachable", "locked"]
+    href: str = ""
+    action: str = ""
 
 
 class ProcedureDraft(TypedDict):
@@ -707,13 +716,17 @@ def render_procedure_review(
             }
     return render(
         request,
-        "selfregistration/regulator_procedure.html",
+        "selfregistration/procedure_version.html",
         {
             "answer": answer,
             "operator_name": answer.company_name or (answer.company.name if answer.company else "—"),
             "procedure": template,
             "review_step": review_steps[step_index][0],
             "review_steps": review_steps,
+            "procedure_steps": [
+                ProcedureStep(label, "current" if index == step_index else "reachable", href=f"?step={key}")
+                for index, (key, label) in enumerate(review_steps)
+            ],
             "previous_step": review_steps[step_index - 1][0] if step_index else None,
             "next_step": review_steps[step_index + 1][0] if step_index < len(review_steps) - 1 else None,
             "page": review_page,
@@ -965,11 +978,21 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
             "company": company,
             "procedure": template,
             "answer": answer,
+            "status_tone": STATUS_APPEARANCES[answer.status][0],
+            "status_icon": STATUS_APPEARANCES[answer.status][1],
             "draft": signing.dumps(draft, salt=salt, compress=True),
             "step": step,
             "primary_action": primary_action,
             "furthest_step": draft["furthest_step"],
             "navigation_steps": navigation_steps,
+            "procedure_steps": [
+                ProcedureStep(
+                    label,
+                    "current" if index == step else "reachable" if index <= draft["furthest_step"] else "locked",
+                    action=f"go:{index}",
+                )
+                for index, label in enumerate(navigation_steps)
+            ],
             "page": pages[step - 1] if 1 <= step <= len(pages) else None,
             "confirmation_step": confirmation_step,
             "summary": summary,
