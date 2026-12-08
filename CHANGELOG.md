@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New self-registration questionnaires offer reusable answers submitted in other registrations for the active operator, including under the same regulation. Selecting a known value displays its source reference, and the questionnaire highlights required fields that still need an answer.
 
 - **Go to dashboard** on the homepage's Self-registration card opens, for operators, a **Confirm company** dialog asking whether they are working for the operator selected at login or for another company (a new subsidiary or an external company). Procedures for another company are linked to no operator and visible only to the user who started them, as for an account that belongs to no operator, which skips this step. An operator reaching the module without having confirmed during the session is sent back to the dialog.
-- Operators can delete an unsubmitted self-registration procedure with no saved answers or other versions after confirming in the dashboard.
+- Operators can delete an unsubmitted self-registration procedure with no saved answers after confirming in the dashboard, including the draft of a new version, which keeps the submitted versions.
 - Self-registration procedures have a reference shared by all versions, `SR_` followed by eight Crockford base32 characters like incident and security objective references. Operators can start a new version from the dashboard, and operators and regulators can open submitted versions and their feedback from the **Version control** dialog in **More actions**. Closing a submitted version returns to the dashboard.
 - Regulators can open an **Under review** self-registration procedure and read the submitted answers in the original questionnaire tabs. **Submit review** saves the decision and optional comment, updates the procedure status, and records the deadline when a revision is required.
 - Regulators with access to Self-registration have a dashboard for their procedures and a separate Register data page.
@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Cancel** in a self-registration questionnaire discards the draft instead of leaving an empty **Unsubmitted** version that hid the procedure's submitted status in the dashboard and could not be deleted.
 - Fixed the **Next** button staying on the same page in the Self-registration questionnaire even when the answers were valid.
 - An Excel export no longer holds a cell longer than Excel accepts, which made Excel repair the file when opening it: a free-text answer over 32,767 characters is cut, ending in …. The CSV export keeps it whole
 - Opening the download address of an incident or security objectives export that is still running or has failed now returns a not-found page instead of a server error, and a failed export no longer leaves its job and partial file behind
