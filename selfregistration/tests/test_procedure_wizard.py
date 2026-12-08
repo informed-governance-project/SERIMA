@@ -182,6 +182,19 @@ def test_required_page_answers_are_retained_and_summarized(wizard):
     assert ProcedureTemplateAnswer.objects.get(pk=answer.pk).submission_date == answer.submission_date
 
 
+def test_step_bar_only_lets_the_operator_return_to_reached_steps(wizard):
+    client, url, procedure, _, _ = wizard
+    response = choose(client, url, procedure)
+    assert b'aria-current="step"' in response.content
+    assert b'value="go:1"' not in response.content
+
+    response = advance(client, response, **{"question-1": "ABC"})
+    assert response.context["step"] == 2
+    assert b'value="go:0"' in response.content
+    assert b'value="go:1"' in response.content
+    assert b'value="go:3"' not in response.content
+
+
 def test_signature_is_a_separate_step_after_confirmation(wizard):
     client, url, procedure, _, _ = wizard
     procedure.signature_required = True

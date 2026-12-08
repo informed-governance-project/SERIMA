@@ -176,6 +176,9 @@ def test_sr_regulator_reads_an_under_review_submission_and_opens_confirmation(sr
         ("2", "Contact details"),
         ("confirmation", "Confirmation"),
     ]
+    assert b'href="?step=1"' in response.content
+    assert b'href="?step=confirmation"' in response.content
+    assert b'href="?step=information"' not in response.content
 
     data = client.get(url, {"step": "1"})
     assert data.status_code == 200
