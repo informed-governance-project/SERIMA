@@ -40,12 +40,14 @@ again to reverse the order, and a third time to return to the default order. The
 number of entries per page are saved in your account and still apply after you log out and back in; the search
 is kept only until you log out.
 Use **AZ** to open the status legend.
-The trash icon opens a confirmation dialog for an unsubmitted procedure with no saved answers
-or other versions. Select **Delete** to confirm or **Cancel** to keep the draft.
+The trash icon opens a confirmation dialog for an unsubmitted procedure with no saved answers,
+including the draft of a new version of a submitted procedure. Select **Delete** to confirm or
+**Cancel** to keep the draft. Deleting a new version's draft keeps the submitted versions.
 
 The procedure's pages appear in the step menu after **Procedure information**. Use **Previous**, **Next**
 or a link to a step you have already reached to review or change your answers. Each data page checks
-its required fields before you can continue. **Cancel** returns to the dashboard. **Confirmation**
+its required fields before you can continue. **Cancel** discards the draft and its answers and returns to
+the dashboard; the procedure's submitted versions are kept. **Confirmation**
 shows the answers in expandable, read-only sections. Confirm that the information is accurate and
 complete before using **Submit procedure**, or **Next** if a signature is required. **Submit procedure**
 saves the answers and returns you to the dashboard, where the procedure appears as **Under review**.
