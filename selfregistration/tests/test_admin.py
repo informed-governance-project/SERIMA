@@ -8,6 +8,7 @@ from django.utils import timezone
 from governanceplatform.admin import admin_site
 from governanceplatform.context_processors import user_modules
 from governanceplatform.models import Company, Functionality, Regulation, Regulator, RegulatorUser, Sector, User
+from selfregistration.dashboard import ALLOWED_SORT_FIELDS
 from selfregistration.models import (
     PageInTemplate,
     ProcedureTemplate,
@@ -973,3 +974,37 @@ def test_sr_inline_models_are_not_available_as_standalone_admin_pages(sr_regulat
     for model in (PageInTemplate, ProcedureTemplateQuestionPlacement, ProcedureTemplateChoice):
         assert not admin_site.is_registered(model)
         assert client.get(f"/admin/selfregistration/{model._meta.model_name}/").status_code == 404
+
+
+def test_sr_regulator_status_group_stays_across_pages_until_reset(sr_regulator_admin, otp_client):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    template = ProcedureTemplate.objects.create(regulator=regulator, regulation=Regulation.objects.create(label="NIS2"))
+    under_review = [
+        ProcedureTemplateAnswer.objects.create(procedure_template=template, status=ProcedureTemplateAnswer.Status.UNDER_REVIEW)
+        for _index in range(11)
+    ]
+    ProcedureTemplateAnswer.objects.create(procedure_template=template, status=ProcedureTemplateAnswer.Status.PASSED)
+    client = otp_client(user)
+    dashboard = reverse("selfregistration")
+
+    assert client.get(dashboard, {"group": "review", "per_page": "10"}).context["answers"].paginator.count == len(under_review)
+    second_page = client.get(dashboard, {"page": "2"})
+    assert second_page.context["selected_group"] == "review"
+    assert len(second_page.context["answers"]) == 1
+    client.get(dashboard, {"reset": "true"})
+    assert client.get(dashboard).context["answers"].paginator.count == len(under_review) + 1
+    assert client.get(dashboard, {"group": ""}).context["selected_group"] == ""
+
+
+@pytest.mark.parametrize("sort_field", list(ALLOWED_SORT_FIELDS))
+def test_sr_regulator_dashboard_sorts_by_every_column(sr_regulator_admin, otp_client, sort_field):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    template = ProcedureTemplate.objects.create(regulator=regulator, regulation=Regulation.objects.create(label="NIS2"))
+    answer = ProcedureTemplateAnswer.objects.create(procedure_template=template, status=ProcedureTemplateAnswer.Status.UNDER_REVIEW)
+
+    response = otp_client(user).get(reverse("selfregistration"), {"sort_field": sort_field, "sort_direction": "desc", "group": "review"})
+    assert list(response.context["answers"]) == [answer]

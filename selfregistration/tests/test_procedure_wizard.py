@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from uuid import uuid4
 
 import pytest
 from django.contrib.auth.models import Group
@@ -7,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from governanceplatform.models import Company, CompanyUser, Functionality, Regulation, Regulator, Sector, User
+from selfregistration.dashboard import ALLOWED_SORT_FIELDS
 from selfregistration.models import (
     PageInTemplate,
     ProcedureTemplate,
@@ -465,8 +467,43 @@ def test_dashboard_filters_combine_with_search_and_multiple_statuses(wizard):
         {"search": "NIS2", "regulation": str(procedure.reference), "sector": "TEL", "status": ["PASSED", "UNDER_REVIEW"]},
     )
     assert set(response.context["answers"]) == {passed, under_review}
-    assert response.context["filter_params"].getlist("status") == ["PASSED", "UNDER_REVIEW"]
+    assert response.context["filter"].form["status"].value() == ["PASSED", "UNDER_REVIEW"]
     assert not client.get(dashboard, {"regulator": str(other.reference), "sector": "TEL"}).context["answers"]
+
+
+def test_dashboard_remembers_filters_and_search_until_reset(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    passed = ProcedureTemplateAnswer.objects.create(
+        company=company, procedure_template=procedure, status=ProcedureTemplateAnswer.Status.PASSED
+    )
+    under_review = ProcedureTemplateAnswer.objects.create(
+        company=company, procedure_template=procedure, status=ProcedureTemplateAnswer.Status.UNDER_REVIEW
+    )
+    dashboard = reverse("selfregistration")
+
+    client.get(dashboard, {"status": "PASSED"})
+    client.get(dashboard, {"search": str(passed.reference)})
+    response = client.get(dashboard)
+    assert list(response.context["answers"]) == [passed]
+    assert response.context["is_filtered"]
+
+    reset = client.get(dashboard, {"reset": "true"})
+    assert reset.url == dashboard
+    response = client.get(dashboard)
+    assert set(response.context["answers"]) == {passed, under_review}
+    assert not response.context["is_filtered"]
+
+
+def test_dashboard_ignores_a_remembered_filter_that_no_longer_applies(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    answer = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure)
+    dashboard = reverse("selfregistration")
+
+    response = client.get(dashboard, {"regulation": str(uuid4())})
+    assert list(response.context["answers"]) == [answer]
+    assert not response.context["is_filtered"]
 
 
 def test_submission_filter_uses_latest_submission_even_when_latest_version_is_a_draft(wizard):
@@ -589,3 +626,40 @@ def test_independent_user_enters_without_company_confirmation(db, otp_client):
     assert "operator/sr_dashboard.html" in [template.name for template in response.templates]
     assert b'id="sr-confirm-company"' not in client.get(CONFIRM_ON_HOME, follow=True).content
     assert client.post(reverse("selfregistration_confirm_company"), {"company_choice": "other"}).status_code == 404
+
+
+def test_dashboard_sorts_by_a_column_and_remembers_it(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    first = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure)
+    second = ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure)
+    dashboard = reverse("selfregistration")
+
+    ascending = sorted([first, second], key=lambda answer: answer.reference.lower())
+    response = client.get(dashboard, {"sort_field": "reference", "sort_direction": "asc"})
+    assert list(response.context["answers"]) == ascending
+    assert list(client.get(dashboard).context["answers"]) == ascending
+    descending = client.get(dashboard, {"sort_field": "reference", "sort_direction": "desc"})
+    assert list(descending.context["answers"]) == ascending[::-1]
+
+
+def test_dashboard_lists_procedures_in_pages(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    for _index in range(11):
+        ProcedureTemplateAnswer.objects.create(company=company, procedure_template=procedure)
+    dashboard = reverse("selfregistration")
+
+    first_page = client.get(dashboard, {"per_page": "10"})
+    assert len(first_page.context["answers"]) == 10
+    assert first_page.context["answers"].paginator.count == 11
+    assert len(client.get(dashboard, {"page": "2"}).context["answers"]) == 1
+
+
+@pytest.mark.parametrize("sort_field", list(ALLOWED_SORT_FIELDS))
+def test_dashboard_sorts_by_every_column(wizard, sort_field):
+    client, _, procedure, _, _ = wizard
+    answer = ProcedureTemplateAnswer.objects.create(company=Company.objects.get(identifier="WIZARD"), procedure_template=procedure)
+
+    response = client.get(reverse("selfregistration"), {"sort_field": sort_field, "sort_direction": "asc"})
+    assert list(response.context["answers"]) == [answer]
