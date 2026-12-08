@@ -48,9 +48,12 @@ if TYPE_CHECKING:
     from uuid import UUID
 
 
+OPEN_MODULE_PARAMETER = "module"
+
+
 def index(request):
     if not request.user.is_authenticated:
-        return render(request, "home/index.html", {"modules": newcomer_modules()})
+        return render(request, "home/index.html", {"modules": newcomer_modules(), "open_module_parameter": OPEN_MODULE_PARAMETER})
     return user_home(request)
 
 
@@ -58,6 +61,10 @@ def index(request):
 def user_home(request):
     modules = user_modules(request)["user_modules"]
     confirmation = company_confirmation(request)
+    requested = request.GET.get(OPEN_MODULE_PARAMETER)
+    # Set by the logged-out homepage's card: checked here, so an account without that module lands home rather than on a 404.
+    if requested in {module["type"] for module in modules}:
+        return redirect(requested)
     # With a single module the choice page adds a click and nothing else, unless it must ask for the company first.
     if len(modules) == 1 and not confirmation.get("sr_confirm_open"):
         return redirect(modules[0]["type"])
