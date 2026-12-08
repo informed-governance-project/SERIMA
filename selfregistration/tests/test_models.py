@@ -1,9 +1,10 @@
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.utils import timezone
 
+from governanceplatform.globals import CROCKFORD_ALPHABET, REFERENCE_TOKEN_LENGTH
 from governanceplatform.models import Company, Regulation, Regulator
+from selfregistration.globals import REFERENCE_PREFIX
 from selfregistration.models import (
     ProcedureTemplate,
     ProcedureTemplateChoice,
@@ -96,16 +97,19 @@ def test_grouped_response_is_loaded_by_procedure_version_and_question():
 
 
 @pytest.mark.django_db
-def test_reference_sequence_counts_procedures_and_each_has_at_most_one_draft():
+def test_each_procedure_gets_a_crockford_reference_shared_by_its_versions_and_at_most_one_draft():
     template = ProcedureTemplate.objects.create(regulator=Regulator.objects.create(), regulation=Regulation.objects.create(label="NIS2"))
     company = Company.objects.create(identifier="OP", name="Operator")
     first = template.procedure_answers.create(company=company, status="PASSED")
     revision = template.procedure_answers.create(company=company, reference_group=first.reference_group)
     second = template.procedure_answers.create(company=company)
 
-    prefix = f"SR_NIS2_OP_{timezone.localdate().year}_"
-    assert first.reference == revision.reference == f"{prefix}1"
-    assert second.reference == f"{prefix}2"
+    assert first.reference.startswith(REFERENCE_PREFIX)
+    token = first.reference.removeprefix(REFERENCE_PREFIX)
+    assert len(token) == REFERENCE_TOKEN_LENGTH
+    assert set(token) <= set(CROCKFORD_ALPHABET)
+    assert revision.reference == first.reference
+    assert second.reference != first.reference
     assert second.reference_group != first.reference_group
     with pytest.raises(IntegrityError, match="sr_answer_one_draft"), transaction.atomic():
         template.procedure_answers.create(company=company, reference_group=first.reference_group)

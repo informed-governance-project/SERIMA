@@ -449,7 +449,7 @@ def test_submission_keeps_typed_values_and_shared_group_occurrences(wizard):
     assert client.get(new_version).status_code == 405
     response = client.post(new_version, follow=True)
     draft = response.context["answer"]
-    assert draft.reference == original.reference == f"SR_NIS2_WIZARD_{timezone.localdate().year}_1"
+    assert draft.reference == original.reference
     assert draft.reference_group == original.reference_group
     assert draft.public_id != original.public_id
     assert draft.status == ProcedureTemplateAnswer.Status.UNSUBMITTED
