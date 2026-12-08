@@ -156,6 +156,10 @@ LIST_PREFERENCE_PAGES: dict[str, ListPreferencePage] = {
     "so_declaration": {
         "aspects": ("legend",),
     },
+    "selfregistration": {
+        "aspects": ("filters", "sort"),
+        "default_sort": ("last_update", "desc"),
+    },
     "reporting": {
         "aspects": ("filters", "sort", "columns"),
         "default_sort": ("updated_at", "desc"),
