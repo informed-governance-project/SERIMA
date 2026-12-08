@@ -357,7 +357,7 @@ def test_operator_cannot_delete_a_submitted_procedure(wizard):
     assert ProcedureTemplateAnswer.objects.filter(pk=submitted.pk).exists()
 
 
-def test_operator_cannot_delete_a_draft_with_an_earlier_version(wizard):
+def test_operator_can_delete_an_empty_draft_of_a_submitted_procedure(wizard):
     client, _, procedure, _, _ = wizard
     company = Company.objects.get(identifier="WIZARD")
     submitted = ProcedureTemplateAnswer.objects.create(
@@ -371,9 +371,28 @@ def test_operator_cannot_delete_a_draft_with_an_earlier_version(wizard):
         reference_group=submitted.reference_group,
     )
     delete_url = reverse("selfregistration_delete_procedure", args=[draft.public_id])
-    assert delete_url.encode() not in client.get(reverse("selfregistration")).content
+    assert delete_url.encode() in client.get(reverse("selfregistration")).content
     client.post(delete_url)
-    assert ProcedureTemplateAnswer.objects.filter(pk=draft.pk).exists()
+    assert not ProcedureTemplateAnswer.objects.filter(pk=draft.pk).exists()
+    assert ProcedureTemplateAnswer.objects.filter(pk=submitted.pk).exists()
+
+
+def test_cancelling_a_new_version_discards_its_draft(wizard):
+    client, _, procedure, _, _ = wizard
+    company = Company.objects.get(identifier="WIZARD")
+    submitted = ProcedureTemplateAnswer.objects.create(
+        company=company,
+        procedure_template=procedure,
+        status=ProcedureTemplateAnswer.Status.PASSED,
+    )
+    wizard_page = client.get(client.post(reverse("selfregistration_new_version", args=[submitted.public_id])).url)
+    draft = ProcedureTemplateAnswer.objects.exclude(pk=submitted.pk).get(reference_group=submitted.reference_group)
+    delete_url = reverse("selfregistration_delete_procedure", args=[draft.public_id])
+    assert f'formaction="{delete_url}"'.encode() in wizard_page.content
+
+    response = client.post(delete_url, {"draft": wizard_page.context["draft"]})
+    assert response.url == reverse("selfregistration")
+    assert list(ProcedureTemplateAnswer.objects.filter(reference_group=submitted.reference_group)) == [submitted]
 
 
 def test_conditional_group_answers_are_required_only_when_shown(wizard):
