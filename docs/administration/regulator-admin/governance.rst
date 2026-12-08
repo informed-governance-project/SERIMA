@@ -13,14 +13,41 @@ The lists, forms, language tabs and the icons beside the drop-downs work as desc
 
 When the platform administrator enables **Self-registration** for your role and regulator, its menu link
 opens the regulator dashboard. It shows the latest visible procedures for your regulator, with
-search, filters, sortable columns and pages. As on the operator dashboard, the filter, the sort order and the number of
-entries per page are saved in your account; the search and the selected status group are kept until you log out. Open an **Under review** procedure and select a questionnaire tab to read the submitted answers.
+search, filters, sortable columns and pages; the gear icon beside **Actions** chooses the columns shown. As on the
+operator dashboard, the filter, the sort order, the hidden columns and the number of entries per page are saved in
+your account; the search and the selected status group are kept until you log out. Open an **Under review** procedure and select a questionnaire tab to read the submitted answers.
 On the **Confirmation** tab, select **Passed** or **Revision required** and add a review comment if needed.
 **Revision required** requires a deadline. Use **Submit review** to save the decision and update the status.
-The dashboard shows the latest submitted version of each procedure. Use **More actions** and then **Version control**
+The dashboard shows the latest submitted version of each procedure. Use **More options** (the three-dot icon) and then **Version control**
 to read older submissions and their regulator feedback. When a new version is submitted, any earlier version
 can be opened from this history in read-only mode.
-**Register data** opens a separate page reserved for the future register.
+On the dashboard, **Export**, in the Self-registration menu bar, opens a window where you choose the **Regulation**,
+the **Status** of the procedures to include (all are selected at first) and the **File format**, Excel (``.xlsx``)
+or CSV (``.csv``), and click **Export** to download it. The file lists each procedure of that regulation with one of
+these statuses once, at its latest submitted version, most recent first, with its status, creation
+date, operator, regulation and reference. The search and filters of the dashboard do not apply to it.
+When a procedure has **Passed**, its **Confirmation** tab also shows **Register population**: one row per register
+column, with the operator's **Submitted** answer and the **Register value** to save, which you can correct.
+**Save to register** adds the operator to the register, or replaces the version shown there, and is then greyed
+out until the next passed version. A corrected value shows *Edited by* with the name and date, and is offered again
+for the next version as long as the operator's answer to that field has not changed. Saving is always your decision:
+a passed procedure does not enter the register on its own.
+**Register data** lists the operators saved to the register. Choose a **Register** and click **Show**: the
+list groups the editions of each regulation, each edition has its own register, and the current one opens first.
+The heading names the register shown.
+As on the dashboard, search the register values, use **Filter** to keep the entries last updated or created
+before or after a date, click a column header to sort, and use the gear icon beside **Actions** to choose the
+columns shown. The filter, the sort order, the hidden columns and the number of entries per page are saved in your
+account; the search is kept until you log out.
+On **Register data**, **Export** in the menu bar opens a window where you choose the **Register**, its **Form version**
+and the **File format**, Excel (``.xlsx``) or CSV (``.csv``), and click **Export** to download it. The window opens on
+the register you last looked at. The file holds every entry of that register, most recently updated first, with all
+its columns: the search, filter, sort and hidden columns of the **Register data** page do not apply to it.
+Choose the columns in **Register configurations**, in the Self-registration administration section. Open a template,
+and in **Register columns** pick a question of its pages for each column, its **Position**, and an optional
+**Label** shown as the column header instead of the question. The register shows **Last update** and **Creation date**
+first, then each column in **Position** order. You can change the columns of a published template;
+questions inside a repeatable group cannot be columns.
 Use **Settings** to reach the Self-registration administration section. Each **Template** has its own
 regulatory scope and questionnaire. Choose the
 regulator and regulation when creating it. The **Creation date** and **Last update** are set automatically, and

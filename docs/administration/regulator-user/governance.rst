@@ -143,3 +143,13 @@ Reset two-factor authentication
 You can reset the two-factor authentication of the operator and incident user accounts, with the **Reset 2FA token**
 button or the **Reset 2FA** action, as described in :ref:`platform-users`. You cannot reset it for regulator accounts,
 nor for your own: use **Account security** in the menu under your name, at the top right of the console.
+
+Self-registration register
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When the platform administrator enables **Self-registration** for your role and regulator, its menu link opens
+**Register data**: the operators that a regulator administrator saved to the register, with the columns chosen for
+the procedure. Choose a **Register** (one per edition of each regulation) and click **Show**. Search, filter, sort, export
+and choose the columns as described in :doc:`/administration/regulator-admin/governance`. You can read the register,
+but reviewing procedures and saving them to the register are for regulator administrators
+(see :doc:`/administration/regulator-admin/governance`).
