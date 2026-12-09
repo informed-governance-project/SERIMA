@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING, TypeGuard
 
+from django.db.models import F
 from django.http import Http404, HttpRequest
 
 from governanceplatform.helpers import get_active_company_from_session
@@ -12,6 +13,8 @@ from .models import ProcedureTemplate, ProcedureTemplateAnswer
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
+
+SUBMISSION_ORDER = (F("submission_date").desc(nulls_last=True), "-creation_date", "-pk")
 
 
 def is_sr_reviewer(user: object) -> TypeGuard[User]:
@@ -83,3 +86,11 @@ def visible_procedure_versions(request: HttpRequest) -> QuerySet[ProcedureTempla
     if is_sr_reviewer(user):
         return regulator_submissions(user)
     return applicant_answers(*applicant(request))
+
+
+def registrable_version(user: User, answer: ProcedureTemplateAnswer) -> bool:
+    """Only the latest version of a procedure, once passed, can be saved to the register."""
+    if answer.status != ProcedureTemplateAnswer.Status.PASSED:
+        return False
+    latest = regulator_submissions(user).filter(reference_group=answer.reference_group).order_by(*SUBMISSION_ORDER).first()
+    return latest is not None and latest.pk == answer.pk

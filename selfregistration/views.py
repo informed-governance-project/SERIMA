@@ -1,7 +1,6 @@
-import io
 from collections import Counter
 from functools import partial
-from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict
+from typing import TYPE_CHECKING, Literal, NamedTuple
 from uuid import UUID, uuid4
 
 from django.conf import settings
@@ -10,14 +9,12 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, OuterRef, Subquery
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import formats, timezone
-from django.utils.http import content_disposition_header
-from django.utils.text import slugify
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
@@ -32,19 +29,18 @@ from governanceplatform.helpers import (
     list_session_key,
     sort_queryset_by_field,
     update_list_params,
-    write_export_csv,
-    write_tables_xlsx,
 )
 from governanceplatform.models import Company, Regulation, User
 
 from .access_control import (
+    SUBMISSION_ORDER,
     applicant,
     applicant_answers,
     applicant_user,
     chosen_company,
     is_sr_regulator,
     is_sr_reviewer,
-    register_templates,
+    registrable_version,
     regulator_submissions,
     visible_procedure_versions,
 )
@@ -58,23 +54,23 @@ from .forms import (
     RegisterExportForm,
     RegisterPopulationForm,
 )
-from .globals import COMPANY_CHOICE_SESSION_KEY
-from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer, RegisterEntry, RegisterValue
-from .register import DATE_COLUMNS, population_rows, register_entries, register_rows, save_to_register, template_columns
+from .globals import COMPANY_CHOICE_SESSION_KEY, CONFIRM_COMPANY_PARAMETER, REGISTER_PAGE, REGISTER_SESSION_KEY
+from .helpers import creation_salt, export_response, initial_procedure_draft, page_responses, procedure_regulations
+from .models import ProcedureQuestionResponse, ProcedureTemplateAnswer, RegisterEntry, RegisterValue
+from .register import (
+    DATE_COLUMNS,
+    edition_label,
+    population_rows,
+    register_entries,
+    register_export_file,
+    register_rows,
+    register_versions,
+    save_to_register,
+    template_columns,
+)
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
-
-    from .models import PageInTemplate
-
-
-SUBMISSION_ORDER = (F("submission_date").desc(nulls_last=True), "-creation_date", "-pk")
-# Opens the homepage dialog, for an operator who reached the module without confirming the company.
-CONFIRM_COMPANY_PARAMETER = "confirm-selfregistration"
-# The register's list preferences page, and the session key of its selected form version.
-REGISTER_PAGE = "selfregistration_register"
-REGISTER_SESSION_KEY = "selfregistration_register_template"
-XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 class ProcedureStep(NamedTuple):
@@ -84,14 +80,6 @@ class ProcedureStep(NamedTuple):
     state: Literal["current", "reachable", "locked"]
     href: str = ""
     action: str = ""
-
-
-class ProcedureDraft(TypedDict):
-    step: int
-    furthest_step: int
-    answers: dict[str, dict[str, list[str]]]
-    counts: dict[str, dict[str, int]]
-    occurrences: dict[str, dict[str, list[str]]]
 
 
 @login_required
@@ -126,21 +114,6 @@ def confirm_company(request: HttpRequest) -> HttpResponse:
         return HttpResponseBadRequest()
     request.session[COMPANY_CHOICE_SESSION_KEY] = active_company.pk if form.cleaned_data["company_choice"] == form.CURRENT else None
     return redirect("selfregistration")
-
-
-def company_confirmation(request: HttpRequest) -> dict[str, object]:
-    """Context for the homepage dialog in which an operator confirms the company before entering the module."""
-    user = request.user
-    if not isinstance(user, User) or not user.is_operator() or "selfregistration" not in user.get_module_permissions():
-        return {}
-    company = get_active_company_from_session(request)
-    if company is None:
-        return {}
-    return {
-        "sr_confirm_form": ConfirmCompanyForm(),
-        "sr_active_company": company,
-        "sr_confirm_open": CONFIRM_COMPANY_PARAMETER in request.GET,
-    }
 
 
 @login_required
@@ -211,32 +184,6 @@ def register_data(request: HttpRequest) -> HttpResponse:
     return render(request, "selfregistration/register_data.html", context)
 
 
-def register_versions(user: User) -> tuple[list[tuple[str, list[ProcedureTemplate]]], ProcedureTemplate | None]:
-    """The registers the regulator user may read, labelled and sorted by label, each with its form versions newest first,
-    and the register opened by default: the published version of the most recently published one."""
-    templates = list(
-        register_templates(user)
-        .select_related("regulation", "regulator")
-        .prefetch_related("translations", "regulation__translations", "regulator__translations")
-        .order_by(F("published_at").desc(nulls_last=True), "-pk")
-    )
-    # Each regulator and regulation has its own register, split by template edition.
-    versions: dict[tuple[int, int], list[ProcedureTemplate]] = {}
-    for candidate in templates:
-        versions.setdefault(register_scope(candidate), []).append(candidate)
-    several_regulators = len({regulator for regulator, _regulation in versions}) > 1
-    groups = sorted(
-        (
-            (f"{editions[0].regulation} — {editions[0].regulator}" if several_regulators else str(editions[0].regulation), editions)
-            for editions in versions.values()
-        ),
-        key=lambda group: group[0].casefold(),
-    )
-    first = next(iter(versions.values()), [])
-    default = next((item for item in first if item.state == ProcedureTemplate.State.PUBLISHED), next(iter(first), None))
-    return groups, default
-
-
 @login_required
 @check_user_is_correct
 @require_http_methods(["GET", "POST"])
@@ -263,18 +210,6 @@ def register_export(request: HttpRequest) -> HttpResponse:
         if any(reference == current for reference, _version in versions):
             form = RegisterExportForm(initial={"register": key, "version": current}, registers=registers)
     return render(request, "modals/sr_export.html", {"form": form, "registers": registers, "title": title})
-
-
-def register_export_file(template: ProcedureTemplate, file_format: str) -> HttpResponse:
-    columns = template_columns(template)
-    table: list[list[str]] = [
-        [_("Last update"), _("Creation date"), *(str(column) for column in columns)],
-        *(
-            [format_export_datetime(row.entry.registered_at), format_export_datetime(row.entry.first_registered_at), *row.cells]
-            for row in register_rows(list(register_entries(template)), columns)
-        ),
-    ]
-    return export_response("SR_register", str(template.regulation), table, file_format)
 
 
 @login_required
@@ -318,38 +253,6 @@ def dashboard_export(request: HttpRequest) -> HttpResponse:
         ),
     ]
     return export_response("SR_procedures", str(regulation), table, form.cleaned_data["file_format"])
-
-
-def export_response(prefix: str, title: str, table: list[list[str]], file_format: str) -> HttpResponse:
-    """The table as a downloaded CSV file, or Excel workbook whose sheet is named after `title`."""
-    filename = f"{prefix}_{slugify(title)}_{timezone.localtime().strftime('%Y%m%d-%H%M')}.{file_format}"
-    if file_format == "csv":
-        response = HttpResponse(write_export_csv(table), content_type="text/csv; charset=utf-8")
-    else:
-        workbook = io.BytesIO()
-        write_tables_xlsx(workbook, [(title, table)])
-        response = HttpResponse(workbook.getvalue(), content_type=XLSX_CONTENT_TYPE)
-    response["Content-Disposition"] = content_disposition_header(as_attachment=True, filename=filename)
-    return response
-
-
-def register_scope(template: ProcedureTemplate) -> tuple[int, int]:
-    return template.regulator_id, template.regulation_id
-
-
-def edition_label(template: ProcedureTemplate) -> str:
-    published = formats.date_format(timezone.localtime(template.published_at), "SHORT_DATE_FORMAT") if template.published_at else ""
-    if template.state == ProcedureTemplate.State.PUBLISHED:
-        return _("Current version (%(date)s)") % {"date": published}
-    return _("Archived version (%(date)s)") % {"date": published}
-
-
-def registrable_version(user: User, answer: ProcedureTemplateAnswer) -> bool:
-    """Only the latest version of a procedure, once passed, can be saved to the register."""
-    if answer.status != ProcedureTemplateAnswer.Status.PASSED:
-        return False
-    latest = regulator_submissions(user).filter(reference_group=answer.reference_group).order_by(*SUBMISSION_ORDER).first()
-    return latest is not None and latest.pk == answer.pk
 
 
 @login_required
@@ -465,29 +368,6 @@ def render_dashboard(
             **dashboard_options,
         },
     )
-
-
-def procedure_regulations(company: Company | None) -> list[tuple[str, list[ProcedureTemplate]]]:
-    templates = ProcedureTemplate.objects.filter(active=True, state=ProcedureTemplate.State.PUBLISHED)
-    # A template with no sector restriction is available to every operator. Without a linked company the
-    # sectors are unknown, so every procedure is offered.
-    if company is not None:
-        templates = templates.filter(Q(sectors__isnull=True) | Q(sectors__in=company.sectors.all()))
-    templates = (
-        templates.select_related("regulation", "regulator")
-        .prefetch_related("translations", "regulation__translations", "regulator__translations")
-        .distinct()
-    )
-    grouped: dict[int, tuple[str, list[ProcedureTemplate]]] = {}
-    for candidate in templates:
-        if candidate.regulation_id not in grouped:
-            grouped[candidate.regulation_id] = (str(candidate.regulation), [])
-        grouped[candidate.regulation_id][1].append(candidate)
-    return sorted(grouped.values(), key=lambda entry: entry[0].casefold())
-
-
-def creation_salt(request: HttpRequest, company: Company | None) -> str:
-    return f"selfregistration.create.{company.pk if company else 'none'}.{request.session.session_key}"
 
 
 @login_required
@@ -676,34 +556,6 @@ def render_procedure_review(
         },
         status=400 if rejected else 200,
     )
-
-
-def page_responses(answer: ProcedureTemplateAnswer, page_id: int) -> list[ProcedureQuestionResponse]:
-    return list(
-        answer.question_responses.filter(Q(placement__page_id=page_id) | Q(placement__parent_group__placement__page_id=page_id))
-        .select_related("placement__parent_group__placement")
-        .order_by("placement__position", "pk")
-    )
-
-
-def initial_procedure_draft(answer: ProcedureTemplateAnswer, pages: list[PageInTemplate]) -> ProcedureDraft:
-    draft: ProcedureDraft = {"step": 0, "furthest_step": 0, "answers": {}, "counts": {}, "occurrences": {}}
-    if answer.public_id == answer.reference_group:
-        return draft
-    previous = (
-        ProcedureTemplateAnswer.objects.filter(company_id=answer.company_id, reference_group=answer.reference_group)
-        .exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
-        .order_by(*SUBMISSION_ORDER)
-        .first()
-    )
-    if previous is not None:
-        for index, page in enumerate(pages, start=1):
-            page_form = ProcedurePageForm(page, responses=page_responses(previous, page.pk))
-            key = str(index)
-            draft["answers"][key] = page_form.draft_answers()
-            draft["counts"][key] = page_form.counts
-            draft["occurrences"][key] = page_form.occurrence_ids
-    return draft
 
 
 def review_procedure(request: HttpRequest, user: User, public_id: UUID) -> HttpResponse:

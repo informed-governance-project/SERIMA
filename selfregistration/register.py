@@ -4,12 +4,16 @@ import datetime as dt
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from django.db.models import F
 from django.utils import formats, timezone
+from django.utils.translation import gettext as _
 from django_countries import countries
 
+from governanceplatform.helpers import format_export_datetime
 from incidents.globals import REGIONAL_AREA
 
 from .access_control import register_templates
+from .helpers import export_response
 from .models import (
     ProcedureTemplate,
     ProcedureTemplateAnswer,
@@ -21,6 +25,7 @@ from .models import (
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
+    from django.http import HttpResponse
 
     from governanceplatform.models import User
 
@@ -145,3 +150,52 @@ def register_rows(entries: list[RegisterEntry], columns: list[RegisterColumn]) -
         )
     }
     return [RegisterRow(entry=entry, cells=[values.get((entry.pk, column.pk), "") for column in columns]) for entry in entries]
+
+
+def register_versions(user: User) -> tuple[list[tuple[str, list[ProcedureTemplate]]], ProcedureTemplate | None]:
+    """The registers the regulator user may read, labelled and sorted by label, each with its form versions newest first,
+    and the register opened by default: the published version of the most recently published one."""
+    templates = list(
+        register_templates(user)
+        .select_related("regulation", "regulator")
+        .prefetch_related("translations", "regulation__translations", "regulator__translations")
+        .order_by(F("published_at").desc(nulls_last=True), "-pk")
+    )
+    # Each regulator and regulation has its own register, split by template edition.
+    versions: dict[tuple[int, int], list[ProcedureTemplate]] = {}
+    for candidate in templates:
+        versions.setdefault(register_scope(candidate), []).append(candidate)
+    several_regulators = len({regulator for regulator, _regulation in versions}) > 1
+    groups = sorted(
+        (
+            (f"{editions[0].regulation} — {editions[0].regulator}" if several_regulators else str(editions[0].regulation), editions)
+            for editions in versions.values()
+        ),
+        key=lambda group: group[0].casefold(),
+    )
+    first = next(iter(versions.values()), [])
+    default = next((item for item in first if item.state == ProcedureTemplate.State.PUBLISHED), next(iter(first), None))
+    return groups, default
+
+
+def register_scope(template: ProcedureTemplate) -> tuple[int, int]:
+    return template.regulator_id, template.regulation_id
+
+
+def edition_label(template: ProcedureTemplate) -> str:
+    published = formats.date_format(timezone.localtime(template.published_at), "SHORT_DATE_FORMAT") if template.published_at else ""
+    if template.state == ProcedureTemplate.State.PUBLISHED:
+        return _("Current version (%(date)s)") % {"date": published}
+    return _("Archived version (%(date)s)") % {"date": published}
+
+
+def register_export_file(template: ProcedureTemplate, file_format: str) -> HttpResponse:
+    columns = template_columns(template)
+    table: list[list[str]] = [
+        [_("Last update"), _("Creation date"), *(str(column) for column in columns)],
+        *(
+            [format_export_datetime(row.entry.registered_at), format_export_datetime(row.entry.first_registered_at), *row.cells]
+            for row in register_rows(list(register_entries(template)), columns)
+        ),
+    ]
+    return export_response("SR_register", str(template.regulation), table, file_format)
