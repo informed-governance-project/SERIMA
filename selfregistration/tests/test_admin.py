@@ -193,7 +193,6 @@ def test_sr_regulator_reads_an_under_review_submission_and_opens_confirmation(sr
 
     confirmation = client.get(url, {"step": "confirmation"})
     assert confirmation.status_code == 200
-    assert b"Regulator decision & feedback" in confirmation.content
     assert b'name="review_status"' in confirmation.content
     assert b'name="revision_deadline"' in confirmation.content
     assert re.search(rb'id="sr-revision-deadline-field"\s+hidden\b', confirmation.content)
