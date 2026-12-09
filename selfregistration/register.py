@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Any
 from django.utils import formats, timezone
 from django_countries import countries
 
-from governanceplatform.models import RegulatorUser, User
 from incidents.globals import REGIONAL_AREA
 
+from .access_control import register_templates
 from .models import (
     ProcedureTemplate,
     ProcedureTemplateAnswer,
@@ -22,15 +22,11 @@ from .models import (
 if TYPE_CHECKING:
     from django.db.models import QuerySet
 
+    from governanceplatform.models import User
+
 
 # The register's own columns, shown before the configured ones; they are also its sort keys.
 DATE_COLUMNS = ("registered_at", "first_registered_at")
-
-
-def register_templates(user: User) -> QuerySet[ProcedureTemplate]:
-    """The template editions whose register the user may read: those of their regulators with the module enabled."""
-    regulators = RegulatorUser.objects.filter(user=user, regulator__functionalities__type="selfregistration").values("regulator_id")
-    return ProcedureTemplate.objects.filter(regulator__in=regulators).exclude(state=ProcedureTemplate.State.DRAFT)
 
 
 def register_column_keys(user: User) -> tuple[str, ...]:

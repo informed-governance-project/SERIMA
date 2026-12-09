@@ -20,7 +20,8 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from django_otp.decorators import otp_required
 
-from selfregistration.views import company_confirmation, is_sr_regulator, is_sr_reviewer
+from selfregistration.access_control import is_sr_regulator, is_sr_reviewer
+from selfregistration.views import company_confirmation
 
 from .async_pdf import forget_pdf_task, get_pdf_task
 from .context_processors import newcomer_modules, user_modules
