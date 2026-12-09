@@ -18,7 +18,6 @@ restricted_names = [
 non_restricted_urls = [
     "privacy",
     "cookies",
-    "sitemap",
     "accessibility",
     "registration",
     "login",

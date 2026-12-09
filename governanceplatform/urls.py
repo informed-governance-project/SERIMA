@@ -107,7 +107,6 @@ urlpatterns = [
     # Cookies Policy
     path("cookies/", views.cookies, name="cookies"),
     # Sitemap
-    path("sitemap/", views.sitemap, name="sitemap"),
     path(
         "robots.txt",
         TemplateView.as_view(

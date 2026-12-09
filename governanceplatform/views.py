@@ -1,5 +1,4 @@
 import json
-from collections import OrderedDict
 from typing import TYPE_CHECKING
 
 from celery.result import AsyncResult
@@ -14,13 +13,12 @@ from django.core.mail import EmailMessage
 from django.db.models.functions import Now
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from django_otp.decorators import otp_required
 
-from selfregistration.access_control import is_sr_regulator, is_sr_reviewer
 from selfregistration.views import company_confirmation
 
 from .async_pdf import forget_pdf_task, get_pdf_task
@@ -38,8 +36,6 @@ from .globals import CLIENT_PREFERENCE_ASPECTS, LIST_PREFERENCE_PAGES, SIGNUP_RO
 from .helpers import (
     celery_health_check,
     clean_client_preference,
-    is_user_operator,
-    is_user_regulator,
     render_error_messages,
     set_preference,
 )
@@ -111,82 +107,6 @@ def privacy(request):
 def cookies(request):
     context = {"cb_settings": settings.COOKIEBANNER}
     return render(request, "home/cookies_policy.html", context)
-
-
-def sitemap(request):
-    user = request.user
-    available_modules = user_modules(request)["user_modules"]
-    modules = OrderedDict(
-        {
-            _("Home"): [
-                {"name": _("Terms of service"), "url": reverse("terms")},
-                {"name": _("Cookies policy"), "url": reverse("cookies")},
-                {"name": _("Accessibility statement"), "url": reverse("accessibility")},
-            ],
-            _("Account"): [
-                {"name": _("Login"), "url": reverse("login")},
-                {"name": _("Create account"), "url": reverse("registration")},
-            ],
-        }
-    )
-
-    if user.is_authenticated:
-        modules[_("Home")].append({"name": _("Contact"), "url": reverse("contact")})
-        if user.is_staff:
-            modules[_("Home")].append({"name": _("Settings"), "url": reverse("admin:index")})
-
-        modules[_("Account")] = [
-            {"name": _("Account management"), "url": reverse("edit_account")},
-            {"name": _("Account security"), "url": reverse("two_factor:profile")},
-            {"name": _("Change password"), "url": reverse("password_change")},
-            {"name": _("Log out"), "url": reverse("logout")},
-        ]
-
-        for a_module in available_modules:
-            type_module = a_module["type"]
-            if type_module == "incidents":
-                incidents_pages = [
-                    {"name": _("Overview"), "url": reverse("incidents")},
-                    {"name": _("Report an incident"), "url": reverse("declaration")},
-                ]
-                if is_user_regulator(user):
-                    incidents_pages.append(
-                        {
-                            "name": _("My reported incidents"),
-                            "url": reverse("regulator_incidents"),
-                        }
-                    )
-                modules[_("Incident notification")] = incidents_pages
-
-            if type_module == "securityobjectives":
-                securityobjectives_pages = [
-                    {"name": _("Dashboard"), "url": reverse("securityobjectives")},
-                ]
-
-                modules[_("Security objectives")] = securityobjectives_pages
-
-            if type_module == "reporting" and is_user_regulator(user):
-                reporting_pages = [
-                    {"name": _("Dashboard"), "url": reverse("reporting")},
-                ]
-
-                modules[_("Reporting")] = reporting_pages
-
-            if type_module == "selfregistration":
-                register_page = {"name": _("Register data"), "url": reverse("selfregistration_register_data")}
-                if is_sr_reviewer(user):
-                    modules[_("Self-registration")] = [
-                        register_page,
-                        {"name": _("Dashboard"), "url": reverse("selfregistration")},
-                        {"name": _("Administration"), "url": reverse("admin:app_list", args=["selfregistration"])},
-                    ]
-                elif is_sr_regulator(user):
-                    modules[_("Self-registration")] = [register_page]
-                elif is_user_operator(user) or user.in_group("IncidentUser"):
-                    modules[_("Self-registration")] = [{"name": _("Overview"), "url": reverse("selfregistration")}]
-
-    context = {"modules": modules}
-    return render(request, "home/sitemap.html", context)
 
 
 def registration_view(request):

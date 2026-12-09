@@ -239,15 +239,6 @@ def test_regulator_user_reads_the_register_but_cannot_review_or_save(register, o
     assert save(client, answer, register).status_code == 404
 
 
-@pytest.mark.parametrize(("administrator", "links"), [(True, 3), (False, 1)])
-def test_sitemap_lists_only_the_self_registration_pages_the_regulator_can_open(register, otp_client, administrator, links):
-    client = otp_client(register["admin"] if administrator else register["reader"])
-    pages = dict(client.get(reverse("sitemap")).context["modules"])["Self-registration"]
-    assert len(pages) == links
-    for page in pages:
-        assert client.get(page["url"]).status_code == 200
-
-
 def test_register_of_another_regulator_is_not_found(register, otp_client):
     other = ProcedureTemplate.objects.create(
         regulator=Regulator.objects.create(), regulation=register["template"].regulation, state=ProcedureTemplate.State.PUBLISHED
