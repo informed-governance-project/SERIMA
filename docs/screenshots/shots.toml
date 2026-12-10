@@ -2248,13 +2248,12 @@ role = "regulator_admin"
 path = "/securityobjectives/"
 viewport = { width = 1440, height = 495 }
 annotate = [
-  { selector = "a.import_so_declaration", box = true, arrow = "top", length = 0, label = "1" },
-  { selector = "th[data-sort-field='company_name']", box = true, arrow = "top", length = 0, label = "2" },
-  { selector = "th[data-sort-field='sectors']", box = true, arrow = "top", length = 0, label = "3" },
-  { selector = "#securityobjectives-table thead th:nth-last-child(2)", box = true, arrow = "top", length = 0, label = "4" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) a[href$='declaration?id=00000000-0000-4000-8000-000000000107']", box = true, arrow = "bottom", length = 0, label = "5" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .custom-icon-comments-disabled", box = true, arrow = "bottom", length = 0, label = "6" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .delete_so_declaration", box = true, arrow = "bottom", length = 0, label = "7" },
+  { selector = "th[data-sort-field='company_name']", box = true, arrow = "top", length = 0, label = "1" },
+  { selector = "th[data-sort-field='sectors']", box = true, arrow = "top", length = 0, label = "2" },
+  { selector = "#securityobjectives-table thead th:nth-last-child(2)", box = true, arrow = "top", length = 0, label = "3" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) a[href$='declaration?id=00000000-0000-4000-8000-000000000107']", box = true, arrow = "bottom", length = 0, label = "4" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .custom-icon-comments-disabled", box = true, arrow = "bottom", length = 0, label = "5" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .delete_so_declaration", box = true, arrow = "bottom", length = 0, label = "6" },
 ]
 
 [[shots]]

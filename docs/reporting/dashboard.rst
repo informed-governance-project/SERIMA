@@ -16,21 +16,15 @@ Due to the complexity of the screen, its different parts will be presented one b
    :alt: Import risk analysis
    :target: ../_static/images/reporting/dashboard-02.png
 
-3.	**Import security objectives**: you can import a security objective to your reports. Clicking this link opens the **Import Security Objectives Statement** pop-up window. From here, you can upload a Security Objectives Statement as an Excel file by selecting the relevant company, evaluation framework, and year. The statement covers the sectors of the company. Once the required information has been provided, you can proceed with the import.
-
-.. figure:: /_static/images/reporting/dashboard-03.png
-   :alt: Import security objectives
-   :target: ../_static/images/reporting/dashboard-03.png
-
-4.	**New project**: As the name suggests, you can start a new project by clicking this button. Clicking the button opens the **New Project** pop-up window, where you can configure and create a new project. Since this pop-up contains several options and features, its functionality will be described in detail later.
+3.	**New project**: As the name suggests, you can start a new project by clicking this button. Clicking the button opens the **New Project** pop-up window, where you can configure and create a new project. Since this pop-up contains several options and features, its functionality will be described in detail later.
 
 .. figure:: /_static/images/reporting/dashboard-04.png
    :alt: New Project
    :target: ../_static/images/reporting/dashboard-04.png
 
-5.	**Search**: The search function is particularly useful when there are many reports available. It allows you to filter reports based on various criteria, making it easier to locate the specific report you are looking for.
+4.	**Search**: The search function is particularly useful when there are many reports available. It allows you to filter reports based on various criteria, making it easier to locate the specific report you are looking for.
 
-6.	**Filter**: You can search among your reports by Base year, Sectors, Author, Standard Regulation, and Standard.
+5.	**Filter**: You can search among your reports by Base year, Sectors, Author, Standard Regulation, and Standard.
 
 .. figure:: /_static/images/reporting/dashboard-05.png
    :alt: Filter
@@ -42,13 +36,13 @@ Due to the complexity of the screen, its different parts will be presented one b
    they still apply after you log out and back in, on any computer or browser.
    The search is kept only until you log out.
 
-7.	**Icon guide**: The **Icon Guide** is represented by a book-shaped icon labeled **AZ**. Clicking this icon displays the legend above the report list.
+6.	**Icon guide**: The **Icon Guide** is represented by a book-shaped icon labeled **AZ**. Clicking this icon displays the legend above the report list.
 
-8.	**Dashboard table column headings**: The header displays key information about the report, including when it was created (Created) and last modified (Modified), the report author (Author), the project name (Name), the applicable regulation (Regulation), the selected standard (Standard), the reference year used for reporting (Base Year), and the selected sectors.
+7.	**Dashboard table column headings**: The header displays key information about the report, including when it was created (Created) and last modified (Modified), the report author (Author), the project name (Name), the applicable regulation (Regulation), the selected standard (Standard), the reference year used for reporting (Base Year), and the selected sectors.
 
 The **Base Year** serves as the reference point for historical comparisons. Data from this year is compared with data from the selected related years, providing a historical view of performance and progress over time.
 
-9.	**Column settings**: By default, all columns listed in point eight (above) are displayed on the dashboard. To hide a column or change which columns are shown, click the **Column Settings** icon, which is a white gear icon on a red background.
+8.	**Column settings**: By default, all columns listed in point seven (above) are displayed on the dashboard. To hide a column or change which columns are shown, click the **Column Settings** icon, which is a white gear icon on a red background.
 
 Clicking the icon opens the **Choice of columns** pop-up, showing all available columns. A checkmark in front of a column name indicates that the column is currently displayed. To hide a column, simply remove the checkmark next to the relevant column name.
 
@@ -65,13 +59,13 @@ In the example below, the **Regulation** and the **Standard** columns were hidde
    :alt: Dashboard table column headings
    :target: ../_static/images/reporting/dashboard-07.png
 
-10.	**Report data**: the table rows show the data of the report (when it was created, modified, by whom it was created, the name, base year, etc.).
+9.	**Report data**: the table rows show the data of the report (when it was created, modified, by whom it was created, the name, base year, etc.).
 
 .. figure:: /_static/images/reporting/dashboard-08.png
    :alt: Report data
    :target: ../_static/images/reporting/dashboard-08.png
 
-11.	**Action icons**: On the Dashboard, each report has a set of action icons displayed on the right-hand side. These icons provide quick access to the available report actions, which are described below:
+10.	**Action icons**: On the Dashboard, each report has a set of action icons displayed on the right-hand side. These icons provide quick access to the available report actions, which are described below:
 
 .. figure:: /_static/images/reporting/dashboard-09.png
    :alt: Action icons
