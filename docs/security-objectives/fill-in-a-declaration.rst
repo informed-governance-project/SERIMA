@@ -194,7 +194,8 @@ regulator's results or comments before.
 .. warning::
 
    A submitted declaration can no longer be changed or deleted: its fields are read-only.
-   To change it, create a new version with **Update** (see `Update a declaration`_).
+   While it is **Under review**, you can only view it. Once the regulator has sent the result of the review,
+   you can change it in a new version with **Update** (see `Update a declaration`_).
 
 The review result
 ~~~~~~~~~~~~~~~~~
@@ -235,9 +236,9 @@ The earlier versions remain unchanged, and are listed under **Version control** 
 
 .. note::
 
-   **Update** is offered on every submitted declaration, not only after a **Revision required**,
-   so you can also send new information to the regulator. While the declaration is **Under review**,
-   the new version carries no result of that review: no comment, and no objective marked for revision.
+   **Update** is offered once the regulator has sent the result of the review, after a **Passed** as well as
+   after a **Revision required**, so you can also send new information to the regulator. It is not offered while
+   the declaration is **Under review**, so that the regulator does not review answers that change in the meantime.
 
 .. _compare-versions:
 

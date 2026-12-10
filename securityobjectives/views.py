@@ -242,6 +242,9 @@ def declaration(request):
     if is_update and standard_answer.status != "UNDE":
         with transaction.atomic():
             standard_answer.lock_versions()
+            standard_answer.refresh_from_db(fields=["status"])
+            if not has_change_permission(request, standard_answer, "update"):
+                return redirect("securityobjectives")
             # Only the latest version is offered for update; a copy of an older one would
             # hide the newer version from both dashboards.
             if standard_answer.get_newer_versions().exists():
@@ -251,7 +254,8 @@ def declaration(request):
         return redirect(f"{reverse('so_declaration')}?id={standard_answer.public_id}")
 
     standard = standard_answer.standard
-    newer_version = standard_answer.get_newer_submitted_version()
+    can_review = is_user_regulator(user) and standard_answer.can_be_reviewed()
+    is_readonly = not can_review if is_user_regulator(user) else standard_answer.status != "UNDE"
 
     security_objectives_queryset = objectives_in_domain_order(standard)
 
@@ -261,11 +265,8 @@ def declaration(request):
         data = json.loads(request.body.decode("utf-8"))
         id_object = data.pop("id", None)
         field_name = next(iter(data))
-        # The page may have been opened before the operator submitted the newer version,
-        # so the browser reloads to show it.
-        if newer_version:
-            return JsonResponse({"success": False, "error": "A newer version was submitted"}, status=409)
-        if field_name in ["review_comment", "status"] and not is_user_regulator(user):
+        # The regulator writes the review, the operator every other field.
+        if (field_name in ["review_comment", "status"]) != is_user_regulator(user):
             return JsonResponse(
                 {
                     "success": False,
@@ -273,14 +274,10 @@ def declaration(request):
                 },
                 status=403,
             )
-        if field_name in ["is_implemented", "justification"] and not standard_answer.status == "UNDE":
-            return JsonResponse(
-                {
-                    "success": False,
-                    "error": f"No permission to update the {field_name}",
-                },
-                status=403,
-            )
+        # The page may have been opened before the declaration was submitted or its review
+        # sent, so the browser reloads to show it read-only (#932).
+        if is_readonly:
+            return JsonResponse({"success": False, "error": "The declaration can no longer be changed"}, status=409)
         if field_name in ["status", "actions"]:
             form = SecurityObjectiveStatusForm(data)
             if form.is_valid():
@@ -445,11 +442,7 @@ def declaration(request):
             )
             initial = model_to_dict(so_status, fields=["status", "actions"])
             initial["is_regulator"] = is_user_regulator(user)
-            initial["is_readonly"] = (
-                newer_version is not None
-                or (is_user_operator(user) and standard_answer.status != "UNDE")
-                or (is_user_regulator(user) and standard_answer.status in ["PASSM", "FAILM"])
-            )
+            initial["is_readonly"] = is_readonly
 
             security_objective.status = so_status
         except SecurityObjectiveStatus.DoesNotExist:
@@ -480,11 +473,7 @@ def declaration(request):
 
             initial["is_regulator"] = is_user_regulator(user)
             initial["has_review_comment"] = bool(standard_answer.review_comment)
-            initial["is_readonly"] = (
-                newer_version is not None
-                or (is_user_operator(user) and standard_answer.status != "UNDE")
-                or (is_user_regulator(user) and standard_answer.status in ["PASSM", "FAILM"])
-            )
+            initial["is_readonly"] = is_readonly
 
             previous_sma = previous_answers_by_measure.get(measure.id)
             measure.answer_modified = previous_standard_answer is not None and (
@@ -521,7 +510,7 @@ def declaration(request):
         "security_objectives": security_objectives,
         "navigation": build_objective_navigation(list(security_objectives), standard_answer, is_user_regulator(user)),
         "standard_answer": standard_answer,
-        "newer_version": newer_version,
+        "can_review": can_review,
         "column_config": column_config,
         "visible_column_count": sum(1 for column in column_config.values() if column["visible"]),
         "score_display": standard.get_score_display_config(),
@@ -693,22 +682,23 @@ def review_comment_declaration(request, standard_answer_id: UUID):
         return JsonResponse({"error": "Declaration not found"}, status=404)
 
     if request.method == "POST":
-        # Waits for a submission of a newer version in progress, so the check below sees it.
+        # Read again under the lock, so a second click on Send finds the review sent.
         standard_answer.lock_versions()
-    newer_version = standard_answer.get_newer_submitted_version()
+        standard_answer.refresh_from_db(fields=["status"])
+    can_review = is_user_regulator(user) and standard_answer.can_be_reviewed()
     initial = model_to_dict(standard_answer, fields=["review_comment", "status"])
     if is_user_operator(user):
         create_entry_log(user, standard_answer, "READ", request)
         initial["is_readonly"] = is_user_operator(user)
     else:
-        initial["is_readonly"] = newer_version is not None or not is_user_regulator(user) or standard_answer.status in ["PASSM", "FAILM"]
+        initial["is_readonly"] = not can_review
         if standard_answer.status == "DELIV":
             initial["status"] = get_standard_answer_status(standard_answer)
 
-    if request.method == "POST" and newer_version:
-        messages.error(request, _("A newer version of this declaration was submitted. Review that version instead."))
+    if request.method == "POST" and not can_review:
+        messages.error(request, _("The review of this declaration can no longer be changed."))
         if is_only_review_comment:
-            return JsonResponse({"success": False, "error": "A newer version was submitted"}, status=409)
+            return JsonResponse({"success": False, "error": "The review can no longer be changed"}, status=409)
         return redirect("securityobjectives")
 
     if request.method == "POST":
@@ -718,7 +708,7 @@ def review_comment_declaration(request, standard_answer_id: UUID):
             initial=initial,
             is_only_review_comment=is_only_review_comment,
         )
-        if is_user_regulator(user) and form.is_valid():
+        if form.is_valid():
             if is_only_review_comment:
                 standard_answer.review_comment = form.cleaned_data["review_comment"]
                 standard_answer.save()
@@ -1047,6 +1037,8 @@ def has_change_permission(request, standard_answer, action):
         match action:
             case "edit" | "download":
                 return (is_user_regulator_sector and standard_answer.status != "UNDE") or (is_standard_answer_in_user_company)
+            case "update":
+                return is_standard_answer_in_user_company and standard_answer.is_review_sent
             case "submit":
                 return (
                     is_standard_answer_in_user_company
@@ -1393,10 +1385,6 @@ def declaration_is_ready_to(standard_answer):
 
 # duplicate a standard answer to keep the versioning
 def duplicate_standard_answer(original):
-    # A review in progress is the regulator's draft: copying its verdicts and comments
-    # would show them to the operator on the new version before the review is sent (#931).
-    drop_review = original.is_review_in_progress
-
     # Copy object
     new_obj = copy.copy(original)
     new_obj.pk = None
@@ -1405,8 +1393,6 @@ def duplicate_standard_answer(original):
     new_obj.status = "UNDE"
     new_obj.submit_date = None
     new_obj.last_update = timezone.now()
-    if drop_review:
-        new_obj.review_comment = None
     new_obj.save()
 
     # Copy SecurityMeasureAmswer
@@ -1415,8 +1401,6 @@ def duplicate_standard_answer(original):
         new_sma = copy.copy(sma)
         new_sma.pk = None
         new_sma.standard_answer = new_obj
-        if drop_review:
-            new_sma.review_comment = ""
         new_sma.save()
     new_obj.save()
 
@@ -1426,8 +1410,6 @@ def duplicate_standard_answer(original):
         new_sos = copy.copy(sos)
         new_sos.pk = None
         new_sos.standard_answer = new_obj
-        if drop_review:
-            new_sos.status = "NOT_REVIEWED"
         new_sos.save()
     new_obj.save()
     return new_obj

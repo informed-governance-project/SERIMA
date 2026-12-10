@@ -2399,7 +2399,7 @@ annotate = [
   { selector = "#so_status_legend_btn", box = true, arrow = "top", length = 0, label = "5" },
   { selector = "#securityobjectives-table thead", box = true, arrow = "top", length = 40, label = "6" },
   { selector = "button[data-bs-target='#SOhideColumns']", box = true, arrow = "left", length = 0, label = "7" },
-  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .update_so_declaration", box = true, arrow = "bottom", length = 0, label = "8" },
+  { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .view_so_declaration", box = true, arrow = "bottom", length = 0, label = "8" },
   { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .custom-icon-comments-disabled", box = true, arrow = "bottom", length = 0, label = "9" },
   { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) .copy_so_declaration", box = true, arrow = "bottom", length = 0, label = "10" },
   { selector = "tr:has(.so_access_log[data-standard-answer-id='00000000-0000-4000-8000-000000000107']) a[href^='/securityobjectives/download/']", box = true, arrow = "bottom", length = 0, label = "11" },

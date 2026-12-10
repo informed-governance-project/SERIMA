@@ -32,6 +32,7 @@ from securityobjectives.models import (
 )
 from securityobjectives.pdf_generation import get_declaration_pdf
 from securityobjectives.templatetags.SO_custom_filters import get_all_versions, status_tooltip
+from securityobjectives.views import duplicate_standard_answer
 
 
 @pytest.mark.django_db
@@ -917,17 +918,121 @@ def _new_version(client, declaration):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("stored_status", REVIEW_IN_PROGRESS)
-def test_a_new_version_made_during_the_review_leaves_its_draft_behind(otp_client, populate_so_db, stored_status):
+def test_operator_cannot_update_a_declaration_under_review(otp_client, populate_so_db, stored_status):
+    declaration = _reviewed_declaration(populate_so_db, stored_status)
+    client, _url = _declaration_as_operator(otp_client, populate_so_db)
+
+    response = client.get(reverse("so_declaration"), {"id": declaration.public_id, "update": "true"})
+
+    assert response.status_code == 302
+    assert StandardAnswer.objects.filter(group=declaration.group).count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stored_status", REVIEW_IN_PROGRESS + REVIEW_SENT)
+def test_regulator_cannot_update_a_declaration(otp_client, populate_so_db, stored_status):
+    declaration = _reviewed_declaration(populate_so_db, stored_status)
+
+    otp_client(_regulator(populate_so_db)).get(reverse("so_declaration"), {"id": declaration.public_id, "update": "true"})
+
+    assert StandardAnswer.objects.filter(group=declaration.group).count() == 1
+
+
+def _post_answer(client, declaration, field_name, value):
+    if field_name == "actions":
+        object_id = SecurityObjectiveStatus.objects.filter(standard_answer=declaration).first().security_objective_id
+    else:
+        object_id = SecurityMeasureAnswer.objects.filter(standard_answer=declaration).first().security_measure_id
+    return client.post(
+        f"{reverse('so_declaration')}?id={declaration.public_id}",
+        data=json.dumps({"id": object_id, field_name: value}),
+        content_type="application/json",
+    )
+
+
+def _answers(declaration):
+    return (
+        list(SecurityMeasureAnswer.objects.filter(standard_answer=declaration).values_list("is_implemented", "justification")),
+        list(SecurityObjectiveStatus.objects.filter(standard_answer=declaration).values_list("actions", "status")),
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stored_status", REVIEW_IN_PROGRESS + REVIEW_SENT)
+@pytest.mark.parametrize(("field_name", "value"), [("is_implemented", False), ("justification", "Changed"), ("actions", "Changed")])
+def test_operator_cannot_change_a_submitted_declaration(otp_client, populate_so_db, stored_status, field_name, value):
     declaration = _reviewed_declaration(populate_so_db, stored_status)
     SecurityObjectiveStatus.objects.filter(standard_answer=declaration).update(status="FAIL")
+    before = _answers(declaration)
+    client, _url = _declaration_as_operator(otp_client, populate_so_db)
 
-    new_version = _new_version(otp_client(_operator(populate_so_db)), declaration)
-    _response, navigation = _navigation(otp_client, _operator(populate_so_db), new_version)
+    response = _post_answer(client, declaration, field_name, value)
 
-    assert new_version.review_comment is None
-    assert not SecurityMeasureAnswer.objects.filter(standard_answer=new_version).exclude(review_comment="").exists()
-    assert set(SecurityObjectiveStatus.objects.filter(standard_answer=new_version).values_list("status", flat=True)) == {"NOT_REVIEWED"}
-    assert "failed" not in {so.nav_symbol for domain in navigation["domains"] for so in domain["objectives"]}
+    assert response.status_code == 409
+    assert _answers(declaration) == before
+
+
+@pytest.mark.django_db
+def test_regulator_cannot_change_the_planned_measures(otp_client, populate_so_db):
+    declaration = _reviewed_declaration(populate_so_db, "DELIV")
+    before = _answers(declaration)
+
+    response = _post_answer(otp_client(_regulator(populate_so_db)), declaration, "actions", "Changed")
+
+    assert response.status_code == 403
+    assert _answers(declaration) == before
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stored_status", REVIEW_SENT)
+def test_regulator_cannot_change_a_review_that_was_sent(otp_client, populate_so_db, stored_status):
+    declaration = _reviewed_declaration(populate_so_db, stored_status)
+
+    response = _post_objective_status(otp_client(_regulator(populate_so_db)), declaration, "FAIL")
+
+    assert response.status_code == 409
+    assert not SecurityObjectiveStatus.objects.filter(standard_answer=declaration, status="FAIL").exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stored_status", REVIEW_SENT)
+def test_regulator_cannot_send_a_review_twice(otp_client, populate_so_db, stored_status):
+    declaration = _reviewed_declaration(populate_so_db, stored_status)
+
+    otp_client(_regulator(populate_so_db)).post(
+        reverse("review_comment_so_declaration", args=[declaration.public_id]), {"review_comment": "Second verdict"}
+    )
+
+    declaration.refresh_from_db()
+    assert declaration.status == stored_status
+    assert declaration.review_comment == DECLARATION_COMMENT
+
+
+def _operator_dashboard(otp_client, populate_so_db):
+    client, _url = _declaration_as_operator(otp_client, populate_so_db)
+    return client.get(reverse("securityobjectives")).content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stored_status", REVIEW_IN_PROGRESS)
+def test_operator_dashboard_offers_no_update_under_review(otp_client, populate_so_db, stored_status):
+    _reviewed_declaration(populate_so_db, stored_status)
+
+    content = _operator_dashboard(otp_client, populate_so_db)
+
+    assert "view_so_declaration" in content
+    assert "update_so_declaration" not in content.split('id="update_so_declaration"')[0]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stored_status", REVIEW_SENT)
+def test_operator_dashboard_offers_the_update_once_the_review_is_sent(otp_client, populate_so_db, stored_status):
+    _reviewed_declaration(populate_so_db, stored_status)
+
+    content = _operator_dashboard(otp_client, populate_so_db)
+
+    assert "view_so_declaration" not in content
+    assert 'class="btn border-0 p-0 update_so_declaration"' in content
 
 
 @pytest.mark.django_db
@@ -946,8 +1051,8 @@ def test_a_new_version_keeps_the_review_that_was_sent(otp_client, populate_so_db
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("stored_status", "shown"), [(s, False) for s in REVIEW_IN_PROGRESS] + [(s, True) for s in REVIEW_SENT])
-def test_the_previous_answer_holds_the_review_comment_only_once_sent(otp_client, populate_so_db, stored_status, shown):
+@pytest.mark.parametrize("stored_status", REVIEW_SENT)
+def test_the_previous_answer_holds_the_review_comment_that_was_sent(otp_client, populate_so_db, stored_status):
     declaration = _reviewed_declaration(populate_so_db, stored_status)
     client = otp_client(_operator(populate_so_db))
     new_version = _new_version(client, declaration)
@@ -956,14 +1061,22 @@ def test_the_previous_answer_holds_the_review_comment_only_once_sent(otp_client,
     content = client.get(reverse("so_declaration"), {"id": new_version.public_id}).content.decode()
 
     assert "so-previous-answer-row" in content
-    assert (MEASURE_COMMENT in content) is shown
+    assert MEASURE_COMMENT in content
 
 
 def _superseded_declaration(otp_client, populate_so_db):
-    """A version under review, and the newer version the operator made from it and submitted."""
-    old_version = _reviewed_declaration(populate_so_db, "DELIV")
+    """A version sent back, and the newer version the operator made from it and submitted."""
+    old_version = _reviewed_declaration(populate_so_db, "FAILM")
     client, _url = _declaration_as_operator(otp_client, populate_so_db)
     new_version = _new_version(client, old_version)
+    StandardAnswer.objects.filter(pk=new_version.pk).update(status="DELIV", submit_date=timezone.now())
+    return old_version, new_version
+
+
+def _replaced_during_the_review(populate_so_db):
+    """A version under review replaced by a submitted newer one, which an update allowed before #932."""
+    old_version = _reviewed_declaration(populate_so_db, "DELIV")
+    new_version = duplicate_standard_answer(old_version)
     StandardAnswer.objects.filter(pk=new_version.pk).update(status="DELIV", submit_date=timezone.now())
     return old_version, new_version
 
@@ -979,7 +1092,7 @@ def _post_objective_status(client, declaration, status):
 
 @pytest.mark.django_db
 def test_regulator_cannot_change_a_superseded_version(otp_client, populate_so_db):
-    old_version, _new = _superseded_declaration(otp_client, populate_so_db)
+    old_version, _new = _replaced_during_the_review(populate_so_db)
 
     response = _post_objective_status(otp_client(_regulator(populate_so_db)), old_version, "FAIL")
 
@@ -988,20 +1101,8 @@ def test_regulator_cannot_change_a_superseded_version(otp_client, populate_so_db
 
 
 @pytest.mark.django_db
-def test_regulator_keeps_reviewing_while_the_newer_version_is_unsubmitted(otp_client, populate_so_db):
-    old_version = _reviewed_declaration(populate_so_db, "DELIV")
-    client, _url = _declaration_as_operator(otp_client, populate_so_db)
-    _new_version(client, old_version)
-
-    response = _post_objective_status(otp_client(_regulator(populate_so_db)), old_version, "FAIL")
-
-    assert response.status_code == 200
-    assert SecurityObjectiveStatus.objects.filter(standard_answer=old_version, status="FAIL").exists()
-
-
-@pytest.mark.django_db
 def test_regulator_cannot_send_the_review_of_a_superseded_version(otp_client, populate_so_db):
-    old_version, _new = _superseded_declaration(otp_client, populate_so_db)
+    old_version, _new = _replaced_during_the_review(populate_so_db)
     SecurityObjectiveStatus.objects.filter(standard_answer=old_version).update(status="PASS")
 
     otp_client(_regulator(populate_so_db)).post(
@@ -1015,7 +1116,7 @@ def test_regulator_cannot_send_the_review_of_a_superseded_version(otp_client, po
 
 @pytest.mark.django_db
 def test_regulator_cannot_comment_a_superseded_version(otp_client, populate_so_db):
-    old_version, _new = _superseded_declaration(otp_client, populate_so_db)
+    old_version, _new = _replaced_during_the_review(populate_so_db)
 
     response = otp_client(_regulator(populate_so_db)).post(
         f"{reverse('review_comment_so_declaration', args=[old_version.public_id])}?only_review_comment=true",
@@ -1028,12 +1129,11 @@ def test_regulator_cannot_comment_a_superseded_version(otp_client, populate_so_d
 
 
 @pytest.mark.django_db
-def test_regulator_is_sent_to_the_newer_version(otp_client, populate_so_db):
-    old_version, new_version = _superseded_declaration(otp_client, populate_so_db)
+def test_regulator_cannot_send_a_replaced_version_from_its_page(otp_client, populate_so_db):
+    old_version, _new = _replaced_during_the_review(populate_so_db)
 
     content = otp_client(_regulator(populate_so_db)).get(reverse("so_declaration"), {"id": old_version.public_id}).content.decode()
 
-    assert f"{reverse('so_declaration')}?id={new_version.public_id}" in content
     assert 'id="so_send_button"' not in content
 
 
@@ -1104,29 +1204,12 @@ def test_operator_cannot_update_a_version_that_has_a_newer_one(otp_client, popul
 @pytest.mark.django_db
 @pytest.mark.parametrize("status", ["ALL_PASS", "ALL_FAIL"])
 def test_regulator_cannot_mark_every_objective_of_a_superseded_version(otp_client, populate_so_db, status):
-    old_version, _new = _superseded_declaration(otp_client, populate_so_db)
+    old_version, _new = _replaced_during_the_review(populate_so_db)
 
     response = _post_objective_status(otp_client(_regulator(populate_so_db)), old_version, status)
 
     assert response.status_code == 409
     assert set(SecurityObjectiveStatus.objects.filter(standard_answer=old_version).values_list("status", flat=True)) == {"NOT_REVIEWED"}
-
-
-@pytest.mark.django_db
-def test_a_superseded_version_keeps_its_planned_measures(otp_client, populate_so_db):
-    old_version, _new = _superseded_declaration(otp_client, populate_so_db)
-    client, _url = _declaration_as_operator(otp_client, populate_so_db)
-    objective_status = SecurityObjectiveStatus.objects.filter(standard_answer=old_version).first()
-
-    response = client.post(
-        f"{reverse('so_declaration')}?id={old_version.public_id}",
-        data=json.dumps({"id": objective_status.security_objective_id, "actions": "Planned later"}),
-        content_type="application/json",
-    )
-
-    objective_status.refresh_from_db()
-    assert response.status_code == 409
-    assert objective_status.actions != "Planned later"
 
 
 @pytest.mark.django_db
