@@ -137,7 +137,7 @@ def test_copy_succeeds_while_the_framework_is_active(operator_client, declaratio
 @pytest.mark.django_db()
 def test_a_new_version_is_still_created_on_a_deactivated_framework(operator_client, standard, declaration):
     """An operator sent back for revision is not stranded by a framework retired meanwhile."""
-    declaration.status = "FAIL"
+    declaration.status = "FAILM"
     declaration.save()
     standard.active = False
     standard.save()
