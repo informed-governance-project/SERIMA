@@ -133,7 +133,9 @@ Points 8 to 13 are the actions of each declaration, in the order they appear in 
 8. **Edit / Review**: The pencil icon. Its tooltip tells you what it does:
 
    - **Edit** on an unsubmitted declaration: opens it so that you can fill it in.
-   - **Review** on a submitted declaration: opens the **Update or review security objectives statement** pop-up.
+   - **View** on a declaration **Under review**: opens it read-only. It cannot be changed until the regulator
+     has sent the result of the review.
+   - **Review** on a declaration whose review was sent: opens the **Update or review security objectives statement** pop-up.
      **Review** opens the declaration read-only; **Update** creates a new, unsubmitted version of it, with your answers,
      which you can change and submit again. Use it after a **Revision required**.
 
