@@ -553,9 +553,13 @@ class StandardAnswer(models.Model):
         """
         return StandardAnswer.objects.filter(group=self.group, creation_date__gt=self.creation_date)
 
-    def get_newer_submitted_version(self) -> StandardAnswer | None:
-        """The latest version of the declaration submitted after this one, which replaces it."""
-        return self.get_newer_versions().exclude(status="UNDE").order_by("-creation_date").first()
+    def can_be_reviewed(self) -> bool:
+        """Whether the regulator may still change the review of this version.
+
+        The operator cannot update a declaration under review (#932), but versions replaced
+        before that rule may still be under review: only the latest version is reviewed.
+        """
+        return self.is_review_in_progress and not self.get_newer_versions().exists()
 
     def lock_versions(self) -> None:
         """Hold the declaration's versions until the current transaction ends.
