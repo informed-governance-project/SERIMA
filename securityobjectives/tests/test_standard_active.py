@@ -1,8 +1,7 @@
 """Retiring an evaluation framework with Standard.active.
 
 A deactivated framework accepts no new declaration: it leaves the operator's creation
-picker and the regulator's import picker, and copying an earlier declaration onto it is
-refused. Only the new-version path stays open, so an operator whose declaration the
+picker, and copying an earlier declaration onto it is refused. Only the new-version path stays open, so an operator whose declaration the
 regulator sent back can still revise it on the framework it was made against.
 """
 
@@ -51,11 +50,6 @@ def regulator_user(populate_so_db):
 
 
 @pytest.fixture
-def regulator_client(otp_client, regulator_user):
-    return otp_client(regulator_user)
-
-
-@pytest.fixture
 def reporting_client(otp_client, regulator_user):
     """The reporting pages are gated per regulator, so grant the functionality first."""
     regulator = regulator_user.regulators.first()
@@ -93,17 +87,6 @@ def test_creation_refuses_a_deactivated_framework(operator_client, standard):
     )
 
     assert StandardAnswer.objects.count() == before
-
-
-@pytest.mark.django_db()
-def test_import_picker_drops_a_deactivated_framework(regulator_client, standard):
-    url = reverse("import_so_declaration")
-    assert str(standard) in regulator_client.get(url).content.decode()
-
-    standard.active = False
-    standard.save()
-
-    assert str(standard) not in regulator_client.get(url).content.decode()
 
 
 @pytest.mark.django_db()

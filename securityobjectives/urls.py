@@ -30,7 +30,6 @@ from .views import (
     download_security_objectives_export,
     export_security_objectives,
     get_security_objectives,
-    import_so_declaration,
     review_comment_declaration,
     security_objectives_export_status,
     submit_declaration,
@@ -84,8 +83,6 @@ urlpatterns = [
         declaration_pdf_download,
         name="security_objective_pdf_download",
     ),
-    # Import SO declaction
-    path("import", import_so_declaration, name="import_so_declaration"),
     # Export SO declarations
     path("export", export_security_objectives, name="export_security_objectives"),
     path(

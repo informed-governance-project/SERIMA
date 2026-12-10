@@ -19,23 +19,10 @@ If the import is successful, the red cross will be replaced in the project table
    :alt: Risk Assessment column
    :target: ../_static/images/reporting/import-risk-analysis-03.png
 
-Import Security Objectives
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Security Objectives
+~~~~~~~~~~~~~~~~~~~
 
-You can import security objectives in two ways.
-
-1.	You can choose a table cell (the relevant column of the operator for a certain year), where you can see a red cross icon. Once you click the icon, the **Import Security Objectives Statement** popup window appears. In this case, the operator, the evaluation framework and the year will be pre-selected.
-
-2.	You can use the link **Import security objectives** above the report table. In this case, the **Import Security Objectives Statement** popup window appears, but the fields will not be pre-selected (you can import security objectives for any of the operators).
-
-.. figure:: /_static/images/reporting/import-risk-analysis-04.png
-   :alt: Import Risk Analysis
-   :target: ../_static/images/reporting/import-risk-analysis-04.png
-
-To import a security objective, select an Excel file (not a JSON file). Only security objectives with the status **Passed and Sent** can be exported from the project. To verify this, go to the **Security Objectives** module and review the list of security objectives and their current statuses.
-
-.. figure:: /_static/images/reporting/import-risk-analysis-05.png
-   :alt: Security Objectives module
-   :target: ../_static/images/reporting/import-risk-analysis-05.png
-
-All other statuses will not be included in the reporting module because, for statistics and analysis, the regulator can be considered only validated data.
+The **Security Objectives** column needs no import: it shows a green checkmark once the operator has, for that year,
+a declaration with the status **Passed and sent** in the **Security Objectives** module (see
+:doc:`/security-objectives/review-a-declaration`). Declarations with any other status are not used by the reporting module,
+which relies on validated data only.

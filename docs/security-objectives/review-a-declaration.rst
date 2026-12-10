@@ -19,25 +19,22 @@ The dashboard works as described in :doc:`dashboard`, with the differences numbe
    :alt: Regulator's dashboard with its differences from the operator's dashboard numbered
    :target: ../_static/images/security-objectives/review-a-declaration-01.png
 
-1. **Import**: Replaces **New assessment**. It adds a declaration from an Excel file (see `Import a declaration`_).
-   An **Export** link follows it when you have the right to export (see `Export the list of declarations`_).
-
-2. **Company**: Replaces the **Creator** column: the operator that submitted the declaration.
+1. **Company**: Replaces the **Creator** column: the operator that submitted the declaration.
    In the **Filter** panel, **Submitter** selects an operator rather than a person.
 
-3. **Sectors**: A column operators do not have: the sectors of the operator, set in its configuration
+2. **Sectors**: A column operators do not have: the sectors of the operator, set in its configuration
    (see :ref:`regulator-operators`). You can sort the list by it, the **Search** also looks in it, and the **Filter** panel
    has a **Sectors** field.
 
-4. **Progress**: The share of the objectives you have reviewed. Once all are reviewed, a **Send** button
+3. **Progress**: The share of the objectives you have reviewed. Once all are reviewed, a **Send** button
    replaces the bar until you send the result (see `Send the result`_).
 
-5. **Review**: The pencil icon opens the declaration for review.
+4. **Review**: The pencil icon opens the declaration for review.
 
-6. **Review comment**: Greyed out until every objective is reviewed. It then opens the **Review** pop-up, where you write
+5. **Review comment**: Greyed out until every objective is reviewed. It then opens the **Review** pop-up, where you write
    your comment and send the result; once the result is sent, it shows your comment read-only.
 
-7. **Delete**: Deletes the declaration.
+6. **Delete**: Deletes the declaration.
 
    .. warning::
 
@@ -45,7 +42,8 @@ The dashboard works as described in :doc:`dashboard`, with the differences numbe
       Only the version listed is deleted: the previous version, if any, then appears in the list.
 
 The dashboard lists submitted declarations only, one row per declaration with its latest submitted version.
-While an operator prepares an update, you keep seeing the version they last submitted. There is no **Duplicate** icon.
+While an operator prepares an update, you keep seeing the version they last submitted. There is no **New assessment**
+button and no **Duplicate** icon: declarations come from operators only.
 
 Click the **Icon guide** to see the statuses as regulators see them:
 
@@ -246,27 +244,6 @@ and its PDF.
 .. figure:: /_static/images/security-objectives/review-a-declaration-10.png
    :alt: Version control pop-up with four versions, three with the status Revision required and sent and the first Under review
    :target: ../_static/images/security-objectives/review-a-declaration-10.png
-
-Import a declaration
-~~~~~~~~~~~~~~~~~~~~
-
-When an operator gives you its declaration as an Excel file rather than through the platform, import it:
-
-1. Click **Import** in the top-right corner of the module.
-2. In the **Import Security Objectives Statement** pop-up, select the file, then the **Company**,
-   the **Evaluation Framework** and the **Year** of the declaration. The declaration covers the sectors of the company.
-3. Click **Import**.
-
-The declaration is created with the status **Under review** and today's submission date, in the name of an administrator
-of the company, and you review it like any other. Regulator users can import only for the companies in the sectors assigned to them.
-
-.. important::
-
-   The file must follow the layout the platform reads. On the sheet that was active when the file was saved,
-   rows 4 to 120 each describe one objective: column B holds the objective code (the text before a colon),
-   column G the evidence, column H the justification, and column I the maturity level reached, as a whole number.
-   For each objective, the measures of the levels from 1 up to that level are turned on, and the evidence and
-   justification go to the first measure of the level reached. Rows whose code is not in the framework are ignored.
 
 Export the list of declarations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

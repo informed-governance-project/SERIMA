@@ -159,7 +159,6 @@ class RestrictViewsMiddleware:
                     request.path.startswith("/incidents/incident/")
                     or request.path == reverse("regulator_incidents")
                     or request.path.startswith("/reporting/")
-                    or request.path == reverse("import_so_declaration")
                     or request.path.startswith(reverse("export_incidents"))
                 ):
                     raise Http404()

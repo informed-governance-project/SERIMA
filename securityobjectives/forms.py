@@ -175,43 +175,6 @@ class SelectSOStandardForm(forms.Form):
             self.fields["year"].disabled = True
 
 
-class ImportSOForm(forms.Form):
-    import_file = forms.FileField(
-        required=True,
-    )
-
-    standard = forms.ChoiceField(
-        widget=forms.Select(),
-        required=True,
-        label=_("Evaluation Framework"),
-    )
-
-    company = forms.ChoiceField(
-        widget=forms.Select(),
-        required=True,
-        label=_("Company"),
-    )
-
-    year = forms.ChoiceField(
-        widget=forms.Select(),
-        choices=[(year, year) for year in range(timezone.now().year - 3, timezone.now().year + 2)],
-        required=True,
-        initial=timezone.now().year,
-        label=_("Year"),
-    )
-
-    def __init__(self, *args, **kwargs):
-        choices = kwargs.pop("choices", {})
-        super().__init__(*args, **kwargs)
-
-        if choices.get("standard") and choices.get("company"):
-            self.fields["standard"].choices = choices["standard"]
-            self.fields["company"].choices = choices["company"]
-        else:
-            for field_name in ["standard", "company", "year"]:
-                self.fields[field_name].disabled = True
-
-
 class CopySOForm(forms.Form):
     year = forms.ChoiceField(
         widget=forms.Select(),

@@ -6,7 +6,6 @@ from collections import defaultdict
 from functools import partial
 from typing import TYPE_CHECKING
 
-import openpyxl
 from celery.exceptions import CeleryError
 from django.conf import settings
 from django.contrib import messages
@@ -52,12 +51,11 @@ from governanceplatform.helpers import (
     is_user_operator,
     is_user_regulator,
     render_error_messages,
-    safe_redirect_to_referer,
     sort_queryset_by_field,
     update_list_params,
     user_in_group,
 )
-from governanceplatform.models import Company, Regulation, Sector, User
+from governanceplatform.models import Regulation, Sector, User
 from reporting.models import CompanyProject
 
 from .email import send_email
@@ -65,7 +63,6 @@ from .filters import StandardAnswerFilter
 from .forms import (
     CopySOForm,
     ExportSecurityObjectivesForm,
-    ImportSOForm,
     ReviewForm,
     SecurityObjectiveAnswerForm,
     SecurityObjectiveStatusForm,
@@ -856,167 +853,6 @@ def declaration_pdf_download(request, task_id: UUID):
     create_entry_log(request.user, standard_answer, "DOWNLOAD", request)
 
     return response
-
-
-@login_required
-@otp_required
-def import_so_declaration(request):
-    user = request.user
-    regulator = user.regulators.first()
-    standard_list = [(standard.id, str(standard)) for standard in Standard.objects.filter(regulator=regulator, active=True)]
-
-    if not standard_list:
-        messages.error(request, _("No data available"))
-
-    companies_queryset = (
-        Company.objects.filter(sectors__in=user.get_sectors().values_list("id", flat=True)).distinct()
-        if user_in_group(user, "RegulatorUser")
-        else Company.objects.all()
-    )
-
-    company_list = [(company.id, str(company)) for company in companies_queryset]
-
-    try:
-        initial = {}
-        if "company_id" in request.GET:
-            company_id = int(request.GET.get("company_id"))
-            if not companies_queryset.filter(id=company_id).exists():
-                messages.error(request, _("Forbidden"))
-            initial["company"] = company_id
-
-        if "year" in request.GET:
-            initial["year"] = int(request.GET.get("year"))
-
-        if "standard_id" in request.GET:
-            initial["standard"] = int(request.GET.get("standard_id"))
-
-    except ValueError, TypeError:
-        messages.error(request, _("Invalid request"))
-
-    choices = {
-        "standard": standard_list,
-        "company": company_list,
-    }
-
-    if request.method == "POST":
-        form = ImportSOForm(
-            request.POST,
-            request.FILES,
-            initial=initial or {},
-            choices=choices,
-        )
-        if form.is_valid():
-            try:
-                wb = openpyxl.load_workbook(form.cleaned_data["import_file"])
-                ws = wb.active
-            except Exception as e:
-                messages.error(request, _("Error opening the file: {}").format(str(e)))
-                return safe_redirect_to_referer(request, "securityobjectives")
-
-            measure_answers_imported = []
-            default_text = "Free text field"
-            standard_id = form.cleaned_data["standard"]
-            company_id = form.cleaned_data["company"]
-            year = form.cleaned_data["year"]
-
-            try:
-                standard = Standard.objects.get(pk=standard_id)
-                company = Company.objects.get(pk=company_id)
-                users = company.user_set.filter(is_staff=True)
-                if users:
-                    user = users.first()
-                else:
-                    messages.error(
-                        request,
-                        _("No users for this company"),
-                    )
-                    return safe_redirect_to_referer(request, "securityobjectives")
-
-                group = StandardAnswerGroup.objects.create(company=company)
-
-                new_standard_answer = StandardAnswer(
-                    standard=standard,
-                    status=STANDARD_ANSWER_REVIEW_STATUS[1][0],  # Default UNDER REVIEW
-                    submitter_user=user,
-                    submitter_company=company,
-                    creator_name=user.get_full_name(),
-                    creator_company_name=str(company),
-                    year_of_submission=year,
-                    submit_date=timezone.now(),
-                    group=group,
-                )
-                new_standard_answer.save()
-
-            except Standard.DoesNotExist, Company.DoesNotExist:
-                messages.error(
-                    request,
-                    _("An error occurred while importing the declaration file."),
-                )
-                return safe_redirect_to_referer(request, "securityobjectives")
-
-            security_objectives = {obj.unique_code: obj for obj in standard.security_objectives.all()}
-
-            for row in ws.iter_rows(min_row=4, max_row=120, max_col=9, values_only=True):
-                security_objective_code = row[1].split(":")[0] if row[1] else None
-                if security_objective_code:
-                    evidence = row[6] if row[6] and default_text not in str(row[6]) else None
-                    justification = row[7] if row[7] and default_text not in str(row[7]) else None
-                    maturity_level = row[8] if isinstance(row[8], int) else None
-                    if evidence or justification or maturity_level is not None:
-                        maturity_level = maturity_level if maturity_level else 0
-                        evidence = evidence if evidence else ""
-                        justification = justification if justification else ""
-                        evidence_and_justification = f"{evidence}\n\n{justification}" if evidence else justification
-
-                        security_objective = security_objectives.get(security_objective_code)
-
-                        if security_objective:
-                            security_measures = SecurityMeasure.objects.filter(
-                                security_objective=security_objective,
-                                maturity_level__level__lte=maturity_level,
-                            )
-
-                            for sm in security_measures:
-                                sma_justification = evidence_and_justification if sm.maturity_level.level == maturity_level else ""
-                                if sma_justification:
-                                    evidence_and_justification = ""
-                                is_implemented = (
-                                    True if sm.maturity_level.level <= maturity_level and not sm.maturity_level.level == 0 else False
-                                )
-                                measure_answers_imported.append(
-                                    SecurityMeasureAnswer(
-                                        standard_answer=new_standard_answer,
-                                        security_measure=sm,
-                                        justification=sma_justification,
-                                        is_implemented=is_implemented,
-                                    )
-                                )
-
-            SecurityMeasureAnswer.objects.bulk_create(measure_answers_imported)
-
-            for sma in measure_answers_imported:
-                security_measure = sma.security_measure
-                standard_answer = sma.standard_answer
-                so_score = calculate_so_score(security_measure, standard_answer)
-
-                if so_score is not None:
-                    SecurityObjectiveStatus.objects.update_or_create(
-                        standard_answer=sma.standard_answer,
-                        security_objective=sma.security_measure.security_objective,
-                        defaults={
-                            "score": so_score,
-                            "standard_answer": standard_answer,
-                            "security_objective": security_measure.security_objective,
-                        },
-                    )
-
-            create_entry_log(user, new_standard_answer, "IMPORT", request)
-            messages.success(request, ("The security objectives declaration has been imported."))
-            return safe_redirect_to_referer(request, "securityobjectives")
-
-    form = ImportSOForm(initial=initial or {}, choices=choices)
-    context = {"form": form}
-    return render(request, "modals/import_so_declaration.html", context=context)
 
 
 def has_change_permission(request, standard_answer, action):
