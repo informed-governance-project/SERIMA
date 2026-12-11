@@ -170,6 +170,8 @@ Points 8 to 13 are the actions of each declaration, in the order they appear in 
     domain shows no such line.
 
 12. **Delete**: Deletes the declaration. Only unsubmitted declarations can be deleted; for the others, the icon is greyed out.
+    Deleting an update deletes only that version: the confirmation says so, and the version you submitted before
+    appears in the list again.
 
 13. **More options**: The three-dot icon opens a menu with the **Access Log** and **Version control**,
     which is greyed out until the declaration has been submitted.

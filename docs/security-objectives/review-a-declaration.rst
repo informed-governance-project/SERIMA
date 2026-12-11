@@ -37,12 +37,18 @@ The dashboard works as described in :doc:`dashboard`, with the differences numbe
 6. **Review comment**: Greyed out until every objective is reviewed. It then opens the **Review** pop-up, where you write
    your comment and send the result; once the result is sent, it shows your comment read-only.
 
-7. **Delete**: Deletes the declaration.
+7. **Delete**: Deletes the version listed. Shown to regulator administrators only.
 
    .. warning::
 
-      Unlike operators, you can delete a declaration whatever its status, and the operator loses it too.
-      Only the version listed is deleted: the previous version, if any, then appears in the list.
+      Unlike operators, a regulator administrator can delete a submitted declaration whatever its review status,
+      and the operator loses it too. Only the version listed is deleted: the confirmation says so, and the previous
+      version, if any, becomes current again and appears in the list. Without a previous version, the declaration
+      is deleted for good.
+      If the operator is preparing an update of the declaration, the confirmation warns you: the update is kept,
+      with the answers of the version you delete, and the operator can still submit it. When the version you delete
+      is the only submitted one, the declaration leaves your list until the operator submits that update.
+      The deletion is recorded in the declaration's access log, which operators do not see.
 
 The dashboard lists submitted declarations only, one row per declaration with its latest submitted version.
 While an operator prepares an update, you keep seeing the version they last submitted. There is no **Duplicate** icon.
