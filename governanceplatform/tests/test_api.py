@@ -483,7 +483,13 @@ def test_declaration_detail_is_logged_for_the_operator_company_but_not_the_list(
     assert not LogStandardAnswer.objects.exists()
     client.get(reverse("api:declaration-detail", kwargs={"reference": records["group"].group_id}), **auth(bearer))
     log = LogStandardAnswer.objects.get()
-    assert (log.standard_answer, log.entity_name, log.action) == (records["declaration"], "Company", "API READ")
+    # The web access log reads entries through the group (#952).
+    assert (log.standard_answer, log.group, log.entity_name, log.action) == (
+        records["declaration"],
+        records["group"],
+        "Company",
+        "API READ",
+    )
 
 
 def test_regulator_declaration_read_is_logged_with_the_regulator(client, api_user, bearer, records):
