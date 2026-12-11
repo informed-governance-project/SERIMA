@@ -19,31 +19,39 @@ The dashboard works as described in :doc:`dashboard`, with the differences numbe
    :alt: Regulator's dashboard with its differences from the operator's dashboard numbered
    :target: ../_static/images/security-objectives/review-a-declaration-01.png
 
-1. **Company**: Replaces the **Creator** column: the operator that submitted the declaration.
+1. **Export**: Replaces **New assessment**: regulators do not create declarations. The link appears when you have
+   the right to export (see `Export the list of declarations`_).
+
+2. **Company**: Replaces the **Creator** column: the operator that submitted the declaration.
    In the **Filter** panel, **Submitter** selects an operator rather than a person.
 
-2. **Sectors**: A column operators do not have: the sectors of the operator, set in its configuration
+3. **Sectors**: A column operators do not have: the sectors of the operator, set in its configuration
    (see :ref:`regulator-operators`). You can sort the list by it, the **Search** also looks in it, and the **Filter** panel
    has a **Sectors** field.
 
-3. **Progress**: The share of the objectives you have reviewed. Once all are reviewed, a **Send** button
+4. **Progress**: The share of the objectives you have reviewed. Once all are reviewed, a **Send** button
    replaces the bar until you send the result (see `Send the result`_).
 
-4. **Review**: The pencil icon opens the declaration for review.
+5. **Review**: The pencil icon opens the declaration for review.
 
-5. **Review comment**: Greyed out until every objective is reviewed. It then opens the **Review** pop-up, where you write
+6. **Review comment**: Greyed out until every objective is reviewed. It then opens the **Review** pop-up, where you write
    your comment and send the result; once the result is sent, it shows your comment read-only.
 
-6. **Delete**: Deletes the declaration.
+7. **Delete**: Deletes the version listed. Shown to regulator administrators only.
 
    .. warning::
 
-      Unlike operators, you can delete a declaration whatever its status, and the operator loses it too.
-      Only the version listed is deleted: the previous version, if any, then appears in the list.
+      Unlike operators, a regulator administrator can delete a submitted declaration whatever its review status,
+      and the operator loses it too. Only the version listed is deleted: the confirmation says so, and the previous
+      version, if any, becomes current again and appears in the list. Without a previous version, the declaration
+      is deleted for good.
+      If the operator is preparing an update of the declaration, the confirmation warns you: the update is kept,
+      with the answers of the version you delete, and the operator can still submit it. When the version you delete
+      is the only submitted one, the declaration leaves your list until the operator submits that update.
+      The deletion is recorded in the declaration's access log, which operators do not see.
 
 The dashboard lists submitted declarations only, one row per declaration with its latest submitted version.
-While an operator prepares an update, you keep seeing the version they last submitted. There is no **New assessment**
-button and no **Duplicate** icon: declarations come from operators only.
+While an operator prepares an update, you keep seeing the version they last submitted. There is no **Duplicate** icon.
 
 Click the **Icon guide** to see the statuses as regulators see them:
 

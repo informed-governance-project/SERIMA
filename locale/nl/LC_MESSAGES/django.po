@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 11:44+0100\n"
+"POT-Creation-Date: 2026-12-11 12:40+0100\n"
 "PO-Revision-Date: 2026-12-07 13:59+0000\n"
 "Last-Translator: Christophe Vermeulen <Christophe.Vermeulen@ibpt.be>\n"
 "Language-Team: \n"
@@ -52,7 +52,7 @@ msgstr "Categorieën van entiteiten"
 #: incidents/models.py:346 incidents/views.py:996 reporting/admin.py:69
 #: reporting/filters.py:31 reporting/forms.py:48 reporting/forms.py:168
 #: reporting/models.py:323 reporting/models.py:499
-#: securityobjectives/filters.py:24 securityobjectives/forms.py:307
+#: securityobjectives/filters.py:24 securityobjectives/forms.py:270
 #: securityobjectives/globals.py:41 securityobjectives/tasks.py:76
 msgid "Sectors"
 msgstr "Sectoren"
@@ -568,7 +568,7 @@ msgid "Email address"
 msgstr "E-mailadres"
 
 #: governanceplatform/forms.py:54 incidents/models.py:1022
-#: reporting/models.py:378 securityobjectives/models.py:686
+#: reporting/models.py:378 securityobjectives/models.py:693
 msgid "Role"
 msgstr "Rol"
 
@@ -660,7 +660,7 @@ msgstr "Exporteren"
 
 #: governanceplatform/globals.py:47 securityobjectives/models.py:191
 #: securityobjectives/models.py:383 securityobjectives/models.py:412
-#: securityobjectives/models.py:631
+#: securityobjectives/models.py:638
 msgid "Security Objective"
 msgstr "Beveiligingsdoelstelling"
 
@@ -704,7 +704,7 @@ msgstr "Het CSRF-token is verlopen. Probeer het nog eens."
 msgid "Session expired. Please log in again to continue."
 msgstr "De sessie is verlopen. Meld u opnieuw aan om door te gaan."
 
-#: governanceplatform/middleware.py:253
+#: governanceplatform/middleware.py:252
 msgid "For security reasons, you will need to log in again to access it."
 msgstr ""
 "Uit veiligheidsoverwegingen moet u zich opnieuw authenticeren om toegang te "
@@ -899,7 +899,7 @@ msgstr "Gebruikers"
 #: governanceplatform/models.py:580 governanceplatform/models.py:616
 #: incidents/models.py:1016 incidents/models.py:1312
 #: incidents/templatetags/custom_filters.py:84 reporting/models.py:372
-#: securityobjectives/models.py:680 securityobjectives/models.py:705
+#: securityobjectives/models.py:687 securityobjectives/models.py:723
 #: securityobjectives/templatetags/SO_custom_filters.py:138
 msgid "User"
 msgstr "Gebruiker"
@@ -963,8 +963,8 @@ msgstr "Regelgevingen"
 #: governanceplatform/models.py:662 incidents/forms.py:1332
 #: incidents/globals.py:173 incidents/globals.py:188 incidents/models.py:503
 #: incidents/models.py:1319 incidents/tasks.py:265 reporting/admin.py:116
-#: reporting/forms.py:143 securityobjectives/forms.py:289
-#: securityobjectives/models.py:286 securityobjectives/models.py:711
+#: reporting/forms.py:143 securityobjectives/forms.py:252
+#: securityobjectives/models.py:286 securityobjectives/models.py:729
 #: securityobjectives/tasks.py:70
 msgid "Regulation"
 msgstr "Regelgeving"
@@ -1004,8 +1004,8 @@ msgstr ""
 #: governanceplatform/models.py:745 incidents/models.py:905
 #: incidents/models.py:1019 incidents/models.py:1075 incidents/models.py:1096
 #: incidents/models.py:1298 incidents/models.py:1334 reporting/models.py:375
-#: reporting/models.py:590 securityobjectives/models.py:683
-#: securityobjectives/models.py:725
+#: reporting/models.py:590 securityobjectives/models.py:690
+#: securityobjectives/models.py:743
 msgid "Timestamp"
 msgstr "Tijdstempel"
 
@@ -1396,14 +1396,14 @@ msgstr "Selecteer datum en uur"
 #: incidents/forms.py:972 incidents/globals.py:45 incidents/globals.py:53
 #: incidents/globals.py:74 incidents/tests/test_email.py:174
 #: securityobjectives/forms.py:97 securityobjectives/globals.py:9
-#: securityobjectives/models.py:640
+#: securityobjectives/models.py:647
 msgid "Passed"
 msgstr "Geslaagd"
 
 #: incidents/forms.py:973 incidents/globals.py:46 incidents/globals.py:54
 #: incidents/globals.py:79 securityobjectives/forms.py:98
 #: securityobjectives/globals.py:11 securityobjectives/helpers.py:259
-#: securityobjectives/helpers.py:269 securityobjectives/models.py:641
+#: securityobjectives/helpers.py:269 securityobjectives/models.py:648
 msgid "Revision required"
 msgstr "Revisie vereist"
 
@@ -1469,7 +1469,7 @@ msgid "To"
 msgstr "Aan"
 
 #: incidents/forms.py:1351 incidents/tasks.py:273
-#: securityobjectives/forms.py:319 securityobjectives/tasks.py:78
+#: securityobjectives/forms.py:282 securityobjectives/tasks.py:78
 msgid "File format"
 msgstr "Bestandsindeling"
 
@@ -1823,7 +1823,7 @@ msgid "Full username"
 msgstr "Volledige gebruikersnaam"
 
 #: incidents/models.py:1023 reporting/models.py:379
-#: securityobjectives/models.py:687
+#: securityobjectives/models.py:694
 msgid "Entity name"
 msgstr "Naam van de entiteit"
 
@@ -1832,7 +1832,7 @@ msgid "Incident report processed"
 msgstr "Incidentrapport verwerkt"
 
 #: incidents/models.py:1039 reporting/models.py:387
-#: securityobjectives/models.py:694
+#: securityobjectives/models.py:710
 msgid "Action performed"
 msgstr "Actie uitgevoerd"
 
@@ -1907,23 +1907,23 @@ msgstr "Datum van verwijdering"
 
 #: incidents/models.py:1325 reporting/models.py:57 reporting/models.py:83
 #: reporting/models.py:109 reporting/models.py:162 reporting/models.py:248
-#: reporting/models.py:587 securityobjectives/models.py:716
+#: reporting/models.py:587 securityobjectives/models.py:734
 msgid "uuid"
 msgstr "uuid"
 
 #: incidents/models.py:1326 reporting/models.py:589
-#: securityobjectives/models.py:717
+#: securityobjectives/models.py:735
 msgid "Filename"
 msgstr "Bestandsnaam"
 
-#: incidents/models.py:1327 securityobjectives/models.py:718
+#: incidents/models.py:1327 securityobjectives/models.py:736
 msgid "Task id"
 msgstr "Taak-ID"
 
 #: incidents/models.py:1332 incidents/models.py:1362 reporting/globals.py:43
-#: securityobjectives/filters.py:22 securityobjectives/forms.py:313
+#: securityobjectives/filters.py:22 securityobjectives/forms.py:276
 #: securityobjectives/globals.py:35 securityobjectives/models.py:506
-#: securityobjectives/models.py:645 securityobjectives/models.py:723
+#: securityobjectives/models.py:652 securityobjectives/models.py:741
 #: securityobjectives/tasks.py:77
 msgid "Status"
 msgstr "Status"
@@ -2014,8 +2014,7 @@ msgstr "Het incident is afgesloten"
 #: incidents/views.py:699 incidents/views.py:723 incidents/views.py:764
 #: incidents/views.py:856 reporting/views.py:118 reporting/views.py:486
 #: reporting/views.py:899 reporting/views.py:924 reporting/views.py:931
-#: reporting/views.py:1253 securityobjectives/views.py:894
-#: securityobjectives/views.py:1070
+#: reporting/views.py:1253 securityobjectives/views.py:933
 msgid "Forbidden"
 msgstr "Verboden"
 
@@ -2053,11 +2052,11 @@ msgstr ""
 msgid "No incidents available for export."
 msgstr "Geen incidenten beschikbaar voor export."
 
-#: incidents/views.py:886 securityobjectives/views.py:1288
+#: incidents/views.py:886 securityobjectives/views.py:1151
 msgid "The export could not be started. Please try again later."
 msgstr "Het exporteren kan niet worden gestart. Probeer het later opnieuw."
 
-#: incidents/views.py:928 securityobjectives/views.py:1333
+#: incidents/views.py:928 securityobjectives/views.py:1196
 msgid "The export failed."
 msgstr "Het exporteren is mislukt."
 
@@ -2104,15 +2103,14 @@ msgid "JSON File"
 msgstr "JSON-bestand"
 
 #: reporting/forms.py:34 reporting/models.py:24 reporting/models.py:544
-#: securityobjectives/forms.py:192 securityobjectives/globals.py:40
-#: securityobjectives/models.py:465
+#: securityobjectives/globals.py:40 securityobjectives/models.py:465
 msgid "Company"
 msgstr "Onderneming"
 
 #: reporting/forms.py:42 reporting/globals.py:30
-#: securityobjectives/forms.py:165 securityobjectives/forms.py:200
-#: securityobjectives/forms.py:221 securityobjectives/forms.py:301
-#: securityobjectives/globals.py:42 securityobjectives/tasks.py:75
+#: securityobjectives/forms.py:165 securityobjectives/forms.py:184
+#: securityobjectives/forms.py:264 securityobjectives/globals.py:42
+#: securityobjectives/tasks.py:75
 msgid "Year"
 msgstr "Jaar"
 
@@ -2533,7 +2531,7 @@ msgstr "Volgorde van observaties"
 msgid "Observation order"
 msgstr "Volgorde van observatie"
 
-#: reporting/models.py:377 securityobjectives/models.py:685
+#: reporting/models.py:377 securityobjectives/models.py:692
 msgid "User full name"
 msgstr "Volledige gebruikersnaam"
 
@@ -2722,7 +2720,7 @@ msgstr "Geen rapportaanbeveling gevonden"
 msgid "The report recommendation has been deleted."
 msgstr "De rapportaanbeveling is verwijderd."
 
-#: reporting/views.py:939 securityobjectives/views.py:904
+#: reporting/views.py:939
 msgid "Invalid request"
 msgstr "Ongeldig verzoek"
 
@@ -2874,7 +2872,7 @@ msgstr ""
 "vereiste vallen."
 
 #: securityobjectives/forms.py:96 securityobjectives/helpers.py:267
-#: securityobjectives/models.py:639
+#: securityobjectives/models.py:646
 msgid "Not reviewed"
 msgstr "Niet gecontroleerd"
 
@@ -2886,9 +2884,8 @@ msgstr "Allemaal geslaagd"
 msgid "All revision required"
 msgstr "Alles moet worden herzien"
 
-#: securityobjectives/forms.py:157 securityobjectives/forms.py:186
-#: securityobjectives/forms.py:295 securityobjectives/globals.py:39
-#: securityobjectives/tasks.py:72
+#: securityobjectives/forms.py:157 securityobjectives/forms.py:258
+#: securityobjectives/globals.py:39 securityobjectives/tasks.py:72
 msgid "Evaluation Framework"
 msgstr "Evaluatiekader"
 
@@ -2917,7 +2914,7 @@ msgid "Maturity level"
 msgstr "Maturiteitsniveau"
 
 #: securityobjectives/globals.py:97 securityobjectives/models.py:449
-#: securityobjectives/models.py:599
+#: securityobjectives/models.py:606
 msgid "Security Measure"
 msgstr "Veiligheidsmaatregel"
 
@@ -2929,16 +2926,16 @@ msgstr "Bewijs"
 msgid "Measure Implemented?"
 msgstr "Maatregel uitgevoerd?"
 
-#: securityobjectives/globals.py:100 securityobjectives/models.py:606
+#: securityobjectives/globals.py:100 securityobjectives/models.py:613
 msgid "Justification"
 msgstr "Toelichting"
 
 #: securityobjectives/globals.py:101 securityobjectives/models.py:537
-#: securityobjectives/models.py:608
+#: securityobjectives/models.py:615
 msgid "Review comment"
 msgstr "Opmerking bekijken"
 
-#: securityobjectives/globals.py:106 securityobjectives/models.py:659
+#: securityobjectives/globals.py:106 securityobjectives/models.py:666
 msgid "Planned Measures"
 msgstr "Geplande maatregelen"
 
@@ -3052,7 +3049,7 @@ msgstr "Label voor geplande maatregelen"
 msgid "Show"
 msgstr "Weergeven"
 
-#: securityobjectives/models.py:274 securityobjectives/models.py:649
+#: securityobjectives/models.py:274 securityobjectives/models.py:656
 msgid "Score"
 msgstr "Score"
 
@@ -3080,7 +3077,7 @@ msgstr "Prioriteit"
 msgid "Security Measures"
 msgstr "Veiligheidsmaatregelen"
 
-#: securityobjectives/models.py:461 securityobjectives/models.py:587
+#: securityobjectives/models.py:461 securityobjectives/models.py:594
 msgid "Notification date"
 msgstr "Meldingsdatum"
 
@@ -3104,27 +3101,27 @@ msgstr "Jaar van indiening"
 msgid "Group"
 msgstr "Groep"
 
-#: securityobjectives/models.py:590
+#: securityobjectives/models.py:597
 msgid "Standard Answer"
 msgstr "Standaardantwoord"
 
-#: securityobjectives/models.py:607
+#: securityobjectives/models.py:614
 msgid "Implemented"
 msgstr "Toegepast"
 
-#: securityobjectives/models.py:623
+#: securityobjectives/models.py:630
 msgid "Security objectives statement"
 msgstr "Rapport van beveiligingsdoelstellingen"
 
-#: securityobjectives/models.py:662
+#: securityobjectives/models.py:669
 msgid "It is completely filled out"
 msgstr "Het is volledig ingevuld"
 
-#: securityobjectives/models.py:728
+#: securityobjectives/models.py:746
 msgid "Security objective export"
 msgstr "Export van beveiligingsdoelstellingen"
 
-#: securityobjectives/models.py:729
+#: securityobjectives/models.py:747
 msgid "Security objective exports"
 msgstr "Exports van beveiligingsdoelstellingen"
 
@@ -3132,68 +3129,78 @@ msgstr "Exports van beveiligingsdoelstellingen"
 msgid "Declarations"
 msgstr "Verklaringen"
 
-#: securityobjectives/views.py:190 securityobjectives/views.py:879
+#: securityobjectives/views.py:195
 msgid "No data available"
 msgstr "Geen gegevens beschikbaar"
 
-#: securityobjectives/views.py:216
+#: securityobjectives/views.py:221
 msgid "Standard does not exist"
 msgstr "Norm bestaat niet"
 
-#: securityobjectives/views.py:236 securityobjectives/views.py:551
-#: securityobjectives/views.py:643 securityobjectives/views.py:676
-#: securityobjectives/views.py:692 securityobjectives/views.py:799
-#: securityobjectives/views.py:827 securityobjectives/views.py:856
+#: securityobjectives/views.py:241 securityobjectives/views.py:545
+#: securityobjectives/views.py:637 securityobjectives/views.py:663
+#: securityobjectives/views.py:708 securityobjectives/views.py:816
+#: securityobjectives/views.py:844 securityobjectives/views.py:873
 msgid "Declaration not found"
 msgstr "Verklaring niet gevonden"
 
-#: securityobjectives/views.py:248
+#: securityobjectives/views.py:256
 msgid "A newer version of this declaration already exists."
 msgstr "Er bestaat al een nieuwere versie van deze verklaring."
 
-#: securityobjectives/views.py:532
+#: securityobjectives/views.py:526
 #, python-brace-format
 msgid "{label} required"
 msgstr "{label} vereist"
 
-#: securityobjectives/views.py:623
+#: securityobjectives/views.py:617
 msgid "The security objectives declaration has been duplicated."
 msgstr "De verklaring van de beveiligingsdoelstellingen is gedupliceerd."
 
-#: securityobjectives/views.py:657
+#: securityobjectives/views.py:651
 msgid "The security objectives declaration has been submitted."
 msgstr "De verklaring van de beveiligingsdoelstellingen is ingediend."
 
-#: securityobjectives/views.py:674
+#: securityobjectives/views.py:676
+#| msgid "The security objectives declaration has been deleted."
+msgid "Only the latest version of a declaration can be deleted."
+msgstr ""
+
+#: securityobjectives/views.py:685
+#| msgid ""
+#| "A newer version of this declaration was submitted. Review that version "
+#| "instead."
+msgid ""
+"The latest version of the declaration has been deleted. The previous version "
+"is current again."
+msgstr ""
+
+#: securityobjectives/views.py:687
+msgid ""
+"The declaration has been deleted. It will be listed again once the operator "
+"submits their update."
+msgstr ""
+
+#: securityobjectives/views.py:690
 msgid "The security objectives declaration has been deleted."
 msgstr "De verklaring van de beveiligingsdoelstellingen is verwijderd."
 
-#: securityobjectives/views.py:709
+#: securityobjectives/views.py:692
 msgid ""
-"A newer version of this declaration was submitted. Review that version "
-"instead."
+"The operator's update in progress has been kept, with the answers of the "
+"deleted version."
 msgstr ""
-"Er werd een nieuwere versie van deze verklaring ingediend. Bekijk die versie "
-"in de plaats."
 
-#: securityobjectives/views.py:736
+#: securityobjectives/views.py:726
+#| msgid "The security objectives declaration has been duplicated."
+msgid "The review of this declaration can no longer be changed."
+msgstr ""
+
+#: securityobjectives/views.py:753
 msgid "The security objectives review has been sent."
 msgstr "De controle van de beveiligingsdoelstellingen is verzonden."
 
-#: securityobjectives/views.py:923
-msgid "Error opening the file: {}"
-msgstr "Fout bij het openen van het bestand: {}"
-
-#: securityobjectives/views.py:941
-msgid "No users for this company"
-msgstr "Geen gebruikers voor deze onderneming"
-
-#: securityobjectives/views.py:963
-msgid "An error occurred while importing the declaration file."
-msgstr ""
-"Er is een fout opgetreden tijdens het importeren van het verklaringsbestand."
-
-#: securityobjectives/views.py:1271
+#: securityobjectives/views.py:1134
 msgid "No security objective declarations available for export."
 msgstr ""
 "Er zijn geen verklaringen van beveiligingsdoelstellingen beschikbaar voor "
