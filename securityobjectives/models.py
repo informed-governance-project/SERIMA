@@ -553,6 +553,9 @@ class StandardAnswer(models.Model):
         """
         return StandardAnswer.objects.filter(group=self.group, creation_date__gt=self.creation_date)
 
+    def get_previous_versions(self) -> QuerySet[StandardAnswer]:
+        return StandardAnswer.objects.filter(group=self.group, creation_date__lt=self.creation_date)
+
     def can_be_reviewed(self) -> bool:
         """Whether the regulator may still change the review of this version.
 
@@ -689,16 +692,27 @@ class LogStandardAnswer(models.Model):
     user_full_name = models.CharField(max_length=250, verbose_name=_("User full name"))
     role = models.CharField(max_length=250, verbose_name=_("Role"))
     entity_name = models.CharField(max_length=250, verbose_name=_("Entity name"))
+    # SET_NULL keeps a deleted version's entries, and the DELETE entry itself, in the
+    # declaration's access log, which is read through the group (#952).
     standard_answer = models.ForeignKey(
         StandardAnswer,
+        on_delete=models.SET_NULL,
+        null=True,
+        default=None,
+    )
+    group = models.ForeignKey(
+        StandardAnswerGroup,
         on_delete=models.CASCADE,
         null=True,
         default=None,
+        related_name="logs",
     )
     action = models.CharField(max_length=250, verbose_name=_("Action performed"))
 
     def save(self, *args, **kwargs):
         self.user_full_name = self.user.get_full_name()
+        if self.group_id is None and self.standard_answer is not None:
+            self.group_id = self.standard_answer.group_id
         super().save(*args, **kwargs)
 
 
