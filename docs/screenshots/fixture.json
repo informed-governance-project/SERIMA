@@ -833,7 +833,7 @@
    "regulator": 1,
    "is_regulator_administrator": true,
    "can_export_incidents": true,
-   "can_export_security_objectives": false,
+   "can_export_security_objectives": true,
    "sectors": []
   }
  },
