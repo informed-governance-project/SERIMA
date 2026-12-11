@@ -16,6 +16,7 @@ from django.db.models import (
     BooleanField,
     Case,
     Count,
+    Exists,
     FloatField,
     Max,
     Min,
@@ -132,7 +133,13 @@ def get_security_objectives(request):
 
     latest_so_id = standard_answer_queryset.filter(group__id=OuterRef("group__id")).order_by("-creation_date").values("id")[:1]
 
-    standard_answer_queryset = standard_answer_queryset.filter(id__in=Subquery(latest_so_id))
+    standard_answer_queryset = standard_answer_queryset.filter(id__in=Subquery(latest_so_id)).annotate(
+        has_previous_version=Exists(StandardAnswer.objects.filter(group=OuterRef("group"), creation_date__lt=OuterRef("creation_date"))),
+        # The regulator's list leaves out the operator's draft, which may be newer than the version listed.
+        has_operator_draft=Exists(
+            StandardAnswer.objects.filter(group=OuterRef("group"), creation_date__gt=OuterRef("creation_date"), status="UNDE")
+        ),
+    )
 
     standard_answer_queryset = get_standard_answers_with_progress(standard_answer_queryset)
 
@@ -169,6 +176,7 @@ def get_security_objectives(request):
         "per_page_choices": PER_PAGE_CHOICES,
         "is_filtered": bool(is_filtered),
         "can_export_security_objectives": can_export_security_objectives(user),
+        "can_delete_declarations": user_in_group(user, "RegulatorAdmin"),
         "visible_columns": list_preferences.columns,
         "show_legend": list_preferences.legend,
     }
@@ -648,18 +656,40 @@ def submit_declaration(request, standard_answer_id: UUID):
 @login_required
 @otp_required
 @require_http_methods(["POST"])
+@transaction.atomic
 def delete_declaration(request, standard_answer_id: UUID):
-    try:
-        standard_answer = StandardAnswer.objects.get(public_id=standard_answer_id)
-        if not has_change_permission(request, standard_answer, "delete"):
-            return redirect("securityobjectives")
-        group = standard_answer.group
-        standard_answer.delete()
-        if group.standardanswer_set.count() == 0:
-            group.delete()
-        messages.success(request, _("The security objectives declaration has been deleted."))
-    except StandardAnswer.DoesNotExist:
+    standard_answer = StandardAnswer.objects.filter(public_id=standard_answer_id).first()
+    if standard_answer is None:
         messages.error(request, _("Declaration not found"))
+        return redirect("securityobjectives")
+
+    standard_answer.lock_versions()
+    # Read again under the lock, so a submission or an update started meanwhile is seen.
+    standard_answer.refresh_from_db(fields=["status"])
+    if not has_change_permission(request, standard_answer, "delete"):
+        return redirect("securityobjectives")
+
+    newer_versions = standard_answer.get_newer_versions()
+    # The operator's draft of an update is kept: the regulator's list hides it, so the version
+    # the regulator deletes is the newest submitted one, not the newest of all (#952).
+    if newer_versions.exclude(status="UNDE").exists():
+        messages.error(request, _("Only the latest version of a declaration can be deleted."))
+        return redirect("securityobjectives")
+
+    has_previous_version = standard_answer.get_previous_versions().exists()
+    has_operator_draft = newer_versions.exists()
+    group = standard_answer.group
+    create_entry_log(request.user, standard_answer, "DELETE", request)
+    standard_answer.delete()
+    if has_previous_version:
+        messages.success(request, _("The latest version of the declaration has been deleted. The previous version is current again."))
+    elif has_operator_draft:
+        messages.success(request, _("The declaration has been deleted. It will be listed again once the operator submits their update."))
+    else:
+        group.delete()
+        messages.success(request, _("The security objectives declaration has been deleted."))
+    if has_operator_draft:
+        messages.warning(request, _("The operator's update in progress has been kept, with the answers of the deleted version."))
     return redirect("securityobjectives")
 
 
@@ -786,7 +816,7 @@ def access_log(request, standard_answer_id: UUID):
         messages.error(request, _("Declaration not found"))
         return redirect("securityobjectives")
 
-    log = LogStandardAnswer.objects.filter(standard_answer__group=standard_answer.group).order_by("-timestamp")
+    log = LogStandardAnswer.objects.filter(group=standard_answer.group).order_by("-timestamp")
     if is_user_operator(user) or user_in_group(user, "IncidentUser"):
         log = log.exclude(user__regulatoruser__isnull=False)
         # A deleted user leaves user=NULL, so the role recorded at logging time is all that is left to filter on.
@@ -885,7 +915,12 @@ def has_change_permission(request, standard_answer, action):
             case "copy":
                 return is_standard_answer_in_user_company and standard_answer.standard is not None and standard_answer.standard.active
             case "delete":
-                return (is_standard_answer_in_user_company and standard_answer.status == "UNDE") or (is_user_regulator_sector)
+                is_regulator_admin_of_standard = (
+                    user_in_group(user, "RegulatorAdmin") and standard_answer.standard.regulator == user.regulators.first()
+                )
+                return (is_standard_answer_in_user_company and standard_answer.status == "UNDE") or (
+                    is_regulator_admin_of_standard and standard_answer.status != "UNDE"
+                )
             case "review_comment":
                 return (is_user_regulator_sector and standard_answer.status != "UNDE") or (
                     is_standard_answer_in_user_company and standard_answer.review_comment and standard_answer.is_review_sent
