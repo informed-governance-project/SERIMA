@@ -14,7 +14,7 @@ authors = [
     { name = "Ruslan Baidan", email = "ruslan.baidan@nc3.lu" },
 ]
 dependencies = [
-    "django>=6.0,<7",
+    "django>=6.1.4,<7",
     "psycopg2-binary>=2.8.4,<3",
     "cryptography>=50.0.0,<51",
     "django-cors-headers>=4.3.1,<5",
