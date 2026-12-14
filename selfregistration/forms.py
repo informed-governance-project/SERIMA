@@ -130,6 +130,7 @@ class QuestionInput:
     question_type: str
     fields: list[forms.BoundField]
     visible: bool
+    display: bool = True
     conditions: str = ""
     mandatory: bool = False
     autofill_question_id: int | None = None
@@ -156,12 +157,13 @@ def stored_value_inputs(value: Any) -> tuple[list[str], str]:
 
 @dataclass
 class PageSection:
-    rows: list[list[QuestionInput]] = field(default_factory=list)
+    rows: list[list[QuestionInput | PageSection]] = field(default_factory=list)
     key: str = ""
     title: str = ""
     minimum: int = 0
     maximum: int = 0
     visible: bool = True
+    display: bool = True
     conditions: str = ""
 
 
@@ -179,37 +181,47 @@ class ProcedurePageForm(forms.Form):
         if responses is not None:
             data = QueryDict(mutable=True)
             counts = {}
-            for response in responses:
-                placement = response.placement
-                group = placement.parent_group
-                if group is None:
-                    continue
-                group_key = f"group-{group.placement.position}"
-                group_occurrences = self.occurrence_ids.setdefault(group_key, [])
-                for occurrence in response.payload.get("occurrences", []):
-                    occurrence_id = occurrence["occurrence_id"]
-                    position = occurrence.get("position")
-                    if position is not None:
-                        group_occurrences.extend([""] * (position - len(group_occurrences)))
-                        group_occurrences[position - 1] = occurrence_id
-                    elif occurrence_id not in group_occurrences:
-                        group_occurrences.append(occurrence_id)
-                counts[group_key] = len(group_occurrences)
+
+            def remember(key: str, occurrence_id: str, position: int | None) -> None:
+                ids = self.occurrence_ids.setdefault(key, [])
+                if position is not None:
+                    ids.extend([""] * (position - len(ids)))
+                    ids[position - 1] = occurrence_id
+                elif occurrence_id not in ids:
+                    ids.append(occurrence_id)
+                counts[key] = len(ids)
 
             for response in responses:
+                root = response.placement.root_group_placement
+                if root is None:
+                    continue
+                key = f"group-{root.position}"
+                for item in response.payload.get("occurrences", []):
+                    if "parent_occurrence_id" in item:
+                        # A parent can have contacts even when all of its own questions were left blank.
+                        remember(key, item["parent_occurrence_id"], item["parent_position"])
+                    else:
+                        remember(key, item["occurrence_id"], item.get("position"))
+
+            root_positions = {key: {uid: index for index, uid in enumerate(ids, start=1)} for key, ids in self.occurrence_ids.items()}
+            for response in responses:
                 placement = response.placement
-                group = placement.parent_group
-                payload_items = response.payload.get("occurrences")
-                if group is None:
+                group, root = placement.group_placement, placement.root_group_placement
+                if group is None or root is None:
                     field_names = [(f"question-{placement.position}", response.payload.get("value"))]
                 else:
-                    group_position = group.placement.position
-                    group_key = f"group-{group_position}"
-                    indexes = {occurrence_id: index for index, occurrence_id in enumerate(self.occurrence_ids[group_key], start=1)}
-                    field_names = [
-                        (f"{group_key}-{indexes[item['occurrence_id']]}-question-{placement.position}", item.get("value"))
-                        for item in payload_items or []
-                    ]
+                    root_key = f"group-{root.position}"
+                    field_names = []
+                    for item in response.payload.get("occurrences", []):
+                        key = root_key
+                        if "parent_occurrence_id" in item:
+                            parent_position = root_positions[root_key][item["parent_occurrence_id"]]
+                            key = f"{root_key}-{parent_position}-group-{group.position}"
+                            position = item["position"]
+                            remember(key, item["occurrence_id"], position)
+                        else:
+                            position = root_positions[root_key][item["occurrence_id"]]
+                        field_names.append((f"{key}-{position}-question-{placement.position}", item.get("value")))
 
                 for field_name, value in field_names:
                     values, comment = stored_value_inputs(value)
@@ -223,38 +235,52 @@ class ProcedurePageForm(forms.Form):
         self.sections: list[PageSection] = []
         self.counts: dict[str, int] = {}
         self.active_fields: list[str] = []
-        self.group_members: dict[str, tuple[str, int]] = {}
+        self.group_members: dict[str, str] = {}
+        self.groups: dict[str, PageSection] = {}
+        self.question_inputs: list[QuestionInput] = []
 
-        child_placements = ProcedureTemplateQuestionPlacement.objects.select_related("question").prefetch_related(
+        leaf_placements = ProcedureTemplateQuestionPlacement.objects.select_related("question").prefetch_related(
             "question__translations", "question__choices__translations"
         )
-        placements = page.placements.select_related("question", "question_group").prefetch_related(
-            "question__translations",
-            "question__choices__translations",
+        placements = leaf_placements.select_related("question_group").prefetch_related(
             "question_group__translations",
-            Prefetch("question_group__questions", queryset=child_placements),
+            Prefetch(
+                "question_group__questions",
+                queryset=leaf_placements.select_related("question_group").prefetch_related(
+                    "question_group__translations", Prefetch("question_group__questions", queryset=leaf_placements)
+                ),
+            ),
         )
         rules: dict[int, list[tuple[str, str, bool]]] = {}
         for target, position, in_group, choice in page.template_version.conditional_questions.filter(
-            Q(trigger_question__page=page) | Q(trigger_question__parent_group__placement__page=page)
+            trigger_question__in=ProcedureTemplateQuestionPlacement.on_pages("id", page.pk)
         ).values_list("target_id", "trigger_question__position", "trigger_question__parent_group_id", "trigger_choice__reference"):
             rules.setdefault(target, []).append((f"question-{position}", str(choice), in_group is not None))
 
-        def display(placement, prefix=""):
-            if not placement.is_conditional:
-                return True, ""
-            triggers = [(f"{prefix if in_group else ''}{name}", choice) for name, choice, in_group in rules.get(placement.pk, ())]
-            visible = data is not None and any(choice in data.getlist(name) for name, choice in triggers)
-            return visible, json.dumps(triggers)
-
-        for placement in placements:
-            visible, conditions = display(placement)
+        def add_item(
+            placement: ProcedureTemplateQuestionPlacement,
+            prefix: str = "",
+            ancestors: tuple[str, ...] = (),
+            parent_visible: bool = True,
+            allow_autofill: bool = True,
+        ) -> QuestionInput | PageSection:
+            conditions = [(f"{prefix if in_group else ''}{name}", choice) for name, choice, in_group in rules.get(placement.pk, ())]
+            display = not placement.is_conditional or (
+                data is not None and any(choice in data.getlist(name) for name, choice in conditions)
+            )
+            # The template hides descendants through their container. Validation also needs their effective visibility.
+            visible = parent_visible and display
+            condition_json = json.dumps(conditions) if placement.is_conditional else ""
             group = placement.question_group
             if group is None:
-                self.sections.append(PageSection(rows=[[self._add_question(placement, "", visible, conditions)]]))
-                continue
+                item = self._add_question(placement, prefix, visible, condition_json, allow_autofill=allow_autofill)
+                item.display = display
+                if ancestors:
+                    for bound_field in item.fields:
+                        self.group_members[bound_field.name] = " — ".join(ancestors)
+                return item
 
-            key = f"group-{placement.position}"
+            key = f"{prefix}group-{placement.position}"
             count = max(group.min_occurrences, min(group.max_occurrences, (counts or {}).get(key, group.min_occurrences)))
             self.counts[key] = count
             section = PageSection(
@@ -263,22 +289,24 @@ class ProcedurePageForm(forms.Form):
                 minimum=group.min_occurrences,
                 maximum=group.max_occurrences,
                 visible=visible,
-                conditions=conditions,
+                display=display,
+                conditions=condition_json,
             )
-            questions = list(group.questions.all())
-            for index in range(count):
-                row = []
-                prefix = f"{key}-{index + 1}-"
-                for child in questions:
-                    child_visible, child_conditions = display(child, prefix)
-                    item = self._add_question(
-                        child, prefix, visible and child_visible, child_conditions, allow_autofill=placement.autofill_allowed
-                    )
-                    for bound_field in item.fields:
-                        self.group_members[bound_field.name] = (section.title, index + 1)
-                    row.append(item)
-                section.rows.append(row)
-            self.sections.append(section)
+            self.groups[key] = section
+            children = list(group.questions.all())
+            for position in range(1, count + 1):
+                label = _("%(group)s %(number)s") % {"group": section.title, "number": position}
+                section.rows.append(
+                    [
+                        add_item(child, f"{key}-{position}-", (*ancestors, label), visible, allow_autofill and placement.autofill_allowed)
+                        for child in children
+                    ]
+                )
+            return section
+
+        for placement in placements.filter(page=page):
+            item = add_item(placement)
+            self.sections.append(item if isinstance(item, PageSection) else PageSection(rows=[[item]]))
 
     def _add_question(self, placement, prefix, visible, conditions, *, allow_autofill=True):
         question = placement.question
@@ -335,7 +363,7 @@ class ProcedurePageForm(forms.Form):
             for field_name in names:
                 self.answers.pop(field_name, None)
 
-        return QuestionInput(
+        item = QuestionInput(
             placement_id=placement.pk,
             question_type=question.question_type,
             fields=[self[field_name] for field_name in names],
@@ -345,19 +373,20 @@ class ProcedurePageForm(forms.Form):
             autofill_question_id=placement.question_id if allow_autofill and placement.autofill_allowed else None,
         )
 
+        self.question_inputs.append(item)
+        return item
+
     def draft_answers(self) -> dict[str, list[str]]:
         answers = {name: self.answers.getlist(name) for name in self.active_fields if name in self.answers}
-        for section in self.sections:
-            for row in section.rows:
-                for item in row:
-                    name = f"{item.fields[0].name}-source"
-                    source = self.answers.get(name, "")
-                    if item.visible and item.autofill_question_id and 0 < len(source) <= 64:
-                        answers[name] = [source]
+        for item in self.question_inputs:
+            name = f"{item.fields[0].name}-source"
+            source = self.answers.get(name, "")
+            if item.visible and item.autofill_question_id and 0 < len(source) <= 64:
+                answers[name] = [source]
         return answers
 
     def add_autofill_suggestions(self, answer: ProcedureTemplateAnswer) -> None:
-        items = [item for section in self.sections for row in section.rows for item in row if item.autofill_question_id]
+        items = [item for item in self.question_inputs if item.autofill_question_id]
         if not items or answer.company_id is None or answer.public_id != answer.reference_group:
             return
         responses = (
@@ -368,6 +397,10 @@ class ProcedurePageForm(forms.Form):
                 placement__question_id__in={item.autofill_question_id for item in items},
             )
             .filter(Q(placement__parent_group__isnull=True) | Q(placement__parent_group__placement__autofill_allowed=True))
+            .filter(
+                Q(placement__parent_group__placement__parent_group__isnull=True)
+                | Q(placement__parent_group__placement__parent_group__placement__autofill_allowed=True)
+            )
             .exclude(procedure_answer__status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
             .exclude(procedure_answer__reference_group=answer.reference_group)
             .select_related("placement", "procedure_answer__procedure_template__regulation")
@@ -419,13 +452,22 @@ class ProcedurePageForm(forms.Form):
 
     def response_payloads(self) -> dict[int, dict[str, Any]]:
         payloads: dict[int, dict[str, Any]] = {}
-        for section in self.sections:
+
+        def write_section(section: PageSection, parent: dict[str, Any] | None = None) -> None:
+            if not section.visible:
+                return
             previous = self.occurrence_ids.get(section.key, [])
             for position, row in enumerate(section.rows, start=1):
-                occurrence_id = None
+                occurrence = {}
                 if section.key:
                     occurrence_id = (previous[position - 1] if position <= len(previous) else "") or str(uuid4())
+                    occurrence = {"occurrence_id": occurrence_id, "position": position}
+                    if parent:
+                        occurrence.update(parent_occurrence_id=parent["occurrence_id"], parent_position=parent["position"])
                 for item in row:
+                    if isinstance(item, PageSection):
+                        write_section(item, occurrence)
+                        continue
                     if not item.visible:
                         continue
                     answer, *comments = item.fields
@@ -445,12 +487,13 @@ class ProcedurePageForm(forms.Form):
                     if comments:
                         value["comment"] = comment
 
-                    if occurrence_id is None:
+                    if not occurrence:
                         payloads[item.placement_id] = {"value": value}
                     else:
-                        payloads.setdefault(item.placement_id, {"occurrences": []})["occurrences"].append(
-                            {"occurrence_id": occurrence_id, "position": position, "value": value}
-                        )
+                        payloads.setdefault(item.placement_id, {"occurrences": []})["occurrences"].append({**occurrence, "value": value})
+
+        for section in self.sections:
+            write_section(section)
         return payloads
 
     def summary(self) -> list[tuple[str, str]]:
@@ -465,7 +508,6 @@ class ProcedurePageForm(forms.Form):
                 value = "\n".join(str(choices[item]) for item in value) if isinstance(value, list) else str(choices[value])
             label = str(form_field.label)
             if name in self.group_members:
-                group, number = self.group_members[name]
-                label = _("%(group)s %(number)s — %(label)s") % {"group": group, "number": number, "label": label}
+                label = f"{self.group_members[name]} — {label}"
             rows.append((label, str(formats.localize(value))))
         return rows

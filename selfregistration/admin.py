@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.forms.models import BaseInlineFormSet
@@ -75,9 +75,7 @@ def questionnaire_regulators(request: HttpRequest) -> QuerySet:
 def locked_question_placements() -> QuerySet[ProcedureTemplateQuestionPlacement]:
     """Find question uses in both direct placements and repeatable groups on locked versions."""
     states = (ProcedureTemplate.State.PUBLISHED, ProcedureTemplate.State.ARCHIVED)
-    return ProcedureTemplateQuestionPlacement.objects.filter(question__isnull=False).filter(
-        Q(page__template_version__state__in=states) | Q(parent_group__placement__page__template_version__state__in=states)
-    )
+    return ProcedureTemplateQuestionPlacement.on_pages("template_version__state__in", states).filter(question__isnull=False)
 
 
 class ProcedureConfigurationAdmin[ObjectT: Model](ModelAdmin):
@@ -179,38 +177,32 @@ class ProcedurePageRelatedWidget(UnfoldAdminRelatedFieldWrapperWidget):
         return context
 
 
-class ProcedureQuestionInline(TabularInline):
-    """Set the order and answer options of individual questions in a group."""
+class ProcedureGroupContentsFormSet(BaseInlineFormSet):
+    def clean(self) -> None:
+        super().clean()
+        group_forms = [
+            form
+            for form in self.forms
+            if not form.errors and not form.cleaned_data.get("DELETE") and form.cleaned_data.get("question_group")
+        ]
+        if not group_forms:
+            return
+        group_ids = {form.instance.question_group_id for form in group_forms}
+        # Concurrent edits can make the parent a subgroup or give a selected subgroup children.
+        list(ProcedureTemplateQuestionGroup.objects.filter(pk__in={self.instance.pk, *group_ids}).order_by("pk").select_for_update())
+        for form in group_forms:
+            try:
+                form.instance.full_clean(exclude={"position"})
+            except ValidationError as error:
+                form.add_error(None, error)
+
+
+class ProcedureContentsInline(TabularInline):
+    """Place questions and groups in the same sequence."""
 
     model = ProcedureTemplateQuestionPlacement
     fk_name = "parent_group"
     form = OrderedQuestionnaireInlineForm
-    fields: tuple[str, ...] = (
-        "position",
-        "question",
-        "is_conditional",
-        "mandatory",
-        "autofill_allowed",
-        "visible_to_observers",
-        "visible_to_public",
-    )
-    verbose_name = _("question")
-    verbose_name_plural = _("Questions")
-    show_title = False
-    extra = 0
-
-    def formfield_for_foreignkey(self, db_field: ForeignKey, request: HttpRequest, **kwargs):
-        if db_field.name == "question":
-            kwargs["queryset"] = ProcedureTemplateQuestion.objects.filter(owner_id__in=questionnaire_regulators(request)).prefetch_related(
-                "translations"
-            )
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
-
-
-class ProcedurePageContentInline(ProcedureQuestionInline):
-    """Place questions and groups in the same sequence within a page."""
-
-    fk_name = "page"
     fields = (
         "position",
         "question",
@@ -223,8 +215,8 @@ class ProcedurePageContentInline(ProcedureQuestionInline):
         "visible_to_public",
     )
     readonly_fields = ("edit_group",)
-    verbose_name = _("page item")
-    verbose_name_plural = _("Page contents")
+    show_title = False
+    extra = 0
 
     @admin.display(description=_("Group settings"))
     def edit_group(self, obj: ProcedureTemplateQuestionPlacement | None):
@@ -234,12 +226,28 @@ class ProcedurePageContentInline(ProcedureQuestionInline):
         return None
 
     def formfield_for_foreignkey(self, db_field: ForeignKey, request: HttpRequest, **kwargs):
-        if db_field.name == "question_group":
+        if db_field.name == "question":
+            kwargs["queryset"] = ProcedureTemplateQuestion.objects.filter(owner_id__in=questionnaire_regulators(request)).prefetch_related(
+                "translations"
+            )
+        elif db_field.name == "question_group":
             kwargs["queryset"] = ProcedureTemplateQuestionGroup.objects.filter(
                 owner_id__in=questionnaire_regulators(request)
             ).prefetch_related("translations")
             kwargs["help_text"] = _("Choose a question or a group. Answer options apply to individual questions.")
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+class ProcedureGroupContentInline(ProcedureContentsInline):
+    formset = ProcedureGroupContentsFormSet
+    verbose_name = _("group item")
+    verbose_name_plural = _("Group contents")
+
+
+class ProcedurePageContentInline(ProcedureContentsInline):
+    fk_name = "page"
+    verbose_name = _("page item")
+    verbose_name_plural = _("Page contents")
 
 
 class ProcedurePagesFormSet(BaseInlineFormSet):
@@ -267,7 +275,7 @@ class ProcedurePagesFormSet(BaseInlineFormSet):
                 "question_group_id", "pk"
             ):
                 if group_forms[group_id].instance.pk != placement_id:
-                    group_forms[group_id].add_error("question_group", _("This group is already placed on a page."))
+                    group_forms[group_id].add_error("question_group", _("This group is already placed on a page or in another group."))
 
 
 class ProcedurePageInline(StackedInline):
@@ -484,7 +492,7 @@ class ProcedureTemplateQuestionGroupAdmin(ProcedureConfigurationAdmin[ProcedureT
     fixed_fields = ("owner",)
     list_display = ("title", "owner", "min_occurrences", "max_occurrences")
     search_fields = ("translations__title",)
-    inlines = [ProcedureQuestionInline]
+    inlines = [ProcedureGroupContentInline]
 
     def get_inline_instances(self, request: HttpRequest, obj: ProcedureTemplateQuestionGroup | None = None) -> list[InlineModelAdmin]:
         if obj is None:
@@ -495,11 +503,19 @@ class ProcedureTemplateQuestionGroupAdmin(ProcedureConfigurationAdmin[ProcedureT
     def is_editable(self, obj: ProcedureTemplateQuestionGroup | None) -> bool:
         return (
             obj is None
-            or not ProcedureTemplateQuestionPlacement.objects.filter(
-                question_group=obj,
-                page__template_version__state__in=(ProcedureTemplate.State.PUBLISHED, ProcedureTemplate.State.ARCHIVED),
-            ).exists()
+            or not ProcedureTemplateQuestionPlacement.on_pages(
+                "template_version__state__in", (ProcedureTemplate.State.PUBLISHED, ProcedureTemplate.State.ARCHIVED)
+            )
+            .filter(question_group=obj)
+            .exists()
         )
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            Regulator.objects.select_for_update().get(pk=obj.owner_id)
+            if not self.is_editable(obj):
+                raise PermissionDenied
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(ProcedureTemplateConditionalQuestion, site=admin_site)
@@ -548,6 +564,8 @@ class ProcedureTemplateConditionalQuestionAdmin(ProcedureConfigurationAdmin[Proc
     def placement_label(item: ProcedureTemplateQuestionPlacement) -> str:
         page = item.containing_page
         location = [str(page)] if page else []
+        if (group := item.group_placement) and group.parent_group_id:
+            location.append(str(group.parent_group))
         if item.parent_group:
             location.append(str(item.parent_group))
         return " / ".join([*location, str(item)])
@@ -555,7 +573,11 @@ class ProcedureTemplateConditionalQuestionAdmin(ProcedureConfigurationAdmin[Proc
     def option_querysets(self, request: HttpRequest, selected: Mapping[str, object]):
         versions = (
             ProcedureTemplate.objects.filter(state=ProcedureTemplate.State.DRAFT, regulator_id__in=administered_regulators(request))
-            .filter(Q(pages__placements__is_conditional=True) | Q(pages__placements__question_group__questions__is_conditional=True))
+            .filter(
+                Q(pages__placements__is_conditional=True)
+                | Q(pages__placements__question_group__questions__is_conditional=True)
+                | Q(pages__placements__question_group__questions__question_group__questions__is_conditional=True)
+            )
             .select_related("regulator", "regulation")
             .prefetch_related("translations", "regulator__translations", "regulation__translations")
             .distinct()
@@ -567,12 +589,11 @@ class ProcedureTemplateConditionalQuestionAdmin(ProcedureConfigurationAdmin[Proc
         }
         selected_version = versions.filter(pk=ids.get("template_version"))
         placements = (
-            ProcedureTemplateQuestionPlacement.objects.filter(
-                Q(page__template_version__in=selected_version) | Q(parent_group__placement__page__template_version__in=selected_version)
-            )
+            ProcedureTemplateQuestionPlacement.on_pages("template_version__in", selected_version)
             .select_related(
                 "page__category",
                 "parent_group__placement__page__category",
+                "parent_group__placement__parent_group__placement__page__category",
                 "question",
                 "question_group",
             )
@@ -580,6 +601,8 @@ class ProcedureTemplateConditionalQuestionAdmin(ProcedureConfigurationAdmin[Proc
                 "page__category__translations",
                 "parent_group__translations",
                 "parent_group__placement__page__category__translations",
+                "parent_group__placement__parent_group__translations",
+                "parent_group__placement__parent_group__placement__page__category__translations",
                 "question__translations",
                 "question_group__translations",
             )

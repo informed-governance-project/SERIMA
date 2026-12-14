@@ -715,6 +715,42 @@ def test_sr_group_admin_saves_ordered_questions_for_its_regulator(sr_regulator_a
     assert list(group.questions.values_list("question_id", "position", "mandatory")) == [(question.pk, 1, True)]
 
 
+def test_sr_group_admin_can_place_a_subgroup_and_locks_it_on_published_templates(sr_regulator_admin, otp_client):
+    user, regulator, functionality = sr_regulator_admin
+    functionality.roles.set(user.groups.all())
+    regulator.functionalities.add(functionality)
+    template = ProcedureTemplate.objects.create(regulator=regulator, regulation=Regulation.objects.create())
+    category = ProcedureTemplatePage.objects.create(owner=regulator, title="Company details")
+    page = template.pages.create(category=category, position=1)
+    companies = ProcedureTemplateQuestionGroup.objects.create(owner=regulator, title="Companies")
+    contacts = ProcedureTemplateQuestionGroup.objects.create(owner=regulator, title="Contacts")
+    page.placements.create(question_group=companies, position=1)
+    client = otp_client(user)
+    url = reverse("admin:selfregistration_proceduretemplatequestiongroup_change", args=[companies.pk], query={"language": "en"})
+    response = client.post(
+        url,
+        {
+            "title": "Companies",
+            "min_occurrences": 1,
+            "max_occurrences": 5,
+            "questions-TOTAL_FORMS": 1,
+            "questions-INITIAL_FORMS": 0,
+            "questions-0-position": 1,
+            "questions-0-question_group": contacts.pk,
+            "_continue": "Save",
+        },
+    )
+    assert response.status_code == 302, response.context["errors"] if response.status_code == 200 else response.status_code
+    assert companies.questions.get().question_group == contacts
+
+    template.state = ProcedureTemplate.State.PUBLISHED
+    template.save(update_fields=["state"])
+    subgroup_url = reverse("admin:selfregistration_proceduretemplatequestiongroup_change", args=[contacts.pk])
+    assert not client.get(subgroup_url).context["has_change_permission"]
+    assert client.post(subgroup_url, {"title": "Changed"}).status_code == 403
+    assert str(contacts) == "Contacts"
+
+
 def test_sr_admin_saves_a_rule_for_a_group_on_the_trigger_page(sr_regulator_admin, otp_client):
     user, regulator, functionality = sr_regulator_admin
     functionality.roles.set(user.groups.all())

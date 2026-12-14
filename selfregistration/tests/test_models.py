@@ -11,6 +11,7 @@ from selfregistration.models import (
     ProcedureTemplatePage,
     ProcedureTemplateQuestion,
     ProcedureTemplateQuestionGroup,
+    ProcedureTemplateQuestionPlacement,
 )
 
 
@@ -113,3 +114,48 @@ def test_each_procedure_gets_a_crockford_reference_shared_by_its_versions_and_at
     assert second.reference_group != first.reference_group
     with pytest.raises(IntegrityError, match="sr_answer_one_draft"), transaction.atomic():
         template.procedure_answers.create(company=company, reference_group=first.reference_group)
+
+
+@pytest.mark.django_db
+def test_group_placement_rejects_cycles_and_a_third_level():
+    regulator = Regulator.objects.create()
+    template = ProcedureTemplate.objects.create(regulator=regulator, regulation=Regulation.objects.create())
+    page = template.pages.create(category=ProcedureTemplatePage.objects.create(owner=regulator), position=1)
+    companies, contacts, addresses = [ProcedureTemplateQuestionGroup.objects.create(owner=regulator) for _ in range(3)]
+
+    with pytest.raises(ValidationError, match="cannot contain itself"):
+        ProcedureTemplateQuestionPlacement(parent_group=companies, question_group=companies, position=1).full_clean()
+
+    nested = ProcedureTemplateQuestionPlacement(parent_group=companies, question_group=contacts, position=1)
+    nested.full_clean()
+    nested.save()
+    page.placements.create(question_group=companies, position=1)
+    question = contacts.questions.create(question=ProcedureTemplateQuestion.objects.create(owner=regulator), position=1)
+    assert question.containing_page == page
+
+    with pytest.raises(ValidationError, match="up to two levels"):
+        ProcedureTemplateQuestionPlacement(parent_group=contacts, question_group=addresses, position=2).full_clean()
+    with pytest.raises(ValidationError, match="up to two levels"):
+        ProcedureTemplateQuestionPlacement(parent_group=addresses, question_group=companies, position=1).full_clean()
+
+
+@pytest.mark.django_db
+def test_detaching_a_root_group_removes_rules_for_nested_questions():
+    regulator = Regulator.objects.create()
+    template = ProcedureTemplate.objects.create(regulator=regulator, regulation=Regulation.objects.create())
+    page = template.pages.create(category=ProcedureTemplatePage.objects.create(owner=regulator), position=1)
+    companies = ProcedureTemplateQuestionGroup.objects.create(owner=regulator)
+    contacts = ProcedureTemplateQuestionGroup.objects.create(owner=regulator)
+    root = page.placements.create(question_group=companies, position=1)
+    nested = companies.questions.create(question_group=contacts, position=1)
+    question = ProcedureTemplateQuestion.objects.create(owner=regulator, question_type=ProcedureTemplateQuestion.Kind.SINGLE_CHOICE)
+    choice = question.choices.create(position=1)
+    trigger = contacts.questions.create(question=question, position=1)
+    target = contacts.questions.create(question=ProcedureTemplateQuestion.objects.create(owner=regulator), position=2, is_conditional=True)
+
+    rule = template.conditional_questions.create(trigger_question=trigger, trigger_choice=choice, target=target)
+    assert rule.group_placement == nested
+    assert rule.root_group_placement == root
+    root.delete()
+    assert not template.conditional_questions.exists()
+    assert contacts.questions.count() == 2

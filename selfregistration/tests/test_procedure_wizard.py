@@ -800,3 +800,121 @@ def test_operator_edits_a_submitted_procedure_through_a_new_version(wizard, stat
     menu = content.split('class="dropdown-menu more-actions-dropdown"', 1)[1].split("</ul>", 1)[0]
     assert "custom-icon-view" not in menu
     assert reverse("selfregistration_versions", args=[submitted.public_id]) in menu
+
+
+def test_nested_contacts_are_counted_and_restored_per_company(wizard):
+    client, url, procedure, first, _ = wizard
+    companies = ProcedureTemplateQuestionGroup.objects.create(owner=procedure.regulator, title="Companies", max_occurrences=2)
+    contacts = ProcedureTemplateQuestionGroup.objects.create(owner=procedure.regulator, title="Contacts", max_occurrences=2)
+    first.placements.create(question_group=companies, position=2)
+    company = companies.questions.create(
+        question=ProcedureTemplateQuestion.objects.create(owner=procedure.regulator, label="Company name"), position=1
+    )
+    companies.questions.create(question_group=contacts, position=2)
+    email = contacts.questions.create(
+        question=ProcedureTemplateQuestion.objects.create(owner=procedure.regulator, label="Contact e-mail", question_type="email"),
+        position=1,
+    )
+
+    response = choose(client, url, procedure)
+    answers = {"question-1": "ABC", "group-2-1-question-1": "Alpha", "group-2-1-group-2-1-question-1": "alice@example.test"}
+    response = advance(client, response, "add:group-2", **answers)
+    assert b'value="add:group-2-1-group-2"' in response.content
+    assert b'value="add:group-2-2-group-2"' in response.content
+    answers["group-2-2-question-1"] = "Beta"
+    response = advance(client, response, "add:group-2-1-group-2", **answers)
+    assert response.context["form"].counts == {"group-2": 2, "group-2-1-group-2": 2, "group-2-2-group-2": 1}
+
+    answers["group-2-1-group-2-2-question-1"] = "anna@example.test"
+    response = advance(client, response, **answers)
+    assert response.context["form"].has_error("group-2-2-group-2-1-question-1", "required")
+    answers["group-2-2-group-2-1-question-1"] = "bob@example.test"
+    response = advance(client, response, **answers)
+    response = advance(client, response, **{"question-1": "operator@example.test"})
+    assert b"Companies 1" in response.content
+    assert b"Contacts 2" in response.content
+    assert advance(client, response, confirm_information="1").url == reverse("selfregistration")
+
+    original = procedure.procedure_answers.get()
+    alpha, beta = original.question_responses.get(placement=company).payload["occurrences"]
+    alice, anna, bob = original.question_responses.get(placement=email).payload["occurrences"]
+    assert [entry["parent_occurrence_id"] for entry in (alice, anna, bob)] == [
+        alpha["occurrence_id"],
+        alpha["occurrence_id"],
+        beta["occurrence_id"],
+    ]
+    assert [entry["position"] for entry in (alice, anna, bob)] == [1, 2, 1]
+
+    snapshot = client.get(reverse("selfregistration_snapshot", args=[original.public_id]), {"step": "1"})
+    assert b"anna@example.test" in snapshot.content
+    assert b"bob@example.test" in snapshot.content
+    assert b'value="add:group-2-1-group-2"' not in snapshot.content
+
+    response = client.post(reverse("selfregistration_new_version", args=[original.public_id]), follow=True)
+    revision = response.context["answer"]
+    response = advance(client, response)
+    assert response.context["form"]["group-2-1-group-2-2-question-1"].value() == "anna@example.test"
+    assert response.context["form"]["group-2-2-group-2-1-question-1"].value() == "bob@example.test"
+
+    response = advance(client, response, "remove:group-2", **answers)
+    assert "group-2-2-group-2" not in response.context["form"].counts
+    response = advance(client, response, "add:group-2", **answers)
+    assert not response.context["form"]["group-2-2-group-2-1-question-1"].value()
+    answers["group-2-2-question-1"] = "Gamma"
+    answers["group-2-2-group-2-1-question-1"] = "grace@example.test"
+    response = advance(client, response, **answers)
+    response = advance(client, response, **{"question-1": "operator@example.test"})
+    assert advance(client, response, confirm_information="1").url == reverse("selfregistration")
+    revised_contacts = revision.question_responses.get(placement=email).payload["occurrences"]
+    assert revised_contacts[:2] == [alice, anna]
+    assert revised_contacts[2]["parent_occurrence_id"] != beta["occurrence_id"]
+    assert revised_contacts[2]["occurrence_id"] != bob["occurrence_id"]
+
+
+def test_conditional_subgroup_is_visible_only_for_the_company_that_enables_it(wizard):
+    client, url, procedure, first, _ = wizard
+    companies = ProcedureTemplateQuestionGroup.objects.create(owner=procedure.regulator, title="Companies", min_occurrences=2)
+    contacts = ProcedureTemplateQuestionGroup.objects.create(owner=procedure.regulator, title="Contacts")
+    first.placements.create(question_group=companies, position=2)
+    question = ProcedureTemplateQuestion.objects.create(
+        owner=procedure.regulator, question_type=ProcedureTemplateQuestion.Kind.SINGLE_CHOICE
+    )
+    yes = question.choices.create(position=1, label="Yes")
+    no = question.choices.create(position=2, label="No")
+    trigger = companies.questions.create(question=question, position=1)
+    target = companies.questions.create(question_group=contacts, position=2, is_conditional=True)
+    email = contacts.questions.create(
+        question=ProcedureTemplateQuestion.objects.create(owner=procedure.regulator, question_type="email"), position=1
+    )
+    procedure.conditional_questions.create(trigger_question=trigger, trigger_choice=yes, target=target)
+
+    response = choose(client, url, procedure)
+    response = advance(
+        client,
+        response,
+        **{
+            "question-1": "ABC",
+            "group-2-1-question-1": yes.reference,
+            "group-2-2-question-1": no.reference,
+            "group-2-2-group-2-1-question-1": "hidden@example.test",
+        },
+    )
+    form = response.context["form"]
+    assert form.has_error("group-2-1-group-2-1-question-1", "required")
+    assert not form.groups["group-2-2-group-2"].visible
+    assert "group-2-2-group-2-1-question-1" not in form.draft_answers()
+
+    response = advance(
+        client,
+        response,
+        **{
+            "question-1": "ABC",
+            "group-2-1-question-1": yes.reference,
+            "group-2-2-question-1": no.reference,
+            "group-2-1-group-2-1-question-1": "visible@example.test",
+        },
+    )
+    response = advance(client, response, **{"question-1": "operator@example.test"})
+    assert advance(client, response, confirm_information="1").status_code == 302
+    entries = procedure.procedure_answers.get().question_responses.get(placement=email).payload["occurrences"]
+    assert [entry["value"] for entry in entries] == ["visible@example.test"]

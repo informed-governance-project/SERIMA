@@ -621,35 +621,6 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
     else:
         draft = initial_procedure_draft(answer, pages)
 
-    step = draft["step"]
-    furthest_step = draft.get("furthest_step", step)
-    form = None
-    if step == 0 and action == "next":
-        step = 1
-    elif 1 <= step <= len(pages) and request.method == "POST":
-        key = str(step)
-        counts = draft["counts"].get(key, {})
-        form = ProcedurePageForm(pages[step - 1], request.POST, counts)
-        if action.startswith(("add:", "remove:")):
-            operation, group_key = action.split(":", 1)
-            for section in form.sections:
-                if section.key == group_key and section.key and section.visible:
-                    count = form.counts[group_key]
-                    counts = form.counts | {group_key: count + (1 if operation == "add" else -1)}
-                    form = ProcedurePageForm(pages[step - 1], form.answers, counts)
-                    if operation == "remove" and group_key in draft["occurrences"].get(key, {}):
-                        del draft["occurrences"][key][group_key][form.counts[group_key] :]
-                    break
-        draft["answers"][key] = form.draft_answers()
-        draft["counts"][key] = form.counts
-        if action == "next" and form.is_valid():
-            step += 1
-            form = None
-
-    confirmation_step = len(pages) + 1
-    confirmed = draft["step"] == confirmation_step and request.POST.get("confirm_information") == "1"
-    confirmation_error = ""
-
     def saved_form(page_index: int) -> ProcedurePageForm:
         key = str(page_index)
         saved = draft["answers"].get(key)
@@ -660,6 +631,37 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
             for name, values in saved.items():
                 data.setlist(name, values)
         return ProcedurePageForm(pages[page_index - 1], data, draft["counts"].get(key), occurrence_ids=draft["occurrences"].get(key))
+
+    step = draft["step"]
+    furthest_step = draft.get("furthest_step", step)
+    form = None
+    if step == 0 and action == "next":
+        step = 1
+    elif 1 <= step <= len(pages) and request.method == "POST":
+        key = str(step)
+        counts = draft["counts"].get(key, {})
+        form = ProcedurePageForm(pages[step - 1], request.POST, counts)
+        draft["answers"][key] = form.draft_answers()
+        if action.startswith(("add:", "remove:")):
+            operation, group_key = action.split(":", 1)
+            section = form.groups.get(group_key)
+            if section and section.visible:
+                count = form.counts[group_key]
+                draft["counts"][key] = form.counts | {group_key: count + (1 if operation == "add" else -1)}
+                form = saved_form(step)
+                draft["answers"][key] = form.draft_answers()
+                if operation == "remove":
+                    draft["occurrences"][key] = {
+                        group: ids[: form.counts[group]] for group, ids in draft["occurrences"].get(key, {}).items() if group in form.counts
+                    }
+        draft["counts"][key] = form.counts
+        if action == "next" and form.is_valid():
+            step += 1
+            form = None
+
+    confirmation_step = len(pages) + 1
+    confirmed = draft["step"] == confirmation_step and request.POST.get("confirm_information") == "1"
+    confirmation_error = ""
 
     if action.startswith("go:"):
         target = action[3:]

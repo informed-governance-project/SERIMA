@@ -15,7 +15,7 @@ from governanceplatform.models import Company, User
 from .access_control import SUBMISSION_ORDER
 from .forms import ConfirmCompanyForm, ProcedurePageForm
 from .globals import CONFIRM_COMPANY_PARAMETER
-from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer
+from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer, ProcedureTemplateQuestionPlacement
 
 if TYPE_CHECKING:
     from .models import PageInTemplate
@@ -72,8 +72,8 @@ def creation_salt(request: HttpRequest, company: Company | None) -> str:
 
 def page_responses(answer: ProcedureTemplateAnswer, page_id: int) -> list[ProcedureQuestionResponse]:
     return list(
-        answer.question_responses.filter(Q(placement__page_id=page_id) | Q(placement__parent_group__placement__page_id=page_id))
-        .select_related("placement__parent_group__placement")
+        answer.question_responses.filter(placement__in=ProcedureTemplateQuestionPlacement.on_pages("id", page_id))
+        .select_related("placement__parent_group__placement__parent_group__placement")
         .order_by("placement__position", "pk")
     )
 

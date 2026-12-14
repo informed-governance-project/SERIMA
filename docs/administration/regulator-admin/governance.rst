@@ -71,13 +71,17 @@ to copy any question in the catalogue to a regulator you administer. This copies
 Create a group in **Question groups** and set its minimum and maximum occurrences. A minimum of zero makes the group
 optional. Save the group and continue editing to add and order its questions. Then select the group in **Page contents**.
 Each group can be placed once. After saving the template, use **Edit group** on its row to open the group's question settings.
+In **Group contents**, choose a question or a subgroup on each row and set its position. A subgroup can contain
+questions. Its minimum and maximum apply to each entry of the parent group separately. For example, each declared
+company can have between one and five points of contact. Make at least one question required in each group if
+every entry should have an answer saved, such as the company name and the contact's email.
 
 To configure conditional display, tick **Conditional display** on the question or group to reveal and save the
 template. Use **Add a conditional question to this procedure**, then select the conditional item, the trigger question
 and its answer choice. Only drafts with conditional items are available. The trigger list is restricted to the same
 page as the selected conditional item. The trigger must be an unconditional single- or
-multiple-choice question, including variants with comments. A trigger inside a repeatable group can reveal another
-question in that same group. As in Incident Notification, each trigger answer can reveal one item.
+multiple-choice question, including variants with comments. A trigger inside a repeatable group can reveal a question
+or a subgroup in that same occurrence. As in Incident Notification, each trigger answer can reveal one item.
 In **Conditional questions**, use **Delete rule** on a draft rule and confirm the deletion. To show its target
 unconditionally, also clear **Conditional display** on the target after removing any other rules that target it.
 The same category can be selected in several templates. Each template has its own page order and question placements.

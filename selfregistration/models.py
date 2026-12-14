@@ -277,7 +277,7 @@ class ProcedureTemplateQuestionGroup(TranslatableModel):
 
 
 class ProcedureTemplateQuestionPlacement(models.Model):
-    """Orders page content and the individual questions within a repeatable group."""
+    """Orders questions and repeatable groups within a page or group."""
 
     page = models.ForeignKey(PageInTemplate, on_delete=models.CASCADE, related_name="placements", null=True, blank=True)
     parent_group = models.ForeignKey(
@@ -295,20 +295,39 @@ class ProcedureTemplateQuestionPlacement(models.Model):
     is_conditional = models.BooleanField(default=False, verbose_name=_("Conditional display"))
 
     @property
-    def group_placement(self):
+    def group_placement(self) -> ProcedureTemplateQuestionPlacement | None:
         return getattr(self.parent_group, "placement", None)
 
     @property
-    def containing_page(self) -> PageInTemplate | None:
+    def root_group_placement(self) -> ProcedureTemplateQuestionPlacement | None:
         group_placement = self.group_placement
-        return group_placement.page if group_placement else self.page
+        if group_placement is None or group_placement.parent_group_id is None:
+            return group_placement
+        return group_placement.group_placement
+
+    @property
+    def containing_page(self) -> PageInTemplate | None:
+        root = self.root_group_placement
+        return root.page if root else self.page
+
+    @classmethod
+    def on_pages(cls, lookup: str, value: object) -> models.QuerySet[ProcedureTemplateQuestionPlacement]:
+        return cls.objects.filter(
+            models.Q(**{f"page__{lookup}": value})
+            | models.Q(**{f"parent_group__placement__page__{lookup}": value})
+            | models.Q(**{f"parent_group__placement__parent_group__placement__page__{lookup}": value})
+        )
 
     def clean(self) -> None:
         super().clean()
-        if not self.question_id and not self.question_group_id:
+        if bool(self.question_id) == bool(self.question_group_id):
             raise ValidationError({"question": _("Select a question or a question group.")})
-        if self.question_group_id and (self.question_id or self.parent_group_id):
-            raise ValidationError({"question_group": _("A group occupies its own row on a page.")})
+        if self.parent_group_id and (group := self.question_group):
+            if self.question_group_id == self.parent_group_id:
+                raise ValidationError({"question_group": _("A group cannot contain itself.")})
+            parent_is_nested = type(self).objects.filter(question_group_id=self.parent_group_id, parent_group__isnull=False).exists()
+            if parent_is_nested or group.questions.filter(question_group__isnull=False).exists():
+                raise ValidationError({"question_group": _("Repeatable groups can be nested up to two levels.")})
 
         if self.parent_group is not None:
             regulator_id = self.parent_group.owner_id
@@ -337,8 +356,8 @@ class ProcedureTemplateQuestionPlacement(models.Model):
             )
         if (question_changed or group_changed or conditional_changed) and self.conditional_targets.exists():
             raise ValidationError(_("Remove the rules targeting this item before changing its question, group or conditional status."))
-        if group_changed and self.group_conditional_rules.exists():
-            raise ValidationError(_("Remove the group's conditional rules before replacing the group on this page."))
+        if (group_changed or question_changed) and (self.group_conditional_rules.exists() or self.root_group_conditional_rules.exists()):
+            raise ValidationError(_("Remove the group's conditional rules before moving or replacing the group."))
 
     def __str__(self) -> str:
         return str(self.question_group or self.question or _("Page item"))
@@ -354,12 +373,11 @@ class ProcedureTemplateQuestionPlacement(models.Model):
             ),
             models.CheckConstraint(
                 condition=(
-                    models.Q(page__isnull=False, parent_group__isnull=True)
+                    (models.Q(page__isnull=False, parent_group__isnull=True) | models.Q(page__isnull=True, parent_group__isnull=False))
                     & (
                         models.Q(question__isnull=False, question_group__isnull=True)
                         | models.Q(question__isnull=True, question_group__isnull=False)
                     )
-                    | models.Q(page__isnull=True, parent_group__isnull=False, question__isnull=False, question_group__isnull=True)
                 ),
                 name="sr_questionnaire_placement_shape",
             ),
@@ -415,9 +433,12 @@ class ProcedureTemplateConditionalQuestion(models.Model):
     target = models.ForeignKey(
         ProcedureTemplateQuestionPlacement, on_delete=models.CASCADE, related_name="conditional_targets", verbose_name=_("Conditional item")
     )
-    # Removing a group from a page also removes rules involving its questions.
+    # Detaching either ancestor removes rules for questions in a nested group.
     group_placement = models.ForeignKey(
         ProcedureTemplateQuestionPlacement, on_delete=models.CASCADE, related_name="group_conditional_rules", null=True, editable=False
+    )
+    root_group_placement = models.ForeignKey(
+        ProcedureTemplateQuestionPlacement, on_delete=models.CASCADE, related_name="root_group_conditional_rules", null=True, editable=False
     )
 
     def clean(self) -> None:
@@ -441,8 +462,10 @@ class ProcedureTemplateConditionalQuestion(models.Model):
         if not target_page or target_page.pk != source_page.pk:
             raise ValidationError({"target": _("The conditional item must be on the same page as the trigger question.")})
         if source.parent_group_id and source.parent_group_id != target.parent_group_id:
-            raise ValidationError({"target": _("A trigger inside a repeatable group must target a question in that same group.")})
-        self.group_placement = target.group_placement or source.group_placement
+            raise ValidationError({"target": _("A trigger inside a repeatable group must target an item in that same group.")})
+        self.group_placement = target.group_placement
+        root = target.root_group_placement
+        self.root_group_placement = root if root != self.group_placement else None
 
     def save(self, *args, **kwargs) -> None:
         self.full_clean()
