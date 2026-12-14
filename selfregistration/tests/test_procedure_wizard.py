@@ -818,12 +818,18 @@ def test_nested_contacts_are_counted_and_restored_per_company(wizard):
 
     response = choose(client, url, procedure)
     answers = {"question-1": "ABC", "group-2-1-question-1": "Alpha", "group-2-1-group-2-1-question-1": "alice@example.test"}
+    assert response.context["form"].groups["group-2"].answer_count == 0
     response = advance(client, response, "add:group-2", **answers)
     assert b'value="add:group-2-1-group-2"' in response.content
     assert b'value="add:group-2-2-group-2"' in response.content
     answers["group-2-2-question-1"] = "Beta"
     response = advance(client, response, "add:group-2-1-group-2", **answers)
     assert response.context["form"].counts == {"group-2": 2, "group-2-1-group-2": 2, "group-2-2-group-2": 1}
+    assert {key: group.answer_count for key, group in response.context["form"].groups.items()} == {
+        "group-2": 2,
+        "group-2-1-group-2": 1,
+        "group-2-2-group-2": 0,
+    }
 
     answers["group-2-1-group-2-2-question-1"] = "anna@example.test"
     response = advance(client, response, **answers)
@@ -848,6 +854,7 @@ def test_nested_contacts_are_counted_and_restored_per_company(wizard):
     snapshot = client.get(reverse("selfregistration_snapshot", args=[original.public_id]), {"step": "1"})
     assert b"anna@example.test" in snapshot.content
     assert b"bob@example.test" in snapshot.content
+    assert snapshot.context["form"].groups["group-2-1-group-2"].answer_count == 2
     assert b'value="add:group-2-1-group-2"' not in snapshot.content
 
     response = client.post(reverse("selfregistration_new_version", args=[original.public_id]), follow=True)
@@ -902,6 +909,7 @@ def test_conditional_subgroup_is_visible_only_for_the_company_that_enables_it(wi
     form = response.context["form"]
     assert form.has_error("group-2-1-group-2-1-question-1", "required")
     assert not form.groups["group-2-2-group-2"].visible
+    assert form.groups["group-2-2-group-2"].answer_count == 0
     assert "group-2-2-group-2-1-question-1" not in form.draft_answers()
 
     response = advance(

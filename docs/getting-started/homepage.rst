@@ -46,9 +46,10 @@ including the draft of a new version of a submitted procedure. Select **Delete**
 
 The procedure's pages appear in the step menu after **Procedure information**. Use **Previous**, **Next**
 or a link to a step you have already reached to review or change your answers. Each data page checks
-its required fields before you can continue. When a repeating group contains another group, use
-**Add entry** or **Remove last entry** inside the parent entry you want to change. For example, each
-company can have its own list of contacts. Removing a company also removes its contacts from that draft.
+its required fields before you can continue. Each repeating group shows how many entries have an answer
+out of the maximum allowed. When a repeating group contains another group, use **Add entry** or **Remove**
+inside the parent entry you want to change. For example, each company can have its own list of contacts.
+Removing a company also removes its contacts from that draft.
 **Cancel** discards the draft and its answers and returns to
 the dashboard; the procedure's submitted versions are kept. **Confirmation**
 shows the answers in expandable, read-only sections. Confirm that the information is accurate and

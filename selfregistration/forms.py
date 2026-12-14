@@ -137,6 +137,17 @@ class QuestionInput:
     suggestions: list[AutofillSuggestion] = field(default_factory=list)
     taken_from: AutofillSuggestion | None = None
 
+    @property
+    def has_answer(self) -> bool:
+        if not self.visible:
+            return False
+        for bound_field in self.fields:
+            value = bound_field.value()
+            values = value if isinstance(value, list) else [value]
+            if any(answer is not None and str(answer).strip() for answer in values):
+                return True
+        return False
+
 
 @dataclass
 class AutofillSuggestion:
@@ -165,6 +176,14 @@ class PageSection:
     visible: bool = True
     display: bool = True
     conditions: str = ""
+
+    @property
+    def answer_count(self) -> int:
+        return sum(any(item.has_answer for item in row) for row in self.rows) if self.visible else 0
+
+    @property
+    def has_answer(self) -> bool:
+        return self.answer_count > 0
 
 
 class ProcedurePageForm(forms.Form):
@@ -342,7 +361,7 @@ class ProcedurePageForm(forms.Form):
         elif question.question_type == kind.DATE:
             options.update(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), input_formats=["%Y-%m-%d"])
         elif question.question_type == kind.TEXT:
-            options.update(widget=forms.Textarea(attrs={"rows": 3}), max_length=4000)
+            options.update(widget=forms.Textarea(attrs={"rows": 1 if placement.parent_group_id else 3}), max_length=4000)
 
         self.fields[name] = field_types[question.question_type](**options)
         if placement.mandatory:
