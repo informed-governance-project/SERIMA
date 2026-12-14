@@ -9,7 +9,7 @@ from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.import_export.forms import ImportForm, SelectableFieldsExportForm
 
 from governanceplatform.admin import CustomTranslatableAdmin, admin_site
-from governanceplatform.mixins import FunctionalityMixin, TranslationUpdateMixin
+from governanceplatform.mixins import ColorPickerMixin, FunctionalityMixin, TranslationUpdateMixin
 from governanceplatform.models import Regulation, Sector
 from governanceplatform.widgets import TranslatedNameM2MWidget
 
@@ -78,7 +78,7 @@ class ObservationRecommendationAdmin(FunctionalityMixin, CustomTranslatableAdmin
         return super().formfield_for_manytomany(db_field, request, **kwargs)
 
 
-class ColorInline(TabularInline):
+class ColorInline(ColorPickerMixin, TabularInline):
     model = Color
     extra = 0
     # Unfold titles each row with the object's text, which only repeats the colour of the row.

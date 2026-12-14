@@ -34,6 +34,7 @@ from governanceplatform.helpers import (
     is_user_regulator,
 )
 from governanceplatform.mixins import (
+    ColorPickerMixin,
     EmailPlaceholdersMixin,
     FunctionalityMixin,
     PermissionMixin,
@@ -920,6 +921,7 @@ class MaturityLevelResource(TranslationUpdateMixin, resources.ModelResource):
 
 @admin.register(MaturityLevel, site=admin_site)
 class MaturityLevelAdmin(
+    ColorPickerMixin,
     FunctionalityMixin,
     PermissionMixin,
     CreatorMixin,
