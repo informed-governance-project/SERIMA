@@ -436,7 +436,7 @@ def capture(
         # Not a page of the platform: the email the previous shot made it send.
         page.set_content(latest_email_html(), wait_until="networkidle")
     else:
-        # The admin sidebar remembers folded groups in localStorage (Alpine $persist), which
+        # The admin sidebar remembers folded groups in localStorage (theme admin/app_list.html), which
         # the role's shared context carries over from the previous shot. Each shot starts
         # from its own nav_closed instead, so a batch run matches an --only run.
         page.add_init_script(NAV_STATE_JS % json.dumps(shot.get("nav_closed", [])))

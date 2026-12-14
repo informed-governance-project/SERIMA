@@ -398,7 +398,7 @@ Terms of service and cookies
 Two buttons at the top right of the list apply to every account of the platform, after a confirmation:
 
 - **Reset accepted terms**: every user must accept the terms of service again at their next login.
-- **Reset accepted cookies**: the cookie banner is shown again to every user.
+- **Reset accepted cookies**: the cookie banner is shown again to every user, on the next page they open, including the login page and this console.
 
 Django Settings
 ~~~~~~~~~~~~~~~

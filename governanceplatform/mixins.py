@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 
+from colorfield.fields import ColorField
 from django import forms
 from django.contrib import messages
 from django.contrib.admin.utils import unquote
@@ -8,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.contrib.forms.widgets import WysiwygWidget
 
 from .helpers import can_change_or_delete_obj, filter_languages_not_translated
+from .widgets import ColorPickerWidget
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -95,6 +97,20 @@ class ShowReminderForTranslationsMixin:
         if request.method == "GET" and self.has_add_permission(request):
             self._add_reminder_message(request)
         return super().add_view(request, form_url, extra_context)
+
+
+class ColorPickerMixin:
+    """Edits each ColorField with Unfold's colour picker.
+
+    ColorField's own widget expects Bootstrap's styles, which the admin does not load, and ColorField sets
+    that widget itself, so formfield_overrides cannot replace it.
+    """
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        formfield = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if isinstance(db_field, ColorField):
+            formfield.widget = ColorPickerWidget()
+        return formfield
 
 
 class EmailPlaceholdersMixin:

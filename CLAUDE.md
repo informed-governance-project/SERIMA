@@ -252,6 +252,7 @@ poetry run pre-commit run --all-files
 - **Add database indexes** for any field used in `filter()`, `order_by()`, or a JOIN predicate that isn't already indexed.
 - **Migrations are append-only.** Never edit a committed migration. Create a new one.
 - **Data migrations** must be reversible where feasible. Provide both `forwards` and `backwards` functions.
+- **Check the screenshot fixture with every new migration.** `make screenshots-fixture` runs the migrations on an empty database and loads `docs/screenshots/fixture.json` afterwards, so a data migration's backfill never reaches the fixture's records. If the migration adds a field that code relies on (a filter, a required value) or populates existing rows, set that field on the affected records of `fixture.json` too. Otherwise the screens come up empty and the screenshot capture fails. Example: `securityobjectives` 0052 filled `LogStandardAnswer.group`, but the fixture's log entries loaded without it, and every access log showed "No entries".
 
 ```python
 # Good — ORM, avoids N+1

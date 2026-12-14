@@ -1,4 +1,5 @@
 from import_export import widgets
+from unfold.widgets import UnfoldAdminColorInputWidget
 
 from .settings import LANGUAGES
 
@@ -44,3 +45,9 @@ class TranslatedNameWidget(widgets.ForeignKeyWidget):
             if instance is not None:
                 return instance.master
         return None
+
+
+class ColorPickerWidget(UnfoldAdminColorInputWidget):
+    """Unfold's colour picker, made to work in an inline (see the template)."""
+
+    template_name = "widgets/color_picker.html"

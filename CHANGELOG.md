@@ -75,6 +75,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The status and the cancellation of a report generation, and the order of a report's recommendations, are now limited to the regulator users who may open the project or the report, as the other reporting actions already were
 - Downloading the PDF of an incident with a long free-text answer no longer fails with a server error: the PDF took longer to build than the server allows. Long words and links in answers now wrap within the column instead of being split at any character
 - In the PDF of a security objectives declaration, a long word or link with no spaces in a measure, evidence, justification or review comment now wraps within its column, instead of stretching the table past the page and cutting off the rest of the declaration
+- A platform administrator asked to accept the Terms of Service now sees them in a dialog styled like the other confirmations of the administration, with the administration's header, instead of an unstyled checkbox and a **Continue** text
+- The cookie banner is now also shown on the login page and in the administration, where it never appeared: a platform administrator who reset the accepted cookies was never asked again, and a visitor was only asked after logging in
+- The colours of a reporting configuration and of a maturity level are now chosen in the administration's colour picker, with a swatch and the colour code beside it. The code of a reporting colour was written in its own colour, which left white invisible
 
 ### Removed
 

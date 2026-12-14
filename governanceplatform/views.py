@@ -21,6 +21,7 @@ from django_otp.decorators import otp_required
 
 from selfregistration.helpers import company_confirmation
 
+from .admin import admin_site
 from .async_pdf import forget_pdf_task, get_pdf_task
 from .context_processors import newcomer_modules, user_modules
 from .decorators import check_user_is_correct
@@ -38,6 +39,7 @@ from .helpers import (
     clean_client_preference,
     render_error_messages,
     set_preference,
+    user_in_group,
 )
 from .permissions import set_operator_admin_permissions, set_operator_user_permissions
 
@@ -201,7 +203,11 @@ def accept_terms(request):
     else:
         form = TermsAcceptanceForm()
 
-    return render(request, "modals/accept_terms.html", {"form": form})
+    context = {"form": form}
+    # PlatformAdmin gets the page in the admin layout, which needs the admin site's stylesheets and colours.
+    if user_in_group(request.user, "PlatformAdmin"):
+        context = {**admin_site.each_context(request), **context}
+    return render(request, "modals/accept_terms.html", context)
 
 
 @login_required

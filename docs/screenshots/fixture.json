@@ -50577,6 +50577,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 23,
+   "group": 11,
    "action": "CREATE"
   }
  },
@@ -50592,6 +50593,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 23,
+   "group": 11,
    "action": "READ"
   }
  },
@@ -50607,6 +50609,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 23,
+   "group": 11,
    "action": "COPY"
   }
  },
@@ -50622,6 +50625,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 28,
+   "group": 16,
    "action": "SUBMIT"
   }
  },
@@ -50637,6 +50641,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 24,
+   "group": 12,
    "action": "CREATE"
   }
  },
@@ -50652,6 +50657,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 24,
+   "group": 12,
    "action": "READ"
   }
  },
@@ -50667,6 +50673,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 28,
+   "group": 16,
    "action": "CREATE"
   }
  },
@@ -50682,6 +50689,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 28,
+   "group": 16,
    "action": "READ"
   }
  },
@@ -50697,6 +50705,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 28,
+   "group": 16,
    "action": "REVIEW STATUS: Passed"
   }
  },
@@ -50712,6 +50721,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 28,
+   "group": 16,
    "action": "COMMENT"
   }
  },
@@ -50727,6 +50737,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 28,
+   "group": 16,
    "action": "READ"
   }
  },
@@ -50742,6 +50753,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 29,
+   "group": 17,
    "action": "CREATE"
   }
  },
@@ -50757,6 +50769,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 29,
+   "group": 17,
    "action": "READ"
   }
  },
@@ -50772,6 +50785,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 29,
+   "group": 17,
    "action": "SUBMIT"
   }
  },
@@ -50787,6 +50801,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 29,
+   "group": 17,
    "action": "REVIEW STATUS: Passed"
   }
  },
@@ -50802,6 +50817,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 29,
+   "group": 17,
    "action": "COMMENT"
   }
  },
@@ -50817,6 +50833,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 29,
+   "group": 17,
    "action": "READ"
   }
  },
@@ -50832,6 +50849,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 28,
+   "group": 16,
    "action": "DOWNLOAD"
   }
  },
@@ -50847,6 +50865,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 29,
+   "group": 17,
    "action": "DOWNLOAD"
   }
  },
@@ -50862,6 +50881,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 30,
+   "group": 18,
    "action": "CREATE"
   }
  },
@@ -50877,6 +50897,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 30,
+   "group": 18,
    "action": "READ"
   }
  },
@@ -50892,6 +50913,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 32,
+   "group": 20,
    "action": "CREATE"
   }
  },
@@ -50907,6 +50929,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 32,
+   "group": 20,
    "action": "SUBMIT"
   }
  },
@@ -50922,6 +50945,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 32,
+   "group": 20,
    "action": "READ"
   }
  },
@@ -50937,6 +50961,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 32,
+   "group": 20,
    "action": "READ"
   }
  },
@@ -50952,6 +50977,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 34,
+   "group": 22,
    "action": "CREATE"
   }
  },
@@ -50967,6 +50993,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 34,
+   "group": 22,
    "action": "SUBMIT"
   }
  },
@@ -50982,6 +51009,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 34,
+   "group": 22,
    "action": "REVIEW STATUS: Passed"
   }
  },
@@ -50997,6 +51025,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 34,
+   "group": 22,
    "action": "COMMENT"
   }
  },
@@ -51012,6 +51041,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 34,
+   "group": 22,
    "action": "READ"
   }
  },
@@ -51027,6 +51057,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 34,
+   "group": 22,
    "action": "READ"
   }
  },
@@ -51042,6 +51073,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 34,
+   "group": 22,
    "action": "DOWNLOAD"
   }
  },
@@ -51057,6 +51089,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 32,
+   "group": 20,
    "action": "REVIEW STATUS: Passed"
   }
  },
@@ -51072,6 +51105,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 32,
+   "group": 20,
    "action": "COMMENT"
   }
  },
@@ -51087,6 +51121,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 36,
+   "group": 24,
    "action": "CREATE"
   }
  },
@@ -51102,6 +51137,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 36,
+   "group": 24,
    "action": "SUBMIT"
   }
  },
@@ -51117,6 +51153,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 36,
+   "group": 24,
    "action": "READ"
   }
  },
@@ -51132,6 +51169,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 36,
+   "group": 24,
    "action": "READ"
   }
  },
@@ -51147,6 +51185,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 32,
+   "group": 20,
    "action": "DOWNLOAD"
   }
  },
@@ -51162,6 +51201,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 36,
+   "group": 24,
    "action": "REVIEW STATUS: Revision required"
   }
  },
@@ -51177,6 +51217,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 36,
+   "group": 24,
    "action": "COMMENT"
   }
  },
@@ -51192,6 +51233,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 42,
+   "group": 28,
    "action": "CREATE"
   }
  },
@@ -51207,6 +51249,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 42,
+   "group": 28,
    "action": "SUBMIT"
   }
  },
@@ -51222,6 +51265,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 43,
+   "group": 29,
    "action": "CREATE"
   }
  },
@@ -51237,6 +51281,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 43,
+   "group": 29,
    "action": "SUBMIT"
   }
  },
@@ -51252,6 +51297,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 44,
+   "group": 30,
    "action": "CREATE"
   }
  },
@@ -51267,6 +51313,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 44,
+   "group": 30,
    "action": "SUBMIT"
   }
  },
@@ -51282,6 +51329,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 42,
+   "group": 28,
    "action": "READ"
   }
  },
@@ -51297,6 +51345,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 43,
+   "group": 29,
    "action": "READ"
   }
  },
@@ -51312,6 +51361,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator B",
    "standard_answer": 44,
+   "group": 30,
    "action": "READ"
   }
  },
@@ -51327,6 +51377,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 42,
+   "group": 28,
    "action": "READ"
   }
  },
@@ -51342,6 +51393,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 43,
+   "group": 29,
    "action": "READ"
   }
  },
@@ -51357,6 +51409,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 44,
+   "group": 30,
    "action": "READ"
   }
  },
@@ -51372,6 +51425,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 45,
+   "group": 31,
    "action": "CREATE"
   }
  },
@@ -51387,6 +51441,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 45,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -51402,6 +51457,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 45,
+   "group": 31,
    "action": "SUBMIT"
   }
  },
@@ -51417,6 +51473,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 46,
+   "group": 31,
    "action": "CREATE"
   }
  },
@@ -51432,6 +51489,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 46,
+   "group": 31,
    "action": "SUBMIT"
   }
  },
@@ -51447,6 +51505,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 46,
+   "group": 31,
    "action": "REVIEW STATUS: Revision required"
   }
  },
@@ -51462,6 +51521,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 46,
+   "group": 31,
    "action": "COMMENT"
   }
  },
@@ -51477,6 +51537,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 46,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -51492,6 +51553,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 47,
+   "group": 31,
    "action": "CREATE"
   }
  },
@@ -51507,6 +51569,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 47,
+   "group": 31,
    "action": "SUBMIT"
   }
  },
@@ -51522,6 +51585,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 47,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -51537,6 +51601,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 48,
+   "group": 31,
    "action": "CREATE"
   }
  },
@@ -51552,6 +51617,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 48,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -51567,6 +51633,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 45,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -51582,6 +51649,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 46,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -51597,6 +51665,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 47,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -51612,6 +51681,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 47,
+   "group": 31,
    "action": "REVIEW STATUS: Revision required"
   }
  },
@@ -51627,6 +51697,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 47,
+   "group": 31,
    "action": "COMMENT"
   }
  },
@@ -51642,6 +51713,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 50,
+   "group": 31,
    "action": "CREATE"
   }
  },
@@ -51657,6 +51729,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 50,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -51672,6 +51745,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 51,
+   "group": 24,
    "action": "CREATE"
   }
  },
@@ -51687,6 +51761,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 51,
+   "group": 24,
    "action": "READ"
   }
  },
@@ -51702,6 +51777,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 51,
+   "group": 24,
    "action": "SUBMIT"
   }
  },
@@ -51717,6 +51793,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 50,
+   "group": 31,
    "action": "SUBMIT"
   }
  },
@@ -51732,6 +51809,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 67,
+   "group": 51,
    "action": "CREATE"
   }
  },
@@ -51747,6 +51825,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 67,
+   "group": 51,
    "action": "SUBMIT"
   }
  },
@@ -51762,6 +51841,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 69,
+   "group": 50,
    "action": "CREATE"
   }
  },
@@ -51777,6 +51857,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 69,
+   "group": 50,
    "action": "SUBMIT"
   }
  },
@@ -51792,6 +51873,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 67,
+   "group": 51,
    "action": "READ"
   }
  },
@@ -51807,6 +51889,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 69,
+   "group": 50,
    "action": "READ"
   }
  },
@@ -51822,6 +51905,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 82,
+   "group": 48,
    "action": "CREATE"
   }
  },
@@ -51837,6 +51921,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 83,
+   "group": 48,
    "action": "CREATE"
   }
  },
@@ -51852,6 +51937,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 84,
+   "group": 48,
    "action": "CREATE"
   }
  },
@@ -51867,6 +51953,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 85,
+   "group": 48,
    "action": "CREATE"
   }
  },
@@ -51882,6 +51969,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 86,
+   "group": 48,
    "action": "CREATE"
   }
  },
@@ -51897,6 +51985,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 82,
+   "group": 48,
    "action": "READ"
   }
  },
@@ -51912,6 +52001,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 83,
+   "group": 48,
    "action": "READ"
   }
  },
@@ -51927,6 +52017,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 84,
+   "group": 48,
    "action": "READ"
   }
  },
@@ -51942,6 +52033,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 85,
+   "group": 48,
    "action": "READ"
   }
  },
@@ -51957,6 +52049,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 86,
+   "group": 48,
    "action": "READ"
   }
  },
@@ -51972,6 +52065,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 87,
+   "group": 50,
    "action": "CREATE"
   }
  },
@@ -51987,6 +52081,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 88,
+   "group": 50,
    "action": "CREATE"
   }
  },
@@ -52002,6 +52097,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 89,
+   "group": 50,
    "action": "CREATE"
   }
  },
@@ -52017,6 +52113,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 90,
+   "group": 50,
    "action": "CREATE"
   }
  },
@@ -52032,6 +52129,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 92,
+   "group": 31,
    "action": "CREATE"
   }
  },
@@ -52047,6 +52145,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 93,
+   "group": 24,
    "action": "CREATE"
   }
  },
@@ -52062,6 +52161,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 87,
+   "group": 50,
    "action": "READ"
   }
  },
@@ -52077,6 +52177,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 88,
+   "group": 50,
    "action": "READ"
   }
  },
@@ -52092,6 +52193,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 89,
+   "group": 50,
    "action": "READ"
   }
  },
@@ -52107,6 +52209,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 90,
+   "group": 50,
    "action": "READ"
   }
  },
@@ -52122,6 +52225,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 90,
+   "group": 50,
    "action": "SUBMIT"
   }
  },
@@ -52137,6 +52241,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 92,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -52152,6 +52257,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 93,
+   "group": 24,
    "action": "READ"
   }
  },
@@ -52167,6 +52273,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 51,
+   "group": 24,
    "action": "READ"
   }
  },
@@ -52182,6 +52289,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 51,
+   "group": 24,
    "action": "REVIEW STATUS: Revision required"
   }
  },
@@ -52197,6 +52305,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 51,
+   "group": 24,
    "action": "COMMENT"
   }
  },
@@ -52212,6 +52321,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 50,
+   "group": 31,
    "action": "REVIEW STATUS: Revision required"
   }
  },
@@ -52227,6 +52337,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 50,
+   "group": 31,
    "action": "COMMENT"
   }
  },
@@ -52242,6 +52353,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 90,
+   "group": 50,
    "action": "REVIEW STATUS: Passed"
   }
  },
@@ -52257,6 +52369,7 @@
    "role": "RegulatorAdmin",
    "entity_name": "Regulator A",
    "standard_answer": 90,
+   "group": 50,
    "action": "COMMENT"
   }
  },
@@ -52272,6 +52385,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 50,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -52287,6 +52401,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 67,
+   "group": 51,
    "action": "READ"
   }
  },
@@ -52302,6 +52417,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 69,
+   "group": 50,
    "action": "READ"
   }
  },
@@ -52317,6 +52433,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 90,
+   "group": 50,
    "action": "READ"
   }
  },
@@ -52332,6 +52449,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 90,
+   "group": 50,
    "action": "DOWNLOAD"
   }
  },
@@ -52347,6 +52465,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 99,
+   "group": 48,
    "action": "CREATE"
   }
  },
@@ -52362,6 +52481,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 99,
+   "group": 48,
    "action": "READ"
   }
  },
@@ -52377,6 +52497,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 100,
+   "group": 48,
    "action": "CREATE"
   }
  },
@@ -52392,6 +52513,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 100,
+   "group": 48,
    "action": "READ"
   }
  },
@@ -52407,6 +52529,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 101,
+   "group": 48,
    "action": "CREATE"
   }
  },
@@ -52422,6 +52545,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 102,
+   "group": 31,
    "action": "CREATE"
   }
  },
@@ -52437,6 +52561,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 101,
+   "group": 48,
    "action": "READ"
   }
  },
@@ -52452,6 +52577,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 102,
+   "group": 31,
    "action": "READ"
   }
  },
@@ -52467,6 +52593,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 104,
+   "group": 50,
    "action": "CREATE"
   }
  },
@@ -52482,6 +52609,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 104,
+   "group": 50,
    "action": "READ"
   }
  },
@@ -52497,6 +52625,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 105,
+   "group": 24,
    "action": "CREATE"
   }
  },
@@ -52512,6 +52641,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 105,
+   "group": 24,
    "action": "READ"
   }
  },
@@ -52527,6 +52657,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 107,
+   "group": 48,
    "action": "CREATE"
   }
  },
@@ -52542,6 +52673,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 107,
+   "group": 48,
    "action": "SUBMIT"
   }
  },
@@ -52557,6 +52689,7 @@
    "role": "OperatorAdmin",
    "entity_name": "Operator A",
    "standard_answer": 107,
+   "group": 48,
    "action": "READ"
   }
  },
@@ -52572,6 +52705,7 @@
    "role": "RegulatorUser",
    "entity_name": "Regulator A",
    "standard_answer": 107,
+   "group": 48,
    "action": "READ"
   }
  },
