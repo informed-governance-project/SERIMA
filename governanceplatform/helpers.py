@@ -587,6 +587,12 @@ def celery_health_check(queue: str) -> bool:
     return is_queue_consumed(queue) and is_redis_available()
 
 
+def mask_email(email: str) -> str:
+    """Keep the first character and the domain, enough for the owner to recognise the address: j***@example.lu."""
+    local, domain = email.rsplit("@", 1)
+    return f"{local[:1]}***@{domain}"
+
+
 def strip_control_characters(value: str) -> str:
     """Remove the control characters that XML, and so openpyxl, refuses; tab, line feed and carriage return are kept.
 

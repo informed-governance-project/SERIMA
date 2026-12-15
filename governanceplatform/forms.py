@@ -43,11 +43,16 @@ class CustomUserChangeForm(UserChangeForm):
         required=False,
         widget=forms.TextInput(attrs={"autocomplete": "tel"}),
     )
+    # Disabled, so Django ignores any posted value and keeps the stored one.
     email = forms.CharField(
         label=_("Email address"),
         disabled=True,
         required=True,
-        widget=forms.EmailInput(attrs={"readonly": "readonly"}),
+        widget=forms.EmailInput(),
+        help_text=_(
+            "Your email address is also your login. To change it, contact your administrator: "
+            "you will then receive a link at the new address to set a new password and set up 2FA again."
+        ),
     )
 
     role = forms.CharField(
@@ -60,9 +65,6 @@ class CustomUserChangeForm(UserChangeForm):
     class Meta:
         model = User
         fields = ("first_name", "last_name", "email", "phone_number", "role")
-        widgets = {
-            "email": forms.TextInput(attrs={"readonly": "readonly"}),
-        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -77,22 +79,10 @@ class CustomUserChangeForm(UserChangeForm):
     def clean(self):
         cleaned_data = super().clean()
 
-        # Validate readonly fields
-        self.validate_readonly_fields(cleaned_data)
-
         # Validate groups
         self.validate_groups(cleaned_data)
 
         return cleaned_data
-
-    def validate_readonly_fields(self, cleaned_data):
-        readonly_fields = ["email"]
-        for field_name in readonly_fields:
-            old_value = getattr(self.instance, field_name)
-            new_value = cleaned_data.get(field_name)
-
-            if new_value and new_value != old_value:
-                raise forms.ValidationError(f"{field_name.capitalize()} cannot be modified.")
 
     def validate_groups(self, cleaned_data):
         actual_group_names = {group.name for group in self.instance.groups.all()}

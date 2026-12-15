@@ -36,10 +36,12 @@ from .decorators import check_user_is_correct
 from .email import send_html_email
 from .forms import (
     APIModuleAccessAdminForm,
+    CustomPasswordResetForm,
     CustomTranslatableAdminForm,
     FunctionalityAdminForm,
     ObserverAdminForm,
     ObserverConnectorAdminForm,
+    RegistrationForm,
     UserAdminForm,
 )
 from .formset import CompanyUserInlineFormset
@@ -50,6 +52,7 @@ from .helpers import (
     is_observer_user,
     is_user_operator,
     is_user_regulator,
+    mask_email,
     render_to_string_multi_languages,
     set_creator,
     user_in_group,
@@ -74,7 +77,8 @@ from .models import (  # OperatorType,; Service,
     User,
 )
 from .permissions import set_platform_admin_permissions
-from .settings import SITE_NAME
+from .settings import REGULATOR_CONTACT, SITE_NAME
+from .signals import force_logout_user
 
 
 # get the id of a group by name
@@ -1162,6 +1166,9 @@ class UserAdmin(ModelAdmin):
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
         is_operator_admin = user_in_group(request.user, "OperatorAdmin")
 
+        if change and "email" in context["adminform"].form.fields:
+            context["email_change_confirm"] = True
+
         if is_operator_admin and obj is not None:
             context["delete_confirm_message"] = _("Removing %(user)s will unlink the account from your company.") % {"user": obj.email}
 
@@ -1315,7 +1322,7 @@ class UserAdmin(ModelAdmin):
         return obj.is_approved
 
     def get_readonly_fields(self, request, obj=None):
-        readonly_fields = (
+        readonly_fields: tuple[str, ...] = (
             "get_permissions_groups",
             "date_joined",
             "email_verified",
@@ -1326,6 +1333,11 @@ class UserAdmin(ModelAdmin):
             return readonly_fields
 
         readonly_fields += ("reset_2FA_action",)
+
+        # A changed address resets the account's password and 2FA (#888): changing one's own would
+        # lock the caller out mid-session. Another administrator does it.
+        if obj == request.user:
+            readonly_fields += ("email",)
 
         if user_in_group(obj, "PlatformAdmin"):
             return readonly_fields
@@ -1562,6 +1574,11 @@ class UserAdmin(ModelAdmin):
     def save_model(self, request, obj, form, change):
         user = request.user
         super().save_model(request, obj, form, change)
+        if change and "email" in form.cleaned_data:
+            # Compared lowercased, as User.save() stores it: a change of case only is the same address.
+            old_email = form.initial["email"].lower()
+            if obj.email != old_email:
+                self.reset_account_for_new_email(request, obj, old_email)
         if not change:
             # in ObserverAdmin we can only add user for our Observer entity and default is ObserverUser
             if user_in_group(user, "ObserverAdmin"):
@@ -1598,6 +1615,55 @@ class UserAdmin(ModelAdmin):
                 group, _ = Group.objects.get_or_create(name="PlatformAdmin")
                 obj.groups.add(group)
                 set_platform_admin_permissions(obj)
+
+    def reset_account_for_new_email(self, request, user: User, old_email: str) -> None:
+        """
+        The new address is the account's login, but nobody has shown it belongs to the account's
+        holder, and the password and 2FA are still those of whoever held it before (#888). Reset
+        both, so that only the owner of the new mailbox can take the account back through the
+        reset link, which verifies the address again.
+        """
+        # A random but usable password: PasswordResetForm skips accounts with an unusable one,
+        # which would also block "Forgot password" with the new address.
+        user.set_password(RegistrationForm.generate_temporary_password())
+        user.email_verified = False
+        user.save(update_fields=["password", "email_verified"])
+        for device in devices_for_user(user, confirmed=None):
+            device.delete()
+        force_logout_user(user)
+
+        self.log_change(request, user, f"Changed the email address from {old_email} to {user.email}; reset the password and the 2FA.")
+        if user.is_active:
+            message = _("A password reset link has been sent to %(user)s. The user has to set a new password and set up 2FA again.")
+        else:
+            # PasswordResetForm skips inactive accounts.
+            message = _(
+                "The account %(user)s is inactive, so no password reset link has been sent. "
+                "Once it is reactivated, the user sets a new password with “Password forgotten?” on the login page."
+            )
+        messages.warning(request, message % {"user": user.email})
+
+        def send_emails():
+            reset_form = CustomPasswordResetForm({"email": user.email}, require_captcha=False)
+            if reset_form.is_valid():
+                reset_form.save(
+                    request=request,
+                    use_https=request.is_secure(),
+                    email_template_name="registration/password_reset_email.html",
+                    subject_template_name="registration/password_reset_subject.txt",
+                )
+
+            # No link in it: the previous address may no longer be the user's.
+            html_message = render_to_string_multi_languages(
+                "emails/email_address_changed.html",
+                # Masked: the previous mailbox may have passed to someone else, who must not learn the new login.
+                {"site_name": SITE_NAME, "regulator": REGULATOR_CONTACT, "new_email": mask_email(user.email)},
+            )
+            with translation.override(settings.LANGUAGE_CODE):
+                subject = _("The email address of your %(site_name)s account has been changed") % {"site_name": SITE_NAME}
+            send_html_email(subject, html_message, [old_email])
+
+        transaction.on_commit(send_emails)
 
     # OperatorAdmin (remove the link with the company)
     # override delete to don't delete RegulatorAdmin RegulatorUser
