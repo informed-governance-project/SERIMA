@@ -7,10 +7,11 @@ import pytest
 from django.contrib.admin.models import LogEntry
 from django.core import mail
 from django.test import Client
-from django.utils import timezone
+from django.utils import timezone, translation
 from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
+from governanceplatform import forms, helpers
 from governanceplatform.models import APIKey, User, UserSession
 
 CHANGE_URL = "/admin/governanceplatform/user/{pk}/change/"
@@ -98,6 +99,71 @@ def test_reset_link_is_sent_to_the_new_address(changed):
     reset_emails = [message for message in mail.outbox if NEW_EMAIL in message.to]
     assert len(reset_emails) == 1
     assert "/account/reset/" in reset_emails[0].body
+
+
+@pytest.mark.django_db
+def test_reset_email_says_an_administrator_changed_the_address(changed):
+    reset_email = next(message for message in mail.outbox if NEW_EMAIL in message.to)
+
+    assert "has been changed" in reset_email.subject
+    assert "An administrator has changed the email address of your account" in reset_email.body
+    assert "you requested a password reset" not in reset_email.body
+    assert "contact@example.org" in reset_email.body
+
+
+@pytest.mark.django_db
+def test_reset_email_subject_is_in_the_platform_language(
+    regulator_admin, target, django_capture_on_commit_callbacks, settings, monkeypatch
+):
+    """The administrator works in French, the platform's language is English."""
+    settings.LANGUAGE_CODE = "en"
+    regulator_admin.cookies[settings.LANGUAGE_COOKIE_NAME] = "fr"
+    # Recorded at rendering rather than read from the email: the new strings have no translation yet.
+    subject_languages = []
+    render = forms.loader.render_to_string
+
+    def recording_render(template_name, context=None, *args, **kwargs):
+        if template_name == "registration/email_changed_reset_subject.txt":
+            subject_languages.append(translation.get_language())
+        return render(template_name, context, *args, **kwargs)
+
+    monkeypatch.setattr(forms.loader, "render_to_string", recording_render)
+    with django_capture_on_commit_callbacks(execute=True):
+        save_user(regulator_admin, target, email=NEW_EMAIL)
+
+    assert subject_languages == ["en"]
+
+
+@pytest.mark.django_db
+def test_reset_email_body_is_in_every_language(changed, monkeypatch):
+    """A language whose translation is missing renders as English and is left out, so translate one here."""
+    rendered_in = []
+    render = helpers.render_to_string
+
+    def fake_translation(template_name, context=None, *args, **kwargs):
+        text = str(render(template_name, context, *args, **kwargs))
+        if template_name == "registration/email_changed_reset_email.html":
+            rendered_in.append(translation.get_language())
+            if translation.get_language() == "fr":
+                text = text.replace("An administrator has changed", "Un administrateur a modifié")
+        return text
+
+    monkeypatch.setattr(helpers, "render_to_string", fake_translation)
+    form = forms.CustomPasswordResetForm({"email": changed.email}, require_captcha=False, body_in_all_languages=True)
+    mail.outbox.clear()
+    assert form.is_valid()
+    form.save(
+        email_template_name="registration/email_changed_reset_email.html",
+        subject_template_name="registration/email_changed_reset_subject.txt",
+        extra_email_context={"contact_email": "contact@example.org", "timeout_minutes": "30"},
+        domain_override="serima.example",
+    )
+
+    sections = mail.outbox[0].body.split("\n\n----------\n\n")
+    assert set(rendered_in) == {"en", "fr", "nl", "de"}
+    assert sections[0].startswith("English (en)")
+    assert any("Un administrateur a modifié" in section for section in sections)
+    assert all("/account/reset/" in section for section in sections)
 
 
 @pytest.mark.django_db
@@ -218,3 +284,15 @@ def test_inactive_account_gets_no_reset_link(regulator_admin, target, django_cap
 
     assert not [message for message in mail.outbox if NEW_EMAIL in message.to]
     assert any("no password reset link has been sent" in str(message) for message in response.context["messages"])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("email", ["reguser@reg1.lu", "regadmin@reg1.lu", "pa@pa.lu"])
+def test_own_account_shows_the_email_once(otp_client, populate_db, email):
+    me = User.objects.get(email=email)
+
+    response = otp_client(me).get(CHANGE_URL.format(pk=me.pk))
+    rows = [row for _, options in response.context["adminform"].fieldsets for row in options["fields"]]
+    fields = [field for row in rows for field in (row if isinstance(row, tuple) else (row,))]
+
+    assert fields.count("email") == 1

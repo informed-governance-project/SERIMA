@@ -13,7 +13,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from governanceplatform.admin import UserAdmin
 from governanceplatform.helpers import user_in_group
-from governanceplatform.models import Company, CompanyUser, User
+from governanceplatform.models import Company, CompanyUser, RegulatorUser, Sector, User
 
 CHANGELIST_URL = "/admin/governanceplatform/user/"
 
@@ -932,6 +932,13 @@ def test_an_account_created_by_an_operator_administrator_is_a_member_straight_aw
 # --- reset_2FA_token for the other roles ------------------------------------------------------
 
 
+def share_a_sector(regulator_user_email, company_identifier):
+    """A regulator user only reaches the operators of their sectors (#944)."""
+    sector = Sector.objects.get(acronym="GAS")
+    RegulatorUser.objects.get(user__email=regulator_user_email).sectors.add(sector)
+    Company.objects.get(identifier=company_identifier).sectors.add(sector)
+
+
 def reset_2fa_url(target):
     return f"{CHANGELIST_URL}{target.pk}/reset-2fa-token/"
 
@@ -961,6 +968,7 @@ def test_a_regulator_admin_cannot_reset_an_operator_2fa(otp_client, populate_db)
 
 @pytest.mark.django_db
 def test_a_regulator_user_resets_the_2fa_of_an_operator(otp_client, populate_db):
+    share_a_sector("reguser@reg1.lu", "COM1")
     target = User.objects.get(email="opuser@com1.lu")
     TOTPDevice.objects.create(user=target, name="device", confirmed=True)
 
@@ -1031,6 +1039,7 @@ def test_the_2fa_column_follows_the_role_rule(otp_client, populate_db):
 
 @pytest.mark.django_db
 def test_the_bulk_action_follows_the_role_rule(otp_client, populate_db):
+    share_a_sector("reguser@reg1.lu", "COM1")
     allowed = User.objects.get(email="opuser@com1.lu")
     refused = User.objects.get(email="regadmin@reg1.lu")
     for user in (allowed, refused):
