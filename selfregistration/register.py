@@ -53,18 +53,20 @@ def format_payload(question: ProcedureTemplateQuestion, payload: dict[str, Any])
     value = payload.get("value")
     if value is None:
         return ""
+    kind = ProcedureTemplateQuestion.Kind
+    if question.question_type in (kind.COUNTRY, kind.REGION):
+        codes = value["choice_references"] if isinstance(value, dict) else [value]
+        if question.question_type == kind.COUNTRY:
+            return ", ".join(str(countries.name(code) or code) for code in codes)
+        regions = dict(REGIONAL_AREA)
+        return ", ".join(str(regions.get(code, code)) for code in codes)
     if isinstance(value, dict):
         labels = {str(choice.reference): str(choice) for choice in question.choices.all()}
         references = value.get("choice_references") or ([value["choice_reference"]] if value.get("choice_reference") else [])
         selected = ", ".join(labels.get(reference, reference) for reference in references)
         return " — ".join(filter(None, (selected, value.get("comment", ""))))
-    kind = ProcedureTemplateQuestion.Kind
     if question.question_type == kind.DATE:
         return formats.date_format(dt.date.fromisoformat(value), "d/m/y")
-    if question.question_type == kind.COUNTRY:
-        return countries.name(value) or value
-    if question.question_type == kind.REGION:
-        return str(dict(REGIONAL_AREA).get(value, value))
     return str(value)
 
 

@@ -4,11 +4,13 @@ from uuid import uuid4
 
 import pytest
 from django.contrib.auth.models import Group
+from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 
 from governanceplatform.models import Company, CompanyUser, Functionality, Regulation, Regulator, Sector, User
 from selfregistration.dashboard import ALLOWED_SORT_FIELDS
+from selfregistration.forms import ProcedurePageForm
 from selfregistration.models import (
     PageInTemplate,
     ProcedureTemplate,
@@ -19,6 +21,7 @@ from selfregistration.models import (
     ProcedureTemplateQuestionGroup,
     ProcedureTemplateQuestionPlacement,
 )
+from selfregistration.register import format_payload
 
 
 @pytest.fixture
@@ -70,6 +73,54 @@ def choose(client, url, procedure):
     response = client.post(url, {"creation_token": token, "regulation": procedure.reference, "procedure": procedure.reference}, follow=True)
     assert response.status_code == 200
     return advance(client, response)
+
+
+def test_question_widgets_keep_self_registration_answer_formats(wizard, monkeypatch):
+    client, url, procedure, page, _ = wizard
+    kind = ProcedureTemplateQuestion.Kind
+    regions = [("LU_CA", "Capellen"), ("LU_CL", "Clervaux")]
+    monkeypatch.setattr("selfregistration.forms.REGIONAL_AREA", regions)
+    monkeypatch.setattr("selfregistration.register.REGIONAL_AREA", regions)
+    for position, question_type in enumerate((kind.DATE, kind.COUNTRY, kind.REGION, kind.SINGLE_CHOICE, kind.MULTIPLE_CHOICE), start=2):
+        question = ProcedureTemplateQuestion.objects.create(
+            owner=procedure.regulator, label=question_type.label, question_type=question_type
+        )
+        page.placements.create(question=question, position=position)
+        if question_type in ProcedureTemplateQuestion.CHOICE_TYPES:
+            question.choices.create(label="First", position=1)
+            question.choices.create(label="Second", position=2)
+
+    response = choose(client, url, procedure)
+    assert b'data-td-target-toggle="nearest"' in response.content
+    for name in ("question-3", "question-4"):
+        select = re.search(rf'<select\b[^>]*name="{name}"[^>]*>', response.content.decode())
+        assert select is not None
+        assert "multiselectcheckbox" in select[0]
+        assert "multiple" in select[0]
+    assert re.search(rb'<input\b(?=[^>]*type="radio")(?=[^>]*name="question-5")', response.content)
+    assert re.search(rb'<input\b(?=[^>]*type="checkbox")(?=[^>]*name="question-6")', response.content)
+
+    placements = list(page.placements.select_related("question").prefetch_related("question__choices"))
+    radio_ref = str(placements[4].question.choices.all()[1].reference)
+    checkbox_refs = [str(choice.reference) for choice in placements[5].question.choices.all()]
+    data = QueryDict("question-1=ACME&question-2=2030-07-29", mutable=True)
+    data.setlist("question-3", ["LU", "FR"])
+    data.setlist("question-4", ["LU_CA", "LU_CL"])
+    data["question-5"] = radio_ref
+    data.setlist("question-6", checkbox_refs)
+    form = ProcedurePageForm(page, data=data)
+    assert form.is_valid()
+    payloads = form.response_payloads()
+    assert [payloads[placement.pk]["value"] for placement in placements[1:]] == [
+        "2030-07-29",
+        {"choice_references": ["FR", "LU"]},
+        {"choice_references": ["LU_CA", "LU_CL"]},
+        {"choice_reference": radio_ref},
+        {"choice_references": sorted(checkbox_refs)},
+    ]
+    assert format_payload(placements[2].question, payloads[placements[2].pk]) == "France, Luxembourg"
+    assert format_payload(placements[3].question, payloads[placements[3].pk]) == "Capellen, Clervaux"
+    assert format_payload(placements[3].question, {"value": "LU_CA"}) == "Capellen"
 
 
 def test_autofill_uses_only_allowed_submitted_answers_for_the_active_operator(wizard):

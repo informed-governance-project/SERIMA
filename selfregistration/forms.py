@@ -16,7 +16,7 @@ from phonenumber_field.formfields import PhoneNumberField
 
 from governanceplatform.forms import FreeTextField
 from governanceplatform.helpers import sanitize_html
-from incidents.forms import DropdownCheckboxSelectMultiple
+from incidents.forms import ConditionalCheckboxSelectMultiple, DropdownCheckboxSelectMultiple, OtherCheckboxSelectMultiple
 from incidents.globals import REGIONAL_AREA
 from incidents.widgets import TempusDominusV6Widget
 
@@ -362,8 +362,8 @@ class ProcedurePageForm(forms.Form):
             kind.EMAIL: forms.EmailField,
             kind.PHONE: PhoneNumberField,
             kind.DATE: forms.DateField,
-            kind.COUNTRY: forms.ChoiceField,
-            kind.REGION: forms.ChoiceField,
+            kind.COUNTRY: forms.MultipleChoiceField,
+            kind.REGION: forms.MultipleChoiceField,
             kind.SINGLE_CHOICE: forms.ChoiceField,
             kind.SINGLE_WITH_COMMENT: forms.ChoiceField,
             kind.MULTIPLE_CHOICE: forms.MultipleChoiceField,
@@ -377,15 +377,23 @@ class ProcedurePageForm(forms.Form):
         }
         if question.question_type in question.CHOICE_TYPES:
             choices = [(str(choice.reference), str(choice)) for choice in question.choices.all()]
-            options["choices"] = (
-                choices
-                if question.question_type in (kind.MULTIPLE_CHOICE, kind.MULTIPLE_WITH_COMMENT)
-                else [("", _("Select an answer")), *choices]
-            )
+            if question.question_type in (kind.MULTIPLE_CHOICE, kind.MULTIPLE_WITH_COMMENT):
+                options["widget"] = ConditionalCheckboxSelectMultiple()
+            else:
+                radio = OtherCheckboxSelectMultiple(input_type="radio", attrs={"class": "form-check-input"})
+                radio.allow_multiple_selected = False
+                radio.use_fieldset = True
+                options["widget"] = radio
+                if not placement.mandatory:
+                    choices.insert(0, ("", _("Nothing selected")))
+            options["choices"] = choices
         elif question.question_type in (kind.COUNTRY, kind.REGION):
-            options["choices"] = [("", _("Select an answer")), *(countries if question.question_type == kind.COUNTRY else REGIONAL_AREA)]
+            options["widget"] = DropdownCheckboxSelectMultiple()
+            options["choices"] = countries if question.question_type == kind.COUNTRY else REGIONAL_AREA
         elif question.question_type == kind.DATE:
-            options.update(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), input_formats=["%Y-%m-%d"])
+            calendar = TempusDominusV6Widget(attrs={"data-max-date": False})
+            calendar.format = "%Y-%m-%d"
+            options.update(widget=calendar, input_formats=[calendar.format])
         elif question.question_type == kind.TEXT:
             options.update(widget=forms.Textarea(attrs={"rows": 1 if placement.parent_group_id else 3}), max_length=4000)
 
