@@ -16,7 +16,8 @@ Operators
 ~~~~~~~~~
 
 The **Operators** list shows the **Acronym**, **Name**, **Address**, **Country**, **Email address** and **Phone number**
-of each operator. Operators are shared by every regulator of the platform, so the list holds them all.
+of the operators in at least one of your sectors. The other operators, and those with no sector yet,
+are managed by a regulator administrator.
 
 .. figure:: /_static/images/administration/regulator-user/governance-01.png
    :alt: Operators list with Operators selected in the sidebar and the column headers outlined
@@ -31,7 +32,17 @@ and click **Save**.
    :alt: Change Operator form with its contact information, acronym, entity categories, sectors and the Contacts for company section outlined
    :target: ../../_static/images/administration/regulator-user/governance-02.png
 
-Click an operator in the list to change it the same way.
+The **Sectors** field only lists your sectors, and a new operator must have at least one of them: otherwise the form
+is not saved, with **Select at least one of your sectors: otherwise you will not see this operator after saving.**
+
+Click an operator in the list to change it the same way. The operator keeps the sectors that are not yours:
+you add or remove only your own.
+
+.. warning::
+
+   If you remove all your sectors from an operator, a confirmation asks before saving: the operator and its users
+   then leave your lists, and only a regulator administrator can give it one of your sectors back.
+   After saving, the list shows **… is no longer in any of your sectors: it no longer appears in your lists.**
 
 .. note::
 
@@ -50,8 +61,8 @@ The **Contacts for company** section at the bottom of the form of an operator li
 
 Each row has:
 
-- **User**: the account. The drop-down lists the active accounts that belong to no regulator and no observer:
-  the operator administrators and users of every operator, and the incident users.
+- **User**: the account. The drop-down lists the active accounts you can see in the **Users** list
+  (see `Users`_): those of the operators in your sectors, the accounts attached to no operator and the incident users.
 - **Is administrator**: a switch, on for an operator administrator, off for an operator user.
   Changing it switches the role of the account and logs it out.
 - **Approved**: whether the account is linked to the operator. The platform sets it when you save,
@@ -100,8 +111,13 @@ to the operator. An account left without any operator is deactivated.
 Users
 ~~~~~
 
-The **Users** list shows your own account, the other regulator users of your regulator, and the accounts of the
-operators and the incident users. To narrow it down, choose an operator in **By Operators** or a role in **By Roles**
+The **Users** list shows your own account, the other regulator users of your regulator, and:
+
+- the accounts of the operators in your sectors;
+- the incident users and the accounts attached to no operator, as long as they have notified no incident,
+  or have notified your regulator an incident in one of your sectors.
+
+To narrow it down, choose an operator in **By Operators** or a role in **By Roles**
 under **Filters**, above the list, or search for a name.
 
 The list shows the contact details of each account, its **Companies** (operators), its **Roles**,
