@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Changing the email address of an account now resets the account: its password, two-factor authentication, open sessions and API keys are reset, the address is marked as not verified, a link to set a new password is sent to the new address and a notice without any link to the previous one, and the change is recorded with both addresses. The form asks for a confirmation before saving, which shows the new address and warns when it is at another domain; the notice to the previous address shows the new one masked. Previously the account kept the password and 2FA of its previous holder and the new address was never verified. An administrator can no longer change the email address of their own account (#888)
 - Deleting a version of a security objectives declaration no longer removes what the access log recorded about it: the declaration's log keeps the entries of the deleted version (#952)
 - An Excel export no longer holds a cell longer than Excel accepts, which made Excel repair the file when opening it: a free-text answer over 32,767 characters is cut, ending in …. The CSV export keeps it whole
 - Opening the download address of an incident or security objectives export that is still running or has failed now returns a not-found page instead of a server error, and a failed export no longer leaves its job and partial file behind
