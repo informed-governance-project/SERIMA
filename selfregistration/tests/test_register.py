@@ -225,18 +225,16 @@ def test_an_earlier_version_cannot_be_saved_once_a_newer_one_is_submitted(regist
     assert save(client, first, register).status_code == 404
 
 
-def test_regulator_user_reads_the_register_but_cannot_review_or_save(register, otp_client):
+def test_regulator_user_reviews_and_saves_to_the_register_as_an_administrator_does(register, otp_client):
     answer = register["submit"]("Post Telecom S.A.", "1 rue Emile Bian")
-    save(otp_client(register["admin"]), answer, register)
     client = otp_client(register["reader"])
 
+    assert client.get(reverse("selfregistration")).status_code == 200
+    assert population(client, answer).status_code == 200
+    assert save(client, answer, register).status_code == 302
+    assert RegisterEntry.objects.get().registered_by == register["reader"]
     response = client.get(reverse("selfregistration_register_data"))
-    assert response.status_code == 200
-    assert len(response.context["rows"]) == 1
-    assert reverse("selfregistration_snapshot", args=[answer.public_id]).encode() not in response.content
-    assert client.get(reverse("selfregistration")).url == reverse("selfregistration_register_data")
-    assert population(client, answer).status_code == 404
-    assert save(client, answer, register).status_code == 404
+    assert reverse("selfregistration_snapshot", args=[answer.public_id]).encode() in response.content
 
 
 def test_register_of_another_regulator_is_not_found(register, otp_client):
@@ -630,10 +628,11 @@ def test_dashboard_export_writes_an_excel_sheet(register, otp_client):
     assert rows[1][0] == "Passed"
 
 
-def test_dashboard_export_is_for_regulator_administrators(register, otp_client):
+def test_regulator_user_exports_the_dashboard(register, otp_client):
+    register["submit"]("Post Telecom S.A.", "1 rue Emile Bian")
     client = otp_client(register["reader"])
-    assert client.get(reverse("selfregistration_export")).status_code == 404
-    assert dashboard_export(client).status_code == 404
+    assert client.get(reverse("selfregistration_export")).status_code == 200
+    assert dashboard_export(client).status_code == 200
 
 
 def test_dashboard_export_refuses_an_unknown_regulation(register, otp_client):

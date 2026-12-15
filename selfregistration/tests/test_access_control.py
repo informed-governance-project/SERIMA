@@ -5,11 +5,9 @@ from django.contrib.auth.models import Group
 from django.urls import reverse
 from django.utils import timezone
 
-from governanceplatform.models import Company, CompanyUser, Functionality, Regulation, Regulator, RegulatorUser, User
+from governanceplatform.models import Company, CompanyUser, Functionality, Regulation, Regulator, RegulatorUser, Sector, User
 from selfregistration.access_control import (
     applicant_answers,
-    is_sr_regulator,
-    is_sr_reviewer,
     register_templates,
     regulator_submissions,
 )
@@ -177,9 +175,17 @@ def test_reviewer_does_not_see_another_regulators_records(world):
     assert world["records"]["other_company"] not in regulator_submissions(world["users"]["reviewer"])
 
 
-def test_regulator_user_who_is_not_an_administrator_reviews_nothing(world):
-    assert not regulator_submissions(world["users"]["reader"]).exists()
-    assert not is_sr_reviewer(world["users"]["reader"])
+def test_regulator_user_who_is_not_an_administrator_sees_every_submission_of_the_regulator(world):
+    reader = world["users"]["reader"]
+    sector = Sector()
+    sector.set_current_language("en")
+    sector.name = "Energy"
+    sector.save()
+    # Self-registration does not narrow a regulator user's procedures to their sectors.
+    reader.regulatoruser_set.get().sectors.add(sector)
+
+    assert set(regulator_submissions(reader)) == set(regulator_submissions(world["users"]["reviewer"]))
+    assert world["records"]["submitted"] in regulator_submissions(reader)
 
 
 def test_reviewer_of_a_regulator_without_the_module_reviews_nothing(world):
@@ -205,13 +211,17 @@ def test_register_hides_another_regulators_templates(world):
     assert world["templates"]["other"] not in register_templates(world["users"]["reader"])
 
 
-def test_operator_is_not_a_register_reader(world):
-    assert not is_sr_regulator(world["users"]["operator"])
+def test_operator_is_not_a_register_reader(world, otp_client):
+    client = otp_client(world["users"]["operator"])
+
+    assert client.get(reverse("selfregistration_register_data")).status_code == 404
 
 
-def test_switched_off_module_closes_review_and_register(world):
+@pytest.mark.parametrize("role", ["reviewer", "reader"])
+def test_switched_off_module_closes_review_and_register(world, otp_client, role):
     world["functionality"].is_active = False
     world["functionality"].save(update_fields=["is_active"])
+    client = otp_client(world["users"][role])
 
-    assert not is_sr_reviewer(world["users"]["reviewer"])
-    assert not is_sr_regulator(world["users"]["reader"])
+    assert client.get(reverse("selfregistration")).status_code == 404
+    assert client.get(reverse("selfregistration_register_data")).status_code == 404
