@@ -7,7 +7,7 @@ import secrets
 import zipfile
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, BinaryIO, cast
+from typing import TYPE_CHECKING, Any, BinaryIO, TypeGuard, cast
 from uuid import UUID
 
 import bleach
@@ -75,20 +75,20 @@ def generate_token() -> str:
 
 # The role checks live on User. These wrappers exist only because callers pass
 # request.user, which may be an AnonymousUser and so has no such methods.
-def user_in_group(user: User | AnonymousUser, group_name: str) -> bool:
+def user_in_group(user: User | AnonymousUser, group_name: str) -> TypeGuard[User]:
     """Check user group"""
     return user.is_authenticated and user.in_group(group_name)
 
 
-def is_user_regulator(user: User | AnonymousUser) -> bool:
+def is_user_regulator(user: User | AnonymousUser) -> TypeGuard[User]:
     return user.is_authenticated and user.is_regulator()
 
 
-def is_user_operator(user: User | AnonymousUser) -> bool:
+def is_user_operator(user: User | AnonymousUser) -> TypeGuard[User]:
     return user.is_authenticated and user.is_operator()
 
 
-def is_observer_user(user: User | AnonymousUser) -> bool:
+def is_observer_user(user: User | AnonymousUser) -> TypeGuard[User]:
     return user.is_authenticated and user.is_observer()
 
 

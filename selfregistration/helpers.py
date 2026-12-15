@@ -9,8 +9,7 @@ from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.utils.text import slugify
 
-from governanceplatform.helpers import get_active_company_from_session, write_export_csv, write_tables_xlsx
-from governanceplatform.models import Company, User
+from governanceplatform.helpers import get_active_company_from_session, is_user_operator, write_export_csv, write_tables_xlsx
 
 from .access_control import SUBMISSION_ORDER
 from .forms import ConfirmCompanyForm, ProcedurePageForm
@@ -18,6 +17,8 @@ from .globals import CONFIRM_COMPANY_PARAMETER
 from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer, ProcedureTemplateQuestionPlacement
 
 if TYPE_CHECKING:
+    from governanceplatform.models import Company
+
     from .models import PageInTemplate
 
 
@@ -35,7 +36,8 @@ class ProcedureDraft(TypedDict):
 def company_confirmation(request: HttpRequest) -> dict[str, object]:
     """Context for the homepage dialog in which an operator confirms the company before entering the module."""
     user = request.user
-    if not isinstance(user, User) or not user.is_operator() or "selfregistration" not in user.get_module_permissions():
+    # The homepage is outside the module's URLs, so the module check is not done for us here.
+    if not is_user_operator(user) or "selfregistration" not in user.get_module_permissions():
         return {}
     company = get_active_company_from_session(request)
     if company is None:

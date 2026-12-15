@@ -10,7 +10,6 @@ from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Subquery
-from django.db.models.functions import Coalesce
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -26,6 +25,7 @@ from governanceplatform.helpers import (
     default_sort_key,
     format_export_datetime,
     get_active_company_from_session,
+    is_user_regulator,
     list_session_key,
     sort_queryset_by_field,
     update_list_params,
@@ -33,14 +33,15 @@ from governanceplatform.helpers import (
 from governanceplatform.models import Company, Regulation, User
 
 from .access_control import (
+    APPLICANT_ORDER,
     SUBMISSION_ORDER,
     applicant,
     applicant_answers,
     applicant_user,
     chosen_company,
-    is_sr_regulator,
-    is_sr_reviewer,
+    deregistrable_version,
     registrable_version,
+    registrable_versions,
     regulator_submissions,
     visible_procedure_versions,
 )
@@ -49,6 +50,7 @@ from .filters import ProcedureAnswerFilter, RegisterEntryFilter
 from .forms import (
     ConfirmCompanyForm,
     DashboardExportForm,
+    DeregistrationForm,
     ProcedurePageForm,
     ProcedureReviewForm,
     RegisterExportForm,
@@ -56,7 +58,7 @@ from .forms import (
 )
 from .globals import COMPANY_CHOICE_SESSION_KEY, CONFIRM_COMPANY_PARAMETER, REGISTER_PAGE, REGISTER_SESSION_KEY
 from .helpers import creation_salt, export_response, initial_procedure_draft, page_responses, procedure_regulations
-from .models import ProcedureQuestionResponse, ProcedureTemplateAnswer, RegisterEntry, RegisterValue
+from .models import Deregistration, ProcedureQuestionResponse, ProcedureTemplateAnswer, RegisterEntry, RegisterValue
 from .register import (
     DATE_COLUMNS,
     edition_label,
@@ -70,6 +72,8 @@ from .register import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from django.db.models import QuerySet
 
 
@@ -88,11 +92,9 @@ class ProcedureStep(NamedTuple):
 @never_cache
 def index(request: HttpRequest) -> HttpResponse:
     user = request.user
-    if is_sr_reviewer(user):
+    if is_user_regulator(user):
         # Pick the latest version visible to the regulator, even if an operator is working on a newer draft.
         return render_dashboard(request, regulator_submissions(user), "regulator/sr_dashboard.html")
-    if is_sr_regulator(user):
-        return redirect("selfregistration_register_data")
     user = applicant_user(request)
     confirmed, company = chosen_company(request, user)
     if not confirmed:
@@ -122,7 +124,7 @@ def confirm_company(request: HttpRequest) -> HttpResponse:
 @never_cache
 def register_data(request: HttpRequest) -> HttpResponse:
     user = request.user
-    if not is_sr_regulator(user):
+    if not is_user_regulator(user):
         raise Http404
     groups, default = register_versions(user)
     by_reference = {str(edition.reference): edition for _label, editions in groups for edition in editions}
@@ -162,6 +164,8 @@ def register_data(request: HttpRequest) -> HttpResponse:
         )
     entries = sort_queryset_by_field(entries, sort_field, sort_direction, default_sort_key(REGISTER_PAGE), sort_fields)
     page = Paginator(entries, list_preferences.per_page).get_page(filter_params.get("page"))
+    if is_user_regulator(user):
+        context["deregistrable_answers"] = registrable_versions(user, [entry.answer_id for entry in page])
     visible = list_preferences.columns
     table_columns = [(str(column.reference), str(column), visible.get(str(column.reference), True)) for column in columns]
     context |= {
@@ -190,7 +194,7 @@ def register_data(request: HttpRequest) -> HttpResponse:
 @never_cache
 def register_export(request: HttpRequest) -> HttpResponse:
     user = request.user
-    if not is_sr_regulator(user):
+    if not is_user_regulator(user):
         raise Http404
     groups, default = register_versions(user)
     by_reference = {str(edition.reference): edition for _label, editions in groups for edition in editions}
@@ -218,7 +222,7 @@ def register_export(request: HttpRequest) -> HttpResponse:
 @never_cache
 def dashboard_export(request: HttpRequest) -> HttpResponse:
     user = request.user
-    if not is_sr_reviewer(user):
+    if not is_user_regulator(user):
         raise Http404
     submissions = regulator_submissions(user)
     regulations = sorted(
@@ -261,7 +265,7 @@ def dashboard_export(request: HttpRequest) -> HttpResponse:
 @never_cache
 def save_register(request: HttpRequest, public_id: UUID) -> HttpResponse:
     user = request.user
-    if not is_sr_reviewer(user):
+    if not is_user_regulator(user):
         raise Http404
     answer = get_object_or_404(regulator_submissions(user).select_related("procedure_template"), public_id=public_id)
     with transaction.atomic():
@@ -301,7 +305,7 @@ def render_dashboard(
         return list_preferences
 
     # Pick the latest version before applying filters so an older match cannot replace it.
-    order = (Coalesce("submission_date", "creation_date").desc(), "-creation_date", "-pk") if applicant else SUBMISSION_ORDER
+    order = APPLICANT_ORDER if applicant else SUBMISSION_ORDER
     latest_version = scoped_answers.filter(reference_group=OuterRef("reference_group")).order_by(*order).values("pk")[:1]
     answer_filter, filter_params = bind_applicable_filters(
         partial(
@@ -471,6 +475,103 @@ def delete_procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
     return redirect("selfregistration")
 
 
+class DeregistrationDialog(NamedTuple):
+    """What differs between the operator's request and the regulator's decision."""
+
+    initiator: Deregistration.Initiator
+    new_status: ProcedureTemplateAnswer.Status
+    return_url: str
+    submit_label: str
+    notice: str
+    success_message: str
+
+
+def handle_deregistration(
+    request: HttpRequest,
+    user: User,
+    answer: ProcedureTemplateAnswer,
+    allowed: Callable[[ProcedureTemplateAnswer], bool],
+    dialog: DeregistrationDialog,
+) -> HttpResponse:
+    if request.method != "POST" and request.GET.get("dialog") != "1":
+        return redirect(dialog.return_url)
+    if not allowed(answer):
+        raise Http404
+    form = DeregistrationForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        with transaction.atomic():
+            answer.lock_group()
+            answer.refresh_from_db(fields=["status"])
+            # A second submission, or a new version started meanwhile, must not stack another deregistration.
+            if not allowed(answer):
+                raise Http404
+            form.instance.procedure_answer = answer
+            form.instance.initiated_by = dialog.initiator
+            form.instance.created_by = user
+            form.instance.creator_name = (user.get_full_name() or user.email)[:255]
+            form.save()
+            answer.status = dialog.new_status
+            answer.save(update_fields=["status", "last_update"])
+        messages.success(request, dialog.success_message)
+        return redirect(dialog.return_url)
+    return render(
+        request,
+        "modals/sr_deregistration_form.html",
+        # The query keeps where the dialog was opened from, so the POST returns there.
+        {"answer": answer, "form": form, "action_url": request.get_full_path(), "dialog": dialog},
+        status=400 if form.is_bound else 200,
+    )
+
+
+def deregistration_scope(answers: QuerySet[ProcedureTemplateAnswer]) -> QuerySet[ProcedureTemplateAnswer]:
+    return answers.select_related("procedure_template__regulation", "procedure_template__regulator").prefetch_related(
+        "procedure_template__regulation__translations",
+        "procedure_template__regulator__translations",
+    )
+
+
+@login_required
+@check_user_is_correct
+@require_http_methods(["GET", "HEAD", "POST"])
+@never_cache
+def request_deregistration(request: HttpRequest, public_id: UUID) -> HttpResponse:
+    user, company = applicant(request)
+    scope = applicant_answers(user, company)
+    answer = get_object_or_404(deregistration_scope(scope), public_id=public_id)
+    dialog = DeregistrationDialog(
+        initiator=Deregistration.Initiator.OPERATOR,
+        new_status=ProcedureTemplateAnswer.Status.DEREGISTRATION_REQUESTED,
+        return_url=reverse("selfregistration"),
+        submit_label=_("Submit request"),
+        notice=_(
+            "The registration stays active while the regulator reviews this request. "
+            "The regulator then deregisters it or refuses the request."
+        ),
+        success_message=_("Your deregistration request has been sent to the regulator."),
+    )
+    return handle_deregistration(request, user, answer, partial(deregistrable_version, scope), dialog)
+
+
+@login_required
+@check_user_is_correct
+@require_http_methods(["GET", "HEAD", "POST"])
+@never_cache
+def deregister_operator(request: HttpRequest, public_id: UUID) -> HttpResponse:
+    user = request.user
+    if not is_user_regulator(user):
+        raise Http404
+    answer = get_object_or_404(deregistration_scope(regulator_submissions(user)).select_related("company"), public_id=public_id)
+    dialog = DeregistrationDialog(
+        initiator=Deregistration.Initiator.REGULATOR,
+        new_status=ProcedureTemplateAnswer.Status.DEREGISTERED,
+        return_url=reverse("selfregistration" if request.GET.get("from") == "dashboard" else "selfregistration_register_data"),
+        submit_label=_("Deregister"),
+        notice=_("The registration is deregistered as soon as you confirm. Its data stay readable in the register."),
+        success_message=_("The operator has been deregistered."),
+    )
+    return handle_deregistration(request, user, answer, partial(registrable_version, user), dialog)
+
+
 @login_required
 @check_user_is_correct
 @require_safe
@@ -524,7 +625,7 @@ def render_procedure_review(
     tone, icon = STATUS_APPEARANCES[answer.status]
     register = None
     user = request.user
-    if review_steps[step_index][0] == "confirmation" and decision is None and is_sr_reviewer(user) and registrable_version(user, answer):
+    if review_steps[step_index][0] == "confirmation" and decision is None and is_user_regulator(user) and registrable_version(user, answer):
         entry = RegisterEntry.objects.filter(reference_group=answer.reference_group).prefetch_related("values").first()
         if rows := population_rows(answer, entry):
             form = register_form or RegisterPopulationForm(rows)
@@ -595,7 +696,7 @@ def review_procedure(request: HttpRequest, user: User, public_id: UUID) -> HttpR
 @never_cache
 def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
     user = request.user
-    if is_sr_reviewer(user):
+    if is_user_regulator(user):
         return review_procedure(request, user, public_id)
     user, company = applicant(request)
     scope = applicant_answers(user, company)

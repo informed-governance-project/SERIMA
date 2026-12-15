@@ -9,7 +9,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Prefetch, Q
 from django.http import QueryDict
-from django.utils import formats
+from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
 from django_countries import countries
 from phonenumber_field.formfields import PhoneNumberField
@@ -18,8 +18,10 @@ from governanceplatform.forms import FreeTextField
 from governanceplatform.helpers import sanitize_html
 from incidents.forms import DropdownCheckboxSelectMultiple
 from incidents.globals import REGIONAL_AREA
+from incidents.widgets import TempusDominusV6Widget
 
 from .models import (
+    Deregistration,
     PageInTemplate,
     ProcedureQuestionResponse,
     ProcedureTemplateAnswer,
@@ -31,7 +33,7 @@ if TYPE_CHECKING:
     from .register import PopulationRow
 
 if TYPE_CHECKING:
-    from datetime import datetime
+    from datetime import date, datetime
 
 
 class ConfirmCompanyForm(forms.Form):
@@ -76,6 +78,30 @@ class ProcedureReviewForm(forms.Form):
 
     def clean_review_comment(self) -> str:
         return sanitize_html(self.cleaned_data["review_comment"])
+
+
+class DeregistrationForm(forms.ModelForm):
+    reason = FreeTextField(label=_("Reason"), max_length=255)
+    justification = FreeTextField(label=_("Justification"), widget=forms.Textarea(attrs={"rows": 4}), max_length=10000)
+
+    class Meta:
+        model = Deregistration
+        fields = ["reason", "effective_date", "justification"]
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.today = timezone.localdate()
+        effective_date = cast("forms.DateField", self.fields["effective_date"])
+        effective_date.input_formats = ["%Y-%m-%d"]
+        effective_date.widget = TempusDominusV6Widget(min_date=self.today.isoformat())
+        # The widget caps every date at today unless told otherwise; an effective date is in the future.
+        del effective_date.widget.attrs["data-max-date"]
+
+    def clean_effective_date(self) -> date:
+        effective_date = self.cleaned_data["effective_date"]
+        if effective_date < self.today:
+            raise ValidationError(_("The effective date cannot be in the past."))
+        return effective_date
 
 
 EXPORT_FORMATS = [("xlsx", "Excel (.xlsx)"), ("csv", "CSV (.csv)")]
