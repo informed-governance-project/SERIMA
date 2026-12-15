@@ -10,6 +10,7 @@ from django.contrib.auth.forms import PasswordResetForm, UserChangeForm
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.template import loader
+from django.utils import translation
 from django.utils.translation import get_language_info
 from django.utils.translation import gettext_lazy as _
 from parler.forms import TranslatableModelForm
@@ -18,7 +19,7 @@ from unfold.widgets import UnfoldAdminPasswordWidget
 from .connectors.registry import connector_type_choices
 from .email import Base64EmailMultiAlternatives
 from .globals import API_ELIGIBLE_ROLES, FUNCTIONALITY_ELIGIBLE_ROLES
-from .helpers import strip_control_characters
+from .helpers import render_to_text_multi_languages, strip_control_characters
 from .models import APIModuleAccess, Observer, ObserverConnector
 
 User = get_user_model()
@@ -115,6 +116,10 @@ class CustomPasswordResetForm(PasswordResetForm):
     def __init__(self, *args, **kwargs):
         self.request = kwargs.pop("request", None)
         require_captcha = kwargs.pop("require_captcha", True)
+        # A reset an administrator starts goes to a user whose language is unknown: its subject is in the
+        # platform's language and its body in every language, rather than in the administrator's.
+        self.subject_language: str | None = kwargs.pop("subject_language", None)
+        self.body_in_all_languages: bool = kwargs.pop("body_in_all_languages", False)
         super().__init__(*args, **kwargs)
 
         # The captcha proves a human triggered the request. When the reset email
@@ -162,10 +167,17 @@ class CustomPasswordResetForm(PasswordResetForm):
         """
         Send a django.core.mail.EmailMultiAlternatives to `to_email`.
         """
-        subject = loader.render_to_string(subject_template_name, context)
+        if self.subject_language:
+            with translation.override(self.subject_language):
+                subject = loader.render_to_string(subject_template_name, context)
+        else:
+            subject = loader.render_to_string(subject_template_name, context)
         # Email subject *must not* contain newlines
         subject = "".join(subject.splitlines())
-        body = loader.render_to_string(email_template_name, context)
+        if self.body_in_all_languages:
+            body = render_to_text_multi_languages(email_template_name, context)
+        else:
+            body = loader.render_to_string(email_template_name, context)
 
         email_message = Base64EmailMultiAlternatives(subject, body, from_email, [to_email])
         if html_email_template_name is not None:
@@ -295,6 +307,22 @@ class CustomTranslatableAdminForm(TranslatableModelForm):
                 None,
                 ValidationError(error_message),
             )
+
+
+class RegulatorUserCompanyForm(forms.ModelForm):
+    """The operator form of a regulator user, whose sectors field lists only their own sectors (#944)."""
+
+    own_sector_ids: list[int] = []
+
+    def clean_sectors(self):
+        selected = self.cleaned_data["sectors"]
+        if self.instance.pk is None:
+            if not selected:
+                raise ValidationError(_("Select at least one of your sectors: otherwise you will not see this operator after saving."))
+            return selected
+        # Kept in the value saved rather than added back afterwards: removing a sector from an
+        # operator deletes its reporting data for that sector (reporting/signals.py).
+        return selected | self.instance.sectors.exclude(id__in=self.own_sector_ids)
 
 
 class UserAdminForm(forms.ModelForm):

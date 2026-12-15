@@ -180,7 +180,7 @@ def regulator_assignable_companies(user: User) -> QuerySet[Company]:
     which need not count the notifier among its users: all of them for a regulator administrator,
     those of their sectors for a regulator user, the reach they have on incidents."""
     if user_in_group(user, "RegulatorUser"):
-        return Company.objects.filter(sectors__in=user.get_sectors().all()).distinct().order_by("name")
+        return user.get_sector_companies().order_by("name")
     return Company.objects.order_by("name")
 
 

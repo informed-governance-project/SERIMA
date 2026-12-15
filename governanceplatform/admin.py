@@ -42,6 +42,7 @@ from .forms import (
     ObserverAdminForm,
     ObserverConnectorAdminForm,
     RegistrationForm,
+    RegulatorUserCompanyForm,
     UserAdminForm,
 )
 from .formset import CompanyUserInlineFormset
@@ -53,6 +54,7 @@ from .helpers import (
     is_user_operator,
     is_user_regulator,
     mask_email,
+    regulator_user_visible_users,
     render_to_string_multi_languages,
     set_creator,
     user_in_group,
@@ -371,6 +373,8 @@ class CompanyUserInline(TabularInline):
                     .filter(regulators=None, observers=None, is_active=True)
                     .order_by("email")
                 )
+                if user_in_group(user, "RegulatorUser"):
+                    kwargs["queryset"] = kwargs["queryset"].filter(regulator_user_visible_users(user))
 
             if user_in_group(user, "OperatorAdmin"):
                 company_in_use = get_active_company_from_session(request)
@@ -489,6 +493,7 @@ class CompanyAdmin(ModelAdmin):
         "identifier",
     ]
     inlines = (CompanyUserMultipleInline,)
+    change_form_template = "admin/custom_change_company_form.html"
     fieldsets = [
         (
             _("Contact information"),
@@ -563,8 +568,43 @@ class CompanyAdmin(ModelAdmin):
                 queryset = queryset.filter(id=company_in_use.id)
             else:
                 queryset = queryset.none()
+        if user_in_group(user, "RegulatorUser"):
+            queryset = queryset.filter(id__in=user.get_sector_companies().values("id"))
 
         return queryset
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        user = request.user
+        if not user_in_group(user, "RegulatorUser"):
+            return super().get_form(request, obj, change, **kwargs)
+
+        form = super().get_form(request, obj, change, form=RegulatorUserCompanyForm, **kwargs)
+        if "sectors" in form.base_fields:
+            # The admin builds a new form class on each call, so these stay with this request.
+            form.own_sector_ids = list(user.get_sectors().all().values_list("id", flat=True))
+            form.base_fields["sectors"].help_text = _(
+                "Only your sectors are listed. The operator keeps its other sectors. "
+                "If it has none of your sectors, you no longer see it after saving."
+            )
+        return form
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        if change and user_in_group(request.user, "RegulatorUser") and "sectors" in context["adminform"].form.fields:
+            context["sector_removal_message"] = _(
+                "%(operator)s will no longer be in any of your sectors. Once saved, the operator and its users leave "
+                "your lists, and only a regulator administrator can give it one of your sectors back."
+            ) % {"operator": obj.name}
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
+
+    def response_change(self, request, obj):
+        if user_in_group(request.user, "RegulatorUser") and not self.get_queryset(request).filter(pk=obj.pk).exists():
+            messages.warning(
+                request,
+                _("%(operator)s is no longer in any of your sectors: it no longer appears in your lists.") % {"operator": obj.name},
+            )
+            # Its change page would now answer that it does not exist.
+            return redirect(reverse("admin:governanceplatform_company_changelist"))
+        return super().response_change(request, obj)
 
     # we don't delete company with users
     def delete_queryset(self, request, queryset):
@@ -662,6 +702,8 @@ class CompanyAdmin(ModelAdmin):
         if db_field.name == "sectors":
             # exclude parent with children from the list
             kwargs["queryset"] = Sector.objects.annotate(child_count=Count("children")).exclude(parent=None, child_count__gt=0)
+            if user_in_group(request.user, "RegulatorUser"):
+                kwargs["queryset"] = kwargs["queryset"].filter(id__in=request.user.get_sectors().all())
 
         return super().formfield_for_manytomany(db_field, request, **kwargs)
 
@@ -821,6 +863,8 @@ class UserCompaniesListFilter(SimpleListFilter):
         # Platform Admin
         if not is_user_regulator(user):
             companies = Company.objects.none()
+        elif user_in_group(user, "RegulatorUser"):
+            companies = user.get_sector_companies()
 
         return [(company.id, company.name) for company in companies]
 
@@ -1376,13 +1420,16 @@ class UserAdmin(ModelAdmin):
         fieldsets = self.admin_fieldsets if use_admin_fieldsets else self.standard_fieldsets
         readonly_fields = self.get_readonly_fields(request, obj)
 
-        existing_fields = {field for _, opts in fieldsets for field in opts.get("fields", [])}
+        # A tuple in "fields" is a row of several fields: look inside it, or a read-only field already in a
+        # row, such as the email of one's own account, would be shown a second time below.
+        existing_fields = {
+            field for _, opts in fieldsets for row in opts.get("fields", []) for field in (row if isinstance(row, tuple) else (row,))
+        }
 
         extra_fields = [f for f in readonly_fields if f not in existing_fields]
 
         if extra_fields:
             if is_user_operator(user) and "get_permissions_groups" in extra_fields:
-                extra_fields.remove("email")
                 extra_fields.remove("get_permissions_groups")
 
             # A tuple inside "fields" is one row, which puts each action beside the field it changes.
@@ -1488,7 +1535,7 @@ class UserAdmin(ModelAdmin):
                         observerAdminGroupId,
                     ]
                 ),
-            ).filter(Q(regulators=user.regulators.first()) | Q(regulators=None))
+            ).filter(Q(regulators=user.regulators.first()) | (Q(regulators=None) & regulator_user_visible_users(user)))
         # Observer Admin
         if user_in_group(user, "ObserverAdmin"):
             return queryset.filter(Q(observers=user.observers.first()))
@@ -1644,13 +1691,23 @@ class UserAdmin(ModelAdmin):
         messages.warning(request, message % {"user": user.email})
 
         def send_emails():
-            reset_form = CustomPasswordResetForm({"email": user.email}, require_captcha=False)
+            reset_form = CustomPasswordResetForm(
+                {"email": user.email},
+                require_captcha=False,
+                subject_language=settings.LANGUAGE_CODE,
+                body_in_all_languages=True,
+            )
             if reset_form.is_valid():
+                # Not the usual reset email, which says the user asked for it: here an administrator did.
                 reset_form.save(
                     request=request,
                     use_https=request.is_secure(),
-                    email_template_name="registration/password_reset_email.html",
-                    subject_template_name="registration/password_reset_subject.txt",
+                    email_template_name="registration/email_changed_reset_email.html",
+                    subject_template_name="registration/email_changed_reset_subject.txt",
+                    extra_email_context={
+                        "contact_email": REGULATOR_CONTACT["contact_email"] or "",
+                        "timeout_minutes": str(settings.PASSWORD_RESET_TIMEOUT // 60),
+                    },
                 )
 
             # No link in it: the previous address may no longer be the user's.
