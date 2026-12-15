@@ -370,3 +370,14 @@ def test_redirect_to_current_page_refuses_a_path_read_as_another_host():
 
     with pytest.raises(DisallowedRedirect):
         helpers.redirect_to_current_page(request)
+
+
+@pytest.mark.parametrize(
+    ("email", "masked"),
+    [
+        ("john.doe@company.lu", "j***@company.lu"),
+        ("j@company.lu", "j***@company.lu"),
+    ],
+)
+def test_mask_email_keeps_the_first_character_and_the_domain(email, masked):
+    assert helpers.mask_email(email) == masked
