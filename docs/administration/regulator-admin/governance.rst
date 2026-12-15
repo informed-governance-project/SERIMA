@@ -119,6 +119,9 @@ active accounts only.
 The accounts of an operator are attached to it by a regulator user or by its operator administrators
 (see :ref:`regulator-user-contacts` and :ref:`operator-admin-users`), not here.
 
+Changing the email address of an account resets its password and two-factor authentication,
+as described in :ref:`change-email-address`.
+
 Reset two-factor authentication
 """""""""""""""""""""""""""""""
 

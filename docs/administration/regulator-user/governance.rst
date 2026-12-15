@@ -130,7 +130,10 @@ Its **Roles**, **Date joined**,
    :alt: Change User form of an operator user with the Active box and the Reset 2FA token button outlined
    :target: ../../_static/images/administration/regulator-user/governance-05.png
 
-You can also change the contact details of your own account. The other accounts of your regulator open read-only:
+Changing the email address of an account resets its password and two-factor authentication,
+as described in :ref:`change-email-address`.
+
+You can also change the contact details of your own account, except its email address. The other accounts of your regulator open read-only:
 the regulator administrator manages them (see :ref:`regulator-accounts`).
 
 .. note::
