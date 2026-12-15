@@ -417,6 +417,28 @@ class ProcedureQuestionResponse(models.Model):
         ]
 
 
+class Deregistration(models.Model):
+    """A withdrawal from the register, made on the passed version it withdraws: requested by the operator or decided by the regulator."""
+
+    class Initiator(models.TextChoices):
+        OPERATOR = "OPERATOR", _("Operator")
+        REGULATOR = "REGULATOR", _("Regulator")
+
+    procedure_answer = models.ForeignKey(ProcedureTemplateAnswer, on_delete=models.PROTECT, related_name="deregistrations")
+    initiated_by = models.CharField(max_length=9, choices=Initiator)
+    reason = models.CharField(max_length=255, verbose_name=_("Reason"))
+    effective_date = models.DateField(verbose_name=_("Effective date"))
+    justification = models.TextField(verbose_name=_("Justification"))
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey("governanceplatform.User", on_delete=models.SET_NULL, null=True, related_name="+")
+    creator_name = models.CharField(max_length=255)
+
+    class Meta:
+        verbose_name = _("deregistration")
+        verbose_name_plural = _("deregistrations")
+        ordering = ["-created_at", "-pk"]
+
+
 class ProcedureTemplateConditionalQuestion(models.Model):
     """Shows a specific questionnaire placement when a selected choice is answered."""
 
