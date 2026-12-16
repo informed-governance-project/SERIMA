@@ -15,11 +15,12 @@ import redis
 from bleach.css_sanitizer import CSSSanitizer
 from celery import current_app
 from django import forms
+from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import DisallowedRedirect, ValidationError
 from django.db import connection
-from django.db.models import F, Max, Q, Value
+from django.db.models import Exists, F, Max, OuterRef, Q, Value
 from django.db.models.fields import TextField
 from django.db.models.functions import Coalesce, Lower, NullIf
 from django.http import HttpResponseRedirect
@@ -44,7 +45,7 @@ from .globals import (
     REFERENCE_TOKEN_LENGTH,
     SESSION_ONLY_LIST_PARAMS,
 )
-from .models import UserPreference
+from .models import CompanyUser, User, UserPreference
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -57,7 +58,7 @@ if TYPE_CHECKING:
     from django.utils.functional import Promise
     from django_filters import FilterSet
 
-    from .models import Company, Sector, User
+    from .models import Company, Sector
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +91,32 @@ def is_user_operator(user: User | AnonymousUser) -> TypeGuard[User]:
 
 def is_observer_user(user: User | AnonymousUser) -> TypeGuard[User]:
     return user.is_authenticated and user.is_observer()
+
+
+def regulator_user_visible_users(user: User) -> Q:
+    """
+    The operator and incident-user accounts a regulator user may see (#944): the users of the operators
+    in their sectors, and the incident users who have notified nothing yet, or who notified the user's
+    regulator in one of their sectors. An account attached to no operator counts as an incident user:
+    it is what Add User creates, before the account is added to its operator.
+    """
+    incident_model = apps.get_model("incidents", "Incident")
+    notified = incident_model.objects.filter(contact_user=OuterRef("pk"))
+    is_incident_user = Exists(User.groups.through.objects.filter(user=OuterRef("pk"), group__name="IncidentUser"))
+    has_no_operator = ~Exists(CompanyUser.objects.filter(user=OuterRef("pk")))
+    return Q(Exists(CompanyUser.objects.filter(user=OuterRef("pk"), company__in=user.get_sector_companies()))) | (
+        (Q(is_incident_user) | Q(has_no_operator))
+        & (
+            ~Exists(notified)
+            | Exists(
+                notified.filter(
+                    # Incident.regulator is the regulator that notified an incident of its own, not the recipient.
+                    sector_regulation__regulator__in=user.regulators.all(),
+                    affected_sectors__in=user.get_sectors().all(),
+                )
+            )
+        )
+    )
 
 
 def get_active_company_from_session(request: HttpRequest) -> Company | None:
@@ -359,6 +386,37 @@ def render_to_string_multi_languages(
                 context["content"] = sanitize_html(context["content"])
             return render_to_string(template_name, context)
 
+    parts = [
+        f"""
+                <h3>{lang_name} ({lang_code})</h3>
+                {rendered}
+                """.strip()
+        for lang_code, lang_name, rendered in render_in_languages(render, content)
+    ]
+    return "<hr>".join(parts)
+
+
+def render_to_text_multi_languages(template_name: str, context: dict[str, Any]) -> str:
+    """
+    Render a plain-text email template in every language, like render_to_string_multi_languages for HTML.
+    Each non-empty line of the template is a paragraph: the template formatter strips blank lines.
+    """
+
+    def render(lang_code: str) -> str:
+        with translation.override(lang_code):
+            lines = (line.strip() for line in render_to_string(template_name, context).splitlines())
+            return "\n\n".join(line for line in lines if line)
+
+    return "\n\n----------\n\n".join(
+        f"{lang_name} ({lang_code})\n\n{rendered}" for lang_code, lang_name, rendered in render_in_languages(render)
+    )
+
+
+def render_in_languages(render: Callable[[str], str], content: Any = None) -> list[tuple[str, str, str]]:
+    """
+    (language code, language name in that language, rendering) for each language, the default one first.
+    A language that renders the same as the default one is left out: its translation is missing.
+    """
     default_lang = settings.PARLER_DEFAULT_LANGUAGE_CODE
     baseline = render(default_lang)
 
@@ -375,13 +433,8 @@ def render_to_string_multi_languages(
                 continue
 
         with translation.override(lang_code):
-            parts.append(
-                f"""
-                <h3>{translation.gettext(lang_name)} ({lang_code})</h3>
-                {rendered}
-                """.strip()
-            )
-    return "<hr>".join(parts)
+            parts.append((lang_code, translation.gettext(lang_name), rendered))
+    return parts
 
 
 def sanitize_html(
@@ -586,6 +639,12 @@ def is_redis_available() -> bool:
 def celery_health_check(queue: str) -> bool:
     """Whether a task queued now on this queue would actually be picked up by a worker."""
     return is_queue_consumed(queue) and is_redis_available()
+
+
+def mask_email(email: str) -> str:
+    """Keep the first character and the domain, enough for the owner to recognise the address: j***@example.lu."""
+    local, domain = email.rsplit("@", 1)
+    return f"{local[:1]}***@{domain}"
 
 
 def strip_control_characters(value: str) -> str:

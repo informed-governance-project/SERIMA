@@ -87,6 +87,8 @@ On the homepage, you will find the following main functionalities (as numbered i
 
    - **Account**: By selecting the **Account** option, you can manage your account.
      You may change your first name, last name, and phone number.
+     Your email address is your login and cannot be changed here: ask your administrator. You then receive
+     a link at the new address to set a new password, and set up two-factor authentication again.
      To proceed, you will need to log in again and provide a token to access the **Account Management** screen.
 
      .. figure:: /_static/images/getting-started/homepage-03.png

@@ -38,6 +38,8 @@ from .settings import CONNECTOR_SECRET_KEY
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from django.db.models import QuerySet
+
 logger = logging.getLogger(__name__)
 
 
@@ -508,6 +510,10 @@ class User(AbstractUser, PermissionsMixin):
         elif self.in_group("RegulatorAdmin"):
             sectors = Sector.objects.all()
         return sectors
+
+    def get_sector_companies(self) -> QuerySet[Company]:
+        """The operators in at least one of the user's sectors: those a regulator user handles (#944)."""
+        return Company.objects.filter(sectors__in=self.get_sectors().all()).distinct()
 
     def get_module_permissions(self, roles: list[Group] | None = None) -> list[str]:
         """A module must be active and the user's role enabled on it; regulators then also need it

@@ -384,6 +384,40 @@ leaves the **Regulator users** or **Observer users** section of its regulator or
    The **Delete** button of a platform or regulator administrator deactivates the account rather than deleting it,
    and is not offered once the account has log entries.
 
+.. _change-email-address:
+
+Change an email address
+"""""""""""""""""""""""
+
+The email address is the login of the account. Changing it resets the account, because nothing yet shows that
+the new mailbox belongs to the account's owner. Before saving, a confirmation shows the new address, so you can
+check its spelling: whoever receives the reset link gets the account. When the new address is at another domain,
+for instance a company address replaced by a personal webmail, the confirmation also warns about it.
+
+.. warning::
+
+   Change an address only when the request comes from the account's owner, or from the administrator of their
+   operator, through a channel you already know, such as a call back to the phone number of the account.
+   Never act on a request sent from the new address: asking a support desk to change an address is a common
+   way to take over an account.
+
+Once you confirm:
+
+- the password and the two-factor authentication of the account are reset, its open sessions are closed and its
+  API keys revoked;
+- **Email verified** is turned off;
+- a link to set a new password is sent to the new address. Setting the password verifies the address again, and
+  at their next login the user sets up two-factor authentication again (see :doc:`/getting-started/enable-2fa`).
+  The link expires after 30 minutes by default; past that, the user asks for a new one with
+  **Password forgotten?** on the login page, with the new address;
+- a notice without any link is sent to the previous address, giving the new one masked (``j***@example.lu``)
+  and whom to contact if the change was not expected;
+- the change is recorded in the history of the account, with both addresses.
+
+A change of case only, from ``John@example.lu`` to ``john@example.lu``, is the same address and resets nothing.
+
+You cannot change the email address of your own account: another administrator does it.
+
 Reset two-factor authentication
 """""""""""""""""""""""""""""""
 

@@ -135,12 +135,13 @@ Each card has:
   (see :ref:`incident-export`).
 - **Can export security objectives**: lets the account export the list of security objectives declarations
   (see :doc:`/security-objectives/review-a-declaration`).
-- **Sectors**: the sectors a regulator user handles. They see only the incidents and declarations of these sectors.
+- **Sectors**: the sectors a regulator user handles. They see only the incidents and declarations of these sectors,
+  the operators in at least one of them and the accounts of those operators.
   Administrators see all the sectors, whatever is chosen here.
 
 .. important::
 
-   A regulator user with no sector chosen sees no incidents and no declarations.
+   A regulator user with no sector chosen sees no incidents, no declarations and no operators.
 
 Add an account
 """"""""""""""
@@ -200,6 +201,9 @@ active accounts only.
 
 The accounts of an operator are attached to it by a regulator user or by its operator administrators
 (see :ref:`regulator-user-contacts` and :ref:`operator-admin-users`), not here.
+
+Changing the email address of an account resets its password and two-factor authentication,
+as described in :ref:`change-email-address`.
 
 Reset two-factor authentication
 """""""""""""""""""""""""""""""
@@ -276,6 +280,12 @@ Click **Save**.
 
 The operator then needs its first operator administrator, which a regulator user adds
 (see :ref:`regulator-user-contacts`).
+
+.. note::
+
+   A regulator user only sees the operators in at least one of their sectors. An operator with no sector is
+   listed for the regulator administrators only: give it its sectors so that the regulator users concerned can
+   manage it.
 
 .. note::
 

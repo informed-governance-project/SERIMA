@@ -36,10 +36,13 @@ from .decorators import check_user_is_correct
 from .email import send_html_email
 from .forms import (
     APIModuleAccessAdminForm,
+    CustomPasswordResetForm,
     CustomTranslatableAdminForm,
     FunctionalityAdminForm,
     ObserverAdminForm,
     ObserverConnectorAdminForm,
+    RegistrationForm,
+    RegulatorUserCompanyForm,
     UserAdminForm,
 )
 from .formset import CompanyUserInlineFormset
@@ -50,6 +53,8 @@ from .helpers import (
     is_observer_user,
     is_user_operator,
     is_user_regulator,
+    mask_email,
+    regulator_user_visible_users,
     render_to_string_multi_languages,
     set_creator,
     user_in_group,
@@ -74,7 +79,8 @@ from .models import (  # OperatorType,; Service,
     User,
 )
 from .permissions import set_platform_admin_permissions
-from .settings import SITE_NAME
+from .settings import REGULATOR_CONTACT, SITE_NAME
+from .signals import force_logout_user
 
 
 # get the id of a group by name
@@ -367,6 +373,8 @@ class CompanyUserInline(TabularInline):
                     .filter(regulators=None, observers=None, is_active=True)
                     .order_by("email")
                 )
+                if user_in_group(user, "RegulatorUser"):
+                    kwargs["queryset"] = kwargs["queryset"].filter(regulator_user_visible_users(user))
 
             if user_in_group(user, "OperatorAdmin"):
                 company_in_use = get_active_company_from_session(request)
@@ -485,6 +493,7 @@ class CompanyAdmin(ModelAdmin):
         "identifier",
     ]
     inlines = (CompanyUserMultipleInline,)
+    change_form_template = "admin/custom_change_company_form.html"
     fieldsets = [
         (
             _("Contact information"),
@@ -559,8 +568,43 @@ class CompanyAdmin(ModelAdmin):
                 queryset = queryset.filter(id=company_in_use.id)
             else:
                 queryset = queryset.none()
+        if user_in_group(user, "RegulatorUser"):
+            queryset = queryset.filter(id__in=user.get_sector_companies().values("id"))
 
         return queryset
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        user = request.user
+        if not user_in_group(user, "RegulatorUser"):
+            return super().get_form(request, obj, change, **kwargs)
+
+        form = super().get_form(request, obj, change, form=RegulatorUserCompanyForm, **kwargs)
+        if "sectors" in form.base_fields:
+            # The admin builds a new form class on each call, so these stay with this request.
+            form.own_sector_ids = list(user.get_sectors().all().values_list("id", flat=True))
+            form.base_fields["sectors"].help_text = _(
+                "Only your sectors are listed. The operator keeps its other sectors. "
+                "If it has none of your sectors, you no longer see it after saving."
+            )
+        return form
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        if change and user_in_group(request.user, "RegulatorUser") and "sectors" in context["adminform"].form.fields:
+            context["sector_removal_message"] = _(
+                "%(operator)s will no longer be in any of your sectors. Once saved, the operator and its users leave "
+                "your lists, and only a regulator administrator can give it one of your sectors back."
+            ) % {"operator": obj.name}
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
+
+    def response_change(self, request, obj):
+        if user_in_group(request.user, "RegulatorUser") and not self.get_queryset(request).filter(pk=obj.pk).exists():
+            messages.warning(
+                request,
+                _("%(operator)s is no longer in any of your sectors: it no longer appears in your lists.") % {"operator": obj.name},
+            )
+            # Its change page would now answer that it does not exist.
+            return redirect(reverse("admin:governanceplatform_company_changelist"))
+        return super().response_change(request, obj)
 
     # we don't delete company with users
     def delete_queryset(self, request, queryset):
@@ -658,6 +702,8 @@ class CompanyAdmin(ModelAdmin):
         if db_field.name == "sectors":
             # exclude parent with children from the list
             kwargs["queryset"] = Sector.objects.annotate(child_count=Count("children")).exclude(parent=None, child_count__gt=0)
+            if user_in_group(request.user, "RegulatorUser"):
+                kwargs["queryset"] = kwargs["queryset"].filter(id__in=request.user.get_sectors().all())
 
         return super().formfield_for_manytomany(db_field, request, **kwargs)
 
@@ -817,6 +863,8 @@ class UserCompaniesListFilter(SimpleListFilter):
         # Platform Admin
         if not is_user_regulator(user):
             companies = Company.objects.none()
+        elif user_in_group(user, "RegulatorUser"):
+            companies = user.get_sector_companies()
 
         return [(company.id, company.name) for company in companies]
 
@@ -1162,6 +1210,9 @@ class UserAdmin(ModelAdmin):
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
         is_operator_admin = user_in_group(request.user, "OperatorAdmin")
 
+        if change and "email" in context["adminform"].form.fields:
+            context["email_change_confirm"] = True
+
         if is_operator_admin and obj is not None:
             context["delete_confirm_message"] = _("Removing %(user)s will unlink the account from your company.") % {"user": obj.email}
 
@@ -1315,7 +1366,7 @@ class UserAdmin(ModelAdmin):
         return obj.is_approved
 
     def get_readonly_fields(self, request, obj=None):
-        readonly_fields = (
+        readonly_fields: tuple[str, ...] = (
             "get_permissions_groups",
             "date_joined",
             "email_verified",
@@ -1326,6 +1377,11 @@ class UserAdmin(ModelAdmin):
             return readonly_fields
 
         readonly_fields += ("reset_2FA_action",)
+
+        # A changed address resets the account's password and 2FA (#888): changing one's own would
+        # lock the caller out mid-session. Another administrator does it.
+        if obj == request.user:
+            readonly_fields += ("email",)
 
         if user_in_group(obj, "PlatformAdmin"):
             return readonly_fields
@@ -1364,13 +1420,16 @@ class UserAdmin(ModelAdmin):
         fieldsets = self.admin_fieldsets if use_admin_fieldsets else self.standard_fieldsets
         readonly_fields = self.get_readonly_fields(request, obj)
 
-        existing_fields = {field for _, opts in fieldsets for field in opts.get("fields", [])}
+        # A tuple in "fields" is a row of several fields: look inside it, or a read-only field already in a
+        # row, such as the email of one's own account, would be shown a second time below.
+        existing_fields = {
+            field for _, opts in fieldsets for row in opts.get("fields", []) for field in (row if isinstance(row, tuple) else (row,))
+        }
 
         extra_fields = [f for f in readonly_fields if f not in existing_fields]
 
         if extra_fields:
             if is_user_operator(user) and "get_permissions_groups" in extra_fields:
-                extra_fields.remove("email")
                 extra_fields.remove("get_permissions_groups")
 
             # A tuple inside "fields" is one row, which puts each action beside the field it changes.
@@ -1476,7 +1535,7 @@ class UserAdmin(ModelAdmin):
                         observerAdminGroupId,
                     ]
                 ),
-            ).filter(Q(regulators=user.regulators.first()) | Q(regulators=None))
+            ).filter(Q(regulators=user.regulators.first()) | (Q(regulators=None) & regulator_user_visible_users(user)))
         # Observer Admin
         if user_in_group(user, "ObserverAdmin"):
             return queryset.filter(Q(observers=user.observers.first()))
@@ -1562,6 +1621,11 @@ class UserAdmin(ModelAdmin):
     def save_model(self, request, obj, form, change):
         user = request.user
         super().save_model(request, obj, form, change)
+        if change and "email" in form.cleaned_data:
+            # Compared lowercased, as User.save() stores it: a change of case only is the same address.
+            old_email = form.initial["email"].lower()
+            if obj.email != old_email:
+                self.reset_account_for_new_email(request, obj, old_email)
         if not change:
             # in ObserverAdmin we can only add user for our Observer entity and default is ObserverUser
             if user_in_group(user, "ObserverAdmin"):
@@ -1598,6 +1662,65 @@ class UserAdmin(ModelAdmin):
                 group, _ = Group.objects.get_or_create(name="PlatformAdmin")
                 obj.groups.add(group)
                 set_platform_admin_permissions(obj)
+
+    def reset_account_for_new_email(self, request, user: User, old_email: str) -> None:
+        """
+        The new address is the account's login, but nobody has shown it belongs to the account's
+        holder, and the password and 2FA are still those of whoever held it before (#888). Reset
+        both, so that only the owner of the new mailbox can take the account back through the
+        reset link, which verifies the address again.
+        """
+        # A random but usable password: PasswordResetForm skips accounts with an unusable one,
+        # which would also block "Forgot password" with the new address.
+        user.set_password(RegistrationForm.generate_temporary_password())
+        user.email_verified = False
+        user.save(update_fields=["password", "email_verified"])
+        for device in devices_for_user(user, confirmed=None):
+            device.delete()
+        force_logout_user(user)
+
+        self.log_change(request, user, f"Changed the email address from {old_email} to {user.email}; reset the password and the 2FA.")
+        if user.is_active:
+            message = _("A password reset link has been sent to %(user)s. The user has to set a new password and set up 2FA again.")
+        else:
+            # PasswordResetForm skips inactive accounts.
+            message = _(
+                "The account %(user)s is inactive, so no password reset link has been sent. "
+                "Once it is reactivated, the user sets a new password with “Password forgotten?” on the login page."
+            )
+        messages.warning(request, message % {"user": user.email})
+
+        def send_emails():
+            reset_form = CustomPasswordResetForm(
+                {"email": user.email},
+                require_captcha=False,
+                subject_language=settings.LANGUAGE_CODE,
+                body_in_all_languages=True,
+            )
+            if reset_form.is_valid():
+                # Not the usual reset email, which says the user asked for it: here an administrator did.
+                reset_form.save(
+                    request=request,
+                    use_https=request.is_secure(),
+                    email_template_name="registration/email_changed_reset_email.html",
+                    subject_template_name="registration/email_changed_reset_subject.txt",
+                    extra_email_context={
+                        "contact_email": REGULATOR_CONTACT["contact_email"] or "",
+                        "timeout_minutes": str(settings.PASSWORD_RESET_TIMEOUT // 60),
+                    },
+                )
+
+            # No link in it: the previous address may no longer be the user's.
+            html_message = render_to_string_multi_languages(
+                "emails/email_address_changed.html",
+                # Masked: the previous mailbox may have passed to someone else, who must not learn the new login.
+                {"site_name": SITE_NAME, "regulator": REGULATOR_CONTACT, "new_email": mask_email(user.email)},
+            )
+            with translation.override(settings.LANGUAGE_CODE):
+                subject = _("The email address of your %(site_name)s account has been changed") % {"site_name": SITE_NAME}
+            send_html_email(subject, html_message, [old_email])
+
+        transaction.on_commit(send_emails)
 
     # OperatorAdmin (remove the link with the company)
     # override delete to don't delete RegulatorAdmin RegulatorUser

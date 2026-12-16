@@ -215,6 +215,8 @@ Change an account
 Click a name to open the account. You can change its **First name**, **Last name**, **Email address**
 and **Phone number**, then click **Save**. The **Additional information** is read-only: the **Observer** and **Roles**
 of the account, when it joined, and whether its email address is verified and two-factor authentication activated.
+Changing the email address resets the password and the two-factor authentication of the account,
+as described in :ref:`change-email-address`.
 
 .. figure:: /_static/images/administration/observer-admin/governance-07.png
    :alt: Change User form of an observer administrator with the Contact information and Additional information sections outlined
