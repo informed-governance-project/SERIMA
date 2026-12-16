@@ -1,5 +1,7 @@
 from django.urls import path
 
+from governanceplatform.views import async_pdf_status
+
 from . import views
 
 urlpatterns = [
@@ -14,6 +16,15 @@ urlpatterns = [
     path("procedures/<uuid:public_id>/deregister/", views.deregister_operator, name="selfregistration_deregister_operator"),
     path("procedures/<uuid:public_id>/snapshot/", views.procedure_snapshot, name="selfregistration_snapshot"),
     path("procedures/<uuid:public_id>/register/", views.save_register, name="selfregistration_save_register"),
+    path("procedures/<uuid:public_id>/pdf/", views.procedure_pdf, {"include_history": True}, name="selfregistration_pdf"),
+    path("procedures/<uuid:public_id>/version-pdf/", views.procedure_pdf, {"include_history": False}, name="selfregistration_version_pdf"),
+    path(
+        "pdf/<uuid:task_id>/status",
+        async_pdf_status,
+        {"kind": "selfregistration"},
+        name="selfregistration_pdf_status",
+    ),
+    path("pdf/<uuid:task_id>/download", views.selfregistration_pdf_download, name="selfregistration_pdf_download"),
     path("export/", views.dashboard_export, name="selfregistration_export"),
     path("register-data/", views.register_data, name="selfregistration_register_data"),
     path("register-data/export/", views.register_export, name="selfregistration_register_export"),

@@ -10,14 +10,16 @@ from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Subquery
-from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect, QueryDict
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
+from django_otp.decorators import otp_required
 
+from governanceplatform.async_pdf import discard_pdf, forget_pdf_task, get_pdf_task, queue_pdf_task, serve_pdf
 from governanceplatform.decorators import check_user_is_correct
 from governanceplatform.globals import PER_PAGE_CHOICES
 from governanceplatform.helpers import (
@@ -70,6 +72,7 @@ from .register import (
     save_to_register,
     template_columns,
 )
+from .tasks import generate_selfregistration_pdf_task
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -325,6 +328,11 @@ def render_dashboard(
 
     if applicant:
         answers = answers.annotate(
+            has_submissions=Exists(
+                scoped_answers.filter(reference_group=OuterRef("reference_group")).exclude(
+                    status=ProcedureTemplateAnswer.Status.UNSUBMITTED
+                )
+            ),
             has_responses=Exists(ProcedureQuestionResponse.objects.filter(procedure_answer_id=OuterRef("public_id"))),
         )
 
@@ -581,17 +589,70 @@ def procedure_versions(request: HttpRequest, public_id: UUID) -> HttpResponse:
     answer = get_object_or_404(scope, public_id=public_id)
     if request.GET.get("dialog") != "1":
         return redirect("selfregistration")
-    versions = (
-        scope.filter(reference_group=answer.reference_group)
-        .exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
-        .order_by(*SUBMISSION_ORDER)
-    )
+    versions = submitted_versions(scope, answer)
     version_rows = [(version, *STATUS_APPEARANCES.get(version.status, ("", ""))) for version in versions]
     return render(
         request,
         "modals/sr_version_rows.html",
         {"answer": answer, "versions": versions, "version_rows": version_rows},
     )
+
+
+def submitted_versions(scope: QuerySet[ProcedureTemplateAnswer], answer: ProcedureTemplateAnswer) -> QuerySet[ProcedureTemplateAnswer]:
+    return (
+        scope.filter(reference_group=answer.reference_group)
+        .exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
+        .order_by(*SUBMISSION_ORDER)
+    )
+
+
+@login_required
+@otp_required
+@check_user_is_correct
+@require_POST
+def procedure_pdf(request: HttpRequest, public_id: UUID, include_history: bool) -> HttpResponse:
+    scope = visible_procedure_versions(request)
+    answer = get_object_or_404(scope, public_id=public_id)
+    # Freeze the visible versions so a later submission cannot enter an already requested report.
+    ids = list(submitted_versions(scope, answer).values_list("pk", flat=True))
+    if not ids or (not include_history and answer.pk not in ids):
+        raise Http404
+    version = None
+    suffix = timezone.localdate().isoformat()
+    if not include_history:
+        version = len(ids) - ids.index(answer.pk)
+        ids = [answer.pk]
+        suffix = f"V{version}_{timezone.localdate(answer.submission_date or answer.creation_date)}"
+    return queue_pdf_task(
+        request,
+        "selfregistration",
+        generate_selfregistration_pdf_task,
+        (ids, version, translation.get_language()),
+        {"answer_ids": ids, "filename": f"{answer.reference}_{suffix}.pdf"},
+    )
+
+
+@login_required
+@otp_required
+@check_user_is_correct
+@require_http_methods(["GET"])
+@never_cache
+def selfregistration_pdf_download(request: HttpRequest, task_id: UUID) -> FileResponse:
+    key = str(task_id)
+    pending = get_pdf_task(request, "selfregistration", key)
+    forget_pdf_task(request, key)
+    ids = pending["answer_ids"]
+    try:
+        visible = visible_procedure_versions(request).filter(pk__in=ids).exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
+        if visible.count() != len(ids):
+            raise Http404
+    except Http404:
+        discard_pdf(key)
+        raise
+    try:
+        return serve_pdf(key, pending["filename"])
+    except FileNotFoundError as exc:
+        raise Http404 from exc
 
 
 @login_required

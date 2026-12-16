@@ -3242,3 +3242,24 @@ msgstr ""
 #: templates/admin/import_export_extensions/celery_export_results.html:30
 msgid "Download export data"
 msgstr "Télécharger les données exportées"
+
+msgid "Deregistration requested"
+msgstr "Désinscription demandée"
+
+msgid "Deregistered"
+msgstr "Désinscrit"
+
+msgid "Refused"
+msgstr "Refusé"
+
+msgid "Revision overdue"
+msgstr "Délai de révision dépassé"
+
+msgid "Deregistration refused"
+msgstr "Désinscription refusée"
+
+msgid "Update overdue"
+msgstr "Délai de mise à jour dépassé"
+
+msgid "Update required"
+msgstr "Mise à jour requise"

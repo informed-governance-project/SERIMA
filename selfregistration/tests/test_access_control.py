@@ -225,3 +225,12 @@ def test_switched_off_module_closes_review_and_register(world, otp_client, role)
 
     assert client.get(reverse("selfregistration")).status_code == 404
     assert client.get(reverse("selfregistration_register_data")).status_code == 404
+
+
+@pytest.mark.parametrize("route", ["selfregistration_pdf", "selfregistration_version_pdf"])
+@pytest.mark.parametrize("role,record_key", [("other_reviewer", "submitted"), ("other_independent", "independent"), ("operator", "draft")])
+def test_pdf_refuses_foreign_records_and_unsubmitted_procedures(world, otp_client, route, role, record_key):
+    client = otp_client(world["users"][role])
+    if role == "operator":
+        client.post(reverse("selfregistration_confirm_company"), {"company_choice": "current"})
+    assert client.post(reverse(route, args=[world["records"][record_key].public_id])).status_code == 404

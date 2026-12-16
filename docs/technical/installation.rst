@@ -191,7 +191,7 @@ Background workers
 
 Two Celery processes must run alongside the web application, both connected to Redis:
 
-- the **worker**, which generates the reports, the incident and security objectives PDFs and the
+- the **worker**, which generates the reports, the incident, self-registration and security objectives PDFs and the
   security objectives exports and imports, and runs the scheduled tasks;
 - **beat**, which triggers the scheduled tasks.
 

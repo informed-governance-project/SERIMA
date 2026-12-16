@@ -32,7 +32,7 @@ Services
      - The application, served by Gunicorn on port 8888. At each start it runs ``collectstatic``,
        ``migrate``, ``compilemessages`` and ``update_group_permissions``.
    * - ``celery-worker-interactive``
-     - Generates the incident and security objectives PDFs and exports, and the risk analysis imports.
+     - Generates PDFs for incidents, security objectives and self-registration, runs exports and imports risk analyses.
    * - ``celery-worker-reports``
      - Generates the reports.
    * - ``celery-worker-default``
@@ -174,7 +174,7 @@ Celery tasks are sent to one of three queues, according to how they behave:
    * - Queue
      - Tasks
    * - ``interactive``
-     - Work a user is waiting for, behind a loading spinner: the incident and security objectives PDFs,
+     - Work a user is waiting for, behind a loading spinner: the incident, self-registration and security objectives PDFs,
        the security objectives exports and the risk analysis imports.
    * - ``reports``
      - Report generation, which runs for minutes and is the only work needing Kaleido (Chrome)

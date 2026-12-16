@@ -14,6 +14,7 @@ EXPECTED_QUEUES = {
     "securityobjectives.tasks.generate_declaration_pdf_task": "interactive",
     "securityobjectives.tasks.generate_so_export_task": "interactive",
     "reporting.tasks.import_risk_analysis_task": "interactive",
+    "selfregistration.tasks.generate_selfregistration_pdf_task": "interactive",
     # Report generation, holding Kaleido and LibreOffice.
     "reporting.tasks.generate_data": "reports",
     "reporting.tasks.generate_docx_task": "reports",

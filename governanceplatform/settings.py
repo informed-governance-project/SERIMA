@@ -581,6 +581,7 @@ CELERY_TASK_ROUTES = {
             "incidents.tasks.generate_incident_export_task",
             "securityobjectives.tasks.generate_declaration_pdf_task",
             "securityobjectives.tasks.generate_so_export_task",
+            "selfregistration.tasks.generate_selfregistration_pdf_task",
             "reporting.tasks.import_risk_analysis_task",
         ]
     },

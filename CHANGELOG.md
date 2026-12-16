@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Operators and regulators can download a PDF of a Self-registration procedure’s submission history from the dashboard or a single submission from **Version control**.
+
 - Self-registration questionnaires can include a repeatable group inside another repeatable group, with separate minimum and maximum counts for each parent entry.
 
 - New self-registration questionnaires offer reusable answers submitted in other registrations for the active operator, including under the same regulation. Selecting a known value displays its source reference, and the questionnaire highlights required fields that still need an answer.

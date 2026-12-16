@@ -13,6 +13,7 @@ app.autodiscover_tasks(
         "incidents",
         "governanceplatform",
         "securityobjectives",
+        "selfregistration",
         "import_export_extensions",
     ]
 )

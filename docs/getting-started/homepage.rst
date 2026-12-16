@@ -66,6 +66,12 @@ The new draft keeps the procedure reference and starts with the latest submitted
 You can have one draft per procedure. **Version control**, in the **More options** menu (the three-dot icon), opens a dialog listing past
 submissions. Open a version to read its answers and regulator feedback. **Close** returns to the dashboard.
 
+Operators and regulators can select **Download PDF report** on a dashboard row to download all
+submissions for that reference, newest first. The report includes the answers, decision, feedback
+and any deregistration requests or decisions for each version. Drafts are excluded, even when the
+latest version is a draft. To download just one submission, open **Version control** and select
+the PDF icon next to that submission. The download starts when the report is ready.
+
 Parts of the homepage
 ~~~~~~~~~~~~~~~~~~~~~
 

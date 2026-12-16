@@ -3217,3 +3217,24 @@ msgstr "Je kunt de geëxporteerde gegevens via de volgende link downloaden"
 #: templates/admin/import_export_extensions/celery_export_results.html:30
 msgid "Download export data"
 msgstr "Geëxporteerde gegevens downloaden"
+
+msgid "Deregistration requested"
+msgstr "Uitschrijving aangevraagd"
+
+msgid "Deregistered"
+msgstr "Uitgeschreven"
+
+msgid "Refused"
+msgstr "Geweigerd"
+
+msgid "Revision overdue"
+msgstr "Herziening te laat"
+
+msgid "Deregistration refused"
+msgstr "Uitschrijving geweigerd"
+
+msgid "Update overdue"
+msgstr "Bijwerking te laat"
+
+msgid "Update required"
+msgstr "Bijwerking vereist"
