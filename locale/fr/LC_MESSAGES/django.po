@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 12:40+0100\n"
+"POT-Creation-Date: 2026-12-17 08:56+0100\n"
 "PO-Revision-Date: 2026-12-07 13:58+0000\n"
 "Last-Translator: Edgar Dugourd <Edd@ilr.lu>\n"
 "Language: fr\n"
@@ -13,39 +13,39 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
 "X-Generator: Weblate 2026.6.1\n"
 
-#: governanceplatform/admin.py:91 governanceplatform/context_processors.py:32
-#: governanceplatform/views.py:115
+#: governanceplatform/admin.py:97 governanceplatform/context_processors.py:32
+#: governanceplatform/views.py:117
 msgid "Settings"
 msgstr "Paramètres"
 
-#: governanceplatform/admin.py:264 governanceplatform/admin.py:265
+#: governanceplatform/admin.py:270 governanceplatform/admin.py:271
 msgid "Django Settings"
 msgstr "Paramètres Django"
 
-#: governanceplatform/admin.py:342
+#: governanceplatform/admin.py:348
 msgid "Contact for company"
 msgstr "Contact pour l'entreprise"
 
-#: governanceplatform/admin.py:343
+#: governanceplatform/admin.py:349
 msgid "Contacts for company"
 msgstr "Contacts pour l'entreprise"
 
-#: governanceplatform/admin.py:490 governanceplatform/admin.py:931
-#: governanceplatform/admin.py:944 incidents/globals.py:192
+#: governanceplatform/admin.py:499 governanceplatform/admin.py:979
+#: governanceplatform/admin.py:992 incidents/globals.py:192
 msgid "Contact information"
 msgstr "Information du contact"
 
-#: governanceplatform/admin.py:501
+#: governanceplatform/admin.py:510
 msgid "Configuration information"
 msgstr "Information de configuration"
 
-#: governanceplatform/admin.py:510 governanceplatform/models.py:210
-#: governanceplatform/models.py:686
+#: governanceplatform/admin.py:519 governanceplatform/models.py:212
+#: governanceplatform/models.py:692
 msgid "Entity categories"
 msgstr "Catégories d’entités"
 
-#: governanceplatform/admin.py:519 governanceplatform/models.py:93
-#: governanceplatform/models.py:698 incidents/admin.py:595
+#: governanceplatform/admin.py:528 governanceplatform/models.py:95
+#: governanceplatform/models.py:704 incidents/admin.py:595
 #: incidents/admin.py:664 incidents/admin.py:978 incidents/filters.py:21
 #: incidents/forms.py:867 incidents/globals.py:176 incidents/models.py:69
 #: incidents/models.py:346 incidents/views.py:996 reporting/admin.py:69
@@ -56,83 +56,104 @@ msgstr "Catégories d’entités"
 msgid "Sectors"
 msgstr "Secteurs"
 
-#: governanceplatform/admin.py:591
+#: governanceplatform/admin.py:586
+msgid ""
+"Only your sectors are listed. The operator keeps its other sectors. If it "
+"has none of your sectors, you no longer see it after saving."
+msgstr ""
+
+#: governanceplatform/admin.py:594
+#, python-format
+msgid ""
+"%(operator)s will no longer be in any of your sectors. Once saved, the "
+"operator and its users leave your lists, and only a regulator administrator "
+"can give it one of your sectors back."
+msgstr ""
+
+#: governanceplatform/admin.py:603
+#, python-format
+msgid ""
+"%(operator)s is no longer in any of your sectors: it no longer appears in "
+"your lists."
+msgstr ""
+
+#: governanceplatform/admin.py:635
 msgid "Suggestion to Link a User Account with Your Company"
 msgstr "Suggestion pour associer un compte utilisateur à votre entreprise"
 
-#: governanceplatform/admin.py:763
+#: governanceplatform/admin.py:809
 msgid "Reset 2FA"
 msgstr "Réinitialisation du 2-FA"
 
-#: governanceplatform/admin.py:773 governanceplatform/models.py:259
-#: governanceplatform/models.py:413 governanceplatform/models.py:649
-#: governanceplatform/models.py:652 incidents/models.py:596
+#: governanceplatform/admin.py:819 governanceplatform/models.py:261
+#: governanceplatform/models.py:415 governanceplatform/models.py:655
+#: governanceplatform/models.py:658 incidents/models.py:596
 #: incidents/views.py:995
 msgid "Regulators"
 msgstr "Régulateurs"
 
-#: governanceplatform/admin.py:792 governanceplatform/models.py:311
-#: governanceplatform/models.py:320 governanceplatform/models.py:456
-#: governanceplatform/models.py:621 governanceplatform/models.py:702
+#: governanceplatform/admin.py:838 governanceplatform/models.py:313
+#: governanceplatform/models.py:322 governanceplatform/models.py:458
+#: governanceplatform/models.py:627 governanceplatform/models.py:708
 msgid "Observer"
 msgstr "Observateur"
 
-#: governanceplatform/admin.py:811 governanceplatform/models.py:224
-#: governanceplatform/models.py:408
+#: governanceplatform/admin.py:857 governanceplatform/models.py:226
+#: governanceplatform/models.py:410
 msgid "Operators"
 msgstr "Opérateurs"
 
-#: governanceplatform/admin.py:831 governanceplatform/admin.py:1641
-#: governanceplatform/admin.py:1668 governanceplatform/models.py:123
-#: governanceplatform/models.py:146 governanceplatform/models.py:463
+#: governanceplatform/admin.py:879 governanceplatform/admin.py:1764
+#: governanceplatform/admin.py:1791 governanceplatform/models.py:125
+#: governanceplatform/models.py:148 governanceplatform/models.py:465
 msgid "Roles"
 msgstr "Rôles"
 
-#: governanceplatform/admin.py:966
+#: governanceplatform/admin.py:1014
 msgid "Create this user as an administrator"
 msgstr "Créer cet utilisateur en tant qu'administrateur"
 
-#: governanceplatform/admin.py:1071
+#: governanceplatform/admin.py:1119
 #, python-format
 msgid "%(user)s is now linked to your company."
 msgstr "%(user)s est maintenant lié à votre entreprise ou organisation."
 
-#: governanceplatform/admin.py:1083
+#: governanceplatform/admin.py:1131
 #, python-format
 msgid "The suggestion to link %(user)s has been rejected."
 msgstr ""
 "La suggestion de lier %(user)s à votre entreprise ou organisation a été "
 "rejetée."
 
-#: governanceplatform/admin.py:1095
+#: governanceplatform/admin.py:1143
 #, python-format
 msgid "%(user)s is now an administrator of your company."
 msgstr ""
 "%(user)s est maintenant administrateur de votre entreprise ou organisation."
 
-#: governanceplatform/admin.py:1098
+#: governanceplatform/admin.py:1146
 #, python-format
 msgid "%(user)s is no longer an administrator of your company."
 msgstr ""
 "%(user)s n'est plus administrateur de votre entreprise ou organisation."
 
-#: governanceplatform/admin.py:1118
+#: governanceplatform/admin.py:1166
 #, python-format
 msgid "The 2FA token of %(user)s has been reset."
 msgstr "Le jeton d'authentification 2FA de %(user)s a été réinitialisé."
 
-#: governanceplatform/admin.py:1166
+#: governanceplatform/admin.py:1217
 #, python-format
 msgid "Removing %(user)s will unlink the account from your company."
 msgstr ""
 "Supprimer %(user)s va supprimer son compte de votre entreprise ou "
 "organisation."
 
-#: governanceplatform/admin.py:1192
+#: governanceplatform/admin.py:1243
 msgid "Unset Administrator"
 msgstr "Supprimer l'option administrateur"
 
-#: governanceplatform/admin.py:1194
+#: governanceplatform/admin.py:1245
 #, python-format
 msgid ""
 "Removing %(user)s’s administrator privileges will restrict their account "
@@ -143,11 +164,11 @@ msgstr ""
 "autorisations de son compte à celles d'un utilisateur standard. "
 "L'utilisateur sera déconnecté de la session en cours."
 
-#: governanceplatform/admin.py:1198
+#: governanceplatform/admin.py:1249
 msgid "Set Administrator"
 msgstr "Donner les droits administrateur"
 
-#: governanceplatform/admin.py:1200
+#: governanceplatform/admin.py:1251
 #, python-format
 msgid ""
 "Adding %(user)s an Administrator will let the account manage your operator, "
@@ -157,11 +178,11 @@ msgstr ""
 "opérateur, ses utilisateurs et ses paramètres. L'utilisateur sera déconnecté "
 "de la session en cours."
 
-#: governanceplatform/admin.py:1211
+#: governanceplatform/admin.py:1262
 msgid "Reset 2FA token"
 msgstr "Réinitialiser le jeton 2FA"
 
-#: governanceplatform/admin.py:1212
+#: governanceplatform/admin.py:1263
 #, python-format
 msgid ""
 "Resetting the 2FA token of %(user)s will require the account to setup a new "
@@ -170,41 +191,41 @@ msgstr ""
 "La réinitialisation du jeton d'authentification à deux facteurs de %(user)s "
 "nécessitera d'en configurer un nouveau lors de la prochaine connexion."
 
-#: governanceplatform/admin.py:1215 governanceplatform/admin.py:1257
+#: governanceplatform/admin.py:1266 governanceplatform/admin.py:1308
 msgid "Account actions"
 msgstr "Actions sur le compte"
 
-#: governanceplatform/admin.py:1228
+#: governanceplatform/admin.py:1279
 msgid "Approve"
 msgstr "Approuver"
 
-#: governanceplatform/admin.py:1230
+#: governanceplatform/admin.py:1281
 #, python-format
 msgid ""
 "Approving %(user)s will associate the account with your company. Their "
 "notified incidents stay with them until they assign them."
 msgstr ""
 
-#: governanceplatform/admin.py:1238
+#: governanceplatform/admin.py:1289
 msgid "Reject"
 msgstr "Refuser"
 
-#: governanceplatform/admin.py:1239
+#: governanceplatform/admin.py:1290
 #, python-format
 msgid "Rejecting %(user)s will remove the suggested link with your company."
 msgstr ""
 "Refuser le rattachement de %(user)s entrainera la suppression de la "
 "proposition de lien entre cet utilisateur et votre entreprise."
 
-#: governanceplatform/admin.py:1277
+#: governanceplatform/admin.py:1328
 msgid "Cookies acceptation has been reseted"
 msgstr "L'acceptation des cookies a été réinitialisée"
 
-#: governanceplatform/admin.py:1285
+#: governanceplatform/admin.py:1336
 msgid "Terms acceptation has been reset"
 msgstr "L'acceptation des conditions d'utilisation a été réinitialisée"
 
-#: governanceplatform/admin.py:1300
+#: governanceplatform/admin.py:1351
 msgid ""
 "There is a suggestion to link a User Account to your company. Please Approve "
 "or Reject the suggestion."
@@ -212,66 +233,86 @@ msgstr ""
 "Une proposition a été faite pour rattacher un compte utilisateur à votre "
 "entreprise. Veuillez approuver ou rejeter cette proposition."
 
-#: governanceplatform/admin.py:1305
+#: governanceplatform/admin.py:1356
 msgid "2FA Activated"
 msgstr "2FA activé"
 
-#: governanceplatform/admin.py:1309
+#: governanceplatform/admin.py:1360
 msgid "Is Administrator"
 msgstr "Est administrateur"
 
-#: governanceplatform/admin.py:1313 governanceplatform/models.py:548
+#: governanceplatform/admin.py:1364 governanceplatform/models.py:554
 msgid "Approved"
 msgstr "Approuvé"
 
-#: governanceplatform/admin.py:1387 governanceplatform/models.py:749
+#: governanceplatform/admin.py:1446 governanceplatform/models.py:755
 msgid "Additional information"
 msgstr "Informations complémentaires"
 
-#: governanceplatform/admin.py:1726 governanceplatform/models.py:720
+#: governanceplatform/admin.py:1684
+#, python-format
+msgid ""
+"A password reset link has been sent to %(user)s. The user has to set a new "
+"password and set up 2FA again."
+msgstr ""
+
+#: governanceplatform/admin.py:1688
+#, python-format
+msgid ""
+"The account %(user)s is inactive, so no password reset link has been sent. "
+"Once it is reactivated, the user sets a new password with “Password "
+"forgotten?” on the login page."
+msgstr ""
+
+#: governanceplatform/admin.py:1720
+#, python-format
+msgid "The email address of your %(site_name)s account has been changed"
+msgstr ""
+
+#: governanceplatform/admin.py:1849 governanceplatform/models.py:726
 msgid "Observer regulation"
 msgstr "Régulation de l'observateur"
 
-#: governanceplatform/admin.py:1728 governanceplatform/models.py:721
+#: governanceplatform/admin.py:1851 governanceplatform/models.py:727
 msgid "Observer regulations"
 msgstr "Régulations de l'observateur"
 
-#: governanceplatform/admin.py:1746 governanceplatform/models.py:630
+#: governanceplatform/admin.py:1869 governanceplatform/models.py:636
 msgid "Observer user"
 msgstr "Observateur utilisateur"
 
-#: governanceplatform/admin.py:1747 governanceplatform/models.py:631
+#: governanceplatform/admin.py:1870 governanceplatform/models.py:637
 msgid "Observer users"
 msgstr "Utilisateurs d'un observateur"
 
-#: governanceplatform/admin.py:1931
+#: governanceplatform/admin.py:2054
 msgid "Now complete the connector configuration below."
 msgstr "Procédez maintenant à la configuration du connecteur ci-dessous."
 
-#: governanceplatform/admin.py:2000
+#: governanceplatform/admin.py:2123
 msgid "Test connection"
 msgstr "Tester la connexion"
 
-#: governanceplatform/admin.py:2001
+#: governanceplatform/admin.py:2124
 msgid "Before testing the connection, make sure to save the configuration."
 msgstr "Avant de tester la connexion, veillez à enregistrer la configuration."
 
-#: governanceplatform/admin.py:2019
+#: governanceplatform/admin.py:2142
 msgid "Connector not found."
 msgstr "Connecteur introuvable."
 
-#: governanceplatform/admin.py:2025
+#: governanceplatform/admin.py:2148
 msgid "Method not allowed."
 msgstr "Méthode non autorisée."
 
-#: governanceplatform/admin.py:2030
+#: governanceplatform/admin.py:2153
 msgid "Permission denied."
 msgstr "Autorisation refusée."
 
-#: governanceplatform/api_keys.py:31 governanceplatform/models.py:49
-#: governanceplatform/models.py:98 governanceplatform/models.py:112
-#: governanceplatform/models.py:176 governanceplatform/models.py:230
-#: governanceplatform/models.py:265 governanceplatform/models.py:323
+#: governanceplatform/api_keys.py:31 governanceplatform/models.py:51
+#: governanceplatform/models.py:100 governanceplatform/models.py:114
+#: governanceplatform/models.py:178 governanceplatform/models.py:232
+#: governanceplatform/models.py:267 governanceplatform/models.py:325
 #: incidents/models.py:245 incidents/models.py:274 incidents/models.py:328
 #: reporting/filters.py:16 reporting/models.py:47 reporting/models.py:73
 #: reporting/models.py:99 reporting/models.py:486
@@ -300,7 +341,7 @@ msgstr ""
 msgid "Governance"
 msgstr "Gouvernance"
 
-#: governanceplatform/async_pdf.py:56 governanceplatform/views.py:347
+#: governanceplatform/async_pdf.py:56 governanceplatform/views.py:353
 msgid "An error occurred while generating the report."
 msgstr "Une erreur s'est produite lors de la génération du rapport."
 
@@ -390,7 +431,7 @@ msgstr ""
 msgid "Dark/light theme settings"
 msgstr "Paramètres du thème sombre/lumineux"
 
-#: governanceplatform/connectors/base.py:38 governanceplatform/models.py:331
+#: governanceplatform/connectors/base.py:38 governanceplatform/models.py:333
 msgid "Secret"
 msgstr "Clé"
 
@@ -528,7 +569,7 @@ msgstr "La configuration du webhook est incomplète"
 
 #: governanceplatform/context_processors.py:56
 #: governanceplatform/context_processors.py:59 governanceplatform/globals.py:63
-#: governanceplatform/views.py:138 incidents/apps.py:7
+#: governanceplatform/views.py:140 incidents/apps.py:7
 msgid "Incident notification"
 msgstr "Notification d'incident"
 
@@ -560,48 +601,55 @@ msgstr "Adresse de la plateforme"
 msgid "New comment added"
 msgstr "Ajout d'un nouveau commentaire"
 
-#: governanceplatform/forms.py:32 governanceplatform/forms.py:198
+#: governanceplatform/forms.py:33 governanceplatform/forms.py:200
 msgid "First name"
 msgstr "Prénom"
 
-#: governanceplatform/forms.py:37 governanceplatform/forms.py:199
+#: governanceplatform/forms.py:38 governanceplatform/forms.py:201
 msgid "Last name"
 msgstr "Nom"
 
-#: governanceplatform/forms.py:42 governanceplatform/models.py:198
-#: governanceplatform/models.py:403
+#: governanceplatform/forms.py:43 governanceplatform/models.py:200
+#: governanceplatform/models.py:405
 msgid "Phone number"
 msgstr "Numéro de téléphone"
 
-#: governanceplatform/forms.py:47 governanceplatform/models.py:195
-#: governanceplatform/models.py:392
+#: governanceplatform/forms.py:49 governanceplatform/models.py:197
+#: governanceplatform/models.py:394
 msgid "Email address"
 msgstr "Adresse de courrier électronique"
 
-#: governanceplatform/forms.py:54 incidents/models.py:1022
+#: governanceplatform/forms.py:54
+msgid ""
+"Your email address is also your login. To change it, contact your "
+"administrator: you will then receive a link at the new address to set a new "
+"password and set up 2FA again."
+msgstr ""
+
+#: governanceplatform/forms.py:60 incidents/models.py:1022
 #: reporting/models.py:378 securityobjectives/models.py:693
 msgid "Role"
 msgstr "Rôle"
 
-#: governanceplatform/forms.py:117 incidents/models.py:268
+#: governanceplatform/forms.py:108 incidents/models.py:268
 #: incidents/models.py:482
 msgid "Email"
 msgstr "Courriel"
 
-#: governanceplatform/forms.py:194 governanceplatform/forms.py:318
+#: governanceplatform/forms.py:196 governanceplatform/forms.py:336
 msgid "I acknowledge and agree to the"
 msgstr "Je reconnais et j'accepte les"
 
-#: governanceplatform/forms.py:195
+#: governanceplatform/forms.py:197
 msgid "Accepting the Terms of Use is required for registration."
 msgstr ""
 "L'acceptation des conditions d'utilisation est requise pour l'inscription."
 
-#: governanceplatform/forms.py:256
+#: governanceplatform/forms.py:258
 msgid "There is an issue, please verify your e-mail"
 msgstr "Il y a un problème, veuillez vérifier votre adresse mail"
 
-#: governanceplatform/forms.py:287
+#: governanceplatform/forms.py:289
 #, python-format
 msgid ""
 "Default language translation (%(fallback_language_name)s) is missing. Please "
@@ -610,26 +658,32 @@ msgstr ""
 "La traduction de la langue par défaut (%(fallback_language_name)s) est "
 "manquante. Veuillez l'ajouter avant de sauvegarder."
 
-#: governanceplatform/forms.py:303
+#: governanceplatform/forms.py:305
 #, python-format
 msgid "This %(model)s already exists."
 msgstr "Le modèle %(model)s existe."
 
-#: governanceplatform/forms.py:328
+#: governanceplatform/forms.py:321
+msgid ""
+"Select at least one of your sectors: otherwise you will not see this "
+"operator after saving."
+msgstr ""
+
+#: governanceplatform/forms.py:346
 msgid "I agree that my personal data may be used for communication purposes."
 msgstr ""
 "J'accepte que mes données personnelles soient utilisées à des fins de "
 "communication."
 
-#: governanceplatform/forms.py:348 governanceplatform/models.py:288
+#: governanceplatform/forms.py:366 governanceplatform/models.py:290
 msgid "Available connectors"
 msgstr "Connecteurs disponibles"
 
-#: governanceplatform/forms.py:349
+#: governanceplatform/forms.py:367
 msgid "Connector types this observer is allowed to use."
 msgstr "Types de connecteurs que cet observateur est autorisé à utiliser."
 
-#: governanceplatform/forms.py:381
+#: governanceplatform/forms.py:399
 msgid ""
 "A secret is already set. To remove it, clear the field and save. To update "
 "it, enter a new one."
@@ -637,7 +691,7 @@ msgstr ""
 "Une clé a déjà été définie. Pour la supprimer, effacez le champ et "
 "enregistrez. Pour la mettre à jour, saisissez-en une nouvelle."
 
-#: governanceplatform/forms.py:427
+#: governanceplatform/forms.py:445
 #, python-format
 msgid "These roles cannot access this functionality: %(roles)s"
 msgstr "Les rôles suivants n'ont pas accès à cette fonctionnalité : %(roles)s"
@@ -658,7 +712,7 @@ msgstr "Modification"
 msgid "Deletion"
 msgstr "Suppression"
 
-#: governanceplatform/globals.py:28 governanceplatform/views.py:106
+#: governanceplatform/globals.py:28 governanceplatform/views.py:108
 msgid "Login"
 msgstr "Connexion"
 
@@ -676,12 +730,12 @@ msgstr "Exporter"
 msgid "Security Objective"
 msgstr "Objectifs de sécurité"
 
-#: governanceplatform/globals.py:48 governanceplatform/views.py:152
+#: governanceplatform/globals.py:48 governanceplatform/views.py:154
 #: reporting/apps.py:7
 msgid "Reporting"
 msgstr "Génération de rapports"
 
-#: governanceplatform/helpers.py:149
+#: governanceplatform/helpers.py:176
 #, python-brace-format
 msgid ""
 "<strong>Modification and deletion actions are not allowed.</strong><br>- "
@@ -692,11 +746,11 @@ msgstr ""
 "</strong><br>- Soit {object_name} est en cours d'utilisation, soit vous n'en "
 "êtes pas le créateur ({creator_name})"
 
-#: governanceplatform/helpers.py:732
+#: governanceplatform/helpers.py:791
 msgid "Invalid legend state."
 msgstr "État de la légende non valide."
 
-#: governanceplatform/helpers.py:741
+#: governanceplatform/helpers.py:800
 msgid "Invalid choice of columns."
 msgstr "Choix de colonnes non valide."
 
@@ -722,22 +776,22 @@ msgstr ""
 "Par mesure de sécurité, vous devrez vous authentifier à nouveau pour y "
 "accéder."
 
-#: governanceplatform/mixins.py:81
+#: governanceplatform/mixins.py:83
 msgid "Save your changes before you leave the tab of the respective language."
 msgstr ""
 "Sauvegardez vos modifications avant de quitter l'onglet de la langue "
 "actuelle."
 
-#: governanceplatform/models.py:56
+#: governanceplatform/models.py:58
 msgid "Parent Sector"
 msgstr "Secteur parent"
 
-#: governanceplatform/models.py:59 governanceplatform/models.py:100
-#: governanceplatform/models.py:173
+#: governanceplatform/models.py:61 governanceplatform/models.py:102
+#: governanceplatform/models.py:175
 msgid "Acronym"
 msgstr "Acronyme"
 
-#: governanceplatform/models.py:63 incidents/models.py:73
+#: governanceplatform/models.py:65 incidents/models.py:73
 #: incidents/models.py:106 incidents/models.py:150 incidents/models.py:204
 #: incidents/models.py:248 incidents/models.py:294 incidents/models.py:1126
 #: securityobjectives/models.py:43 securityobjectives/models.py:90
@@ -746,7 +800,7 @@ msgstr "Acronyme"
 msgid "Creator name"
 msgstr "Nom du créateur"
 
-#: governanceplatform/models.py:71 incidents/models.py:81
+#: governanceplatform/models.py:73 incidents/models.py:81
 #: incidents/models.py:114 incidents/models.py:158 incidents/models.py:212
 #: incidents/models.py:256 incidents/models.py:302 incidents/models.py:1134
 #: securityobjectives/models.py:51 securityobjectives/models.py:98
@@ -755,162 +809,162 @@ msgstr "Nom du créateur"
 msgid "Creator"
 msgstr "Créateur"
 
-#: governanceplatform/models.py:92 governanceplatform/models.py:99
+#: governanceplatform/models.py:94 governanceplatform/models.py:101
 #: incidents/admin.py:704 reporting/models.py:30 reporting/models.py:280
 #: reporting/models.py:554
 msgid "Sector"
 msgstr "Secteur"
 
-#: governanceplatform/models.py:107 reporting/models.py:167
+#: governanceplatform/models.py:109 reporting/models.py:167
 msgid "Service"
 msgstr "Service"
 
-#: governanceplatform/models.py:108
+#: governanceplatform/models.py:110
 msgid "Services"
 msgstr "Services"
 
-#: governanceplatform/models.py:115 governanceplatform/models.py:158
-#: governanceplatform/models.py:322
+#: governanceplatform/models.py:117 governanceplatform/models.py:160
+#: governanceplatform/models.py:324
 msgid "Type"
 msgstr "Type"
 
-#: governanceplatform/models.py:140
+#: governanceplatform/models.py:142
 msgid "Functionality"
 msgstr "Fonctionnalité"
 
-#: governanceplatform/models.py:141 governanceplatform/models.py:161
-#: governanceplatform/models.py:249 governanceplatform/models.py:284
+#: governanceplatform/models.py:143 governanceplatform/models.py:163
+#: governanceplatform/models.py:251 governanceplatform/models.py:286
 msgid "Functionalities"
 msgstr "Fonctionnalités"
 
-#: governanceplatform/models.py:145
+#: governanceplatform/models.py:147
 msgid "Module"
 msgstr "Module"
 
-#: governanceplatform/models.py:152 governanceplatform/models.py:153
+#: governanceplatform/models.py:154 governanceplatform/models.py:155
 msgid "API access"
 msgstr "Accès à l'API"
 
-#: governanceplatform/models.py:179 governanceplatform/models.py:238
-#: governanceplatform/models.py:273
+#: governanceplatform/models.py:181 governanceplatform/models.py:240
+#: governanceplatform/models.py:275
 msgid "Country"
 msgstr "Pays"
 
-#: governanceplatform/models.py:185 governanceplatform/models.py:240
-#: governanceplatform/models.py:275
+#: governanceplatform/models.py:187 governanceplatform/models.py:242
+#: governanceplatform/models.py:277
 msgid "Address"
 msgstr "Adresse"
 
-#: governanceplatform/models.py:206
+#: governanceplatform/models.py:208
 msgid "Types"
 msgstr "Types"
 
-#: governanceplatform/models.py:215
+#: governanceplatform/models.py:217
 msgid "sectors"
 msgstr "secteurs"
 
-#: governanceplatform/models.py:223 governanceplatform/models.py:539
+#: governanceplatform/models.py:225 governanceplatform/models.py:545
 #: incidents/forms.py:1314 incidents/models.py:535
 msgid "Operator"
 msgstr "Opérateur"
 
-#: governanceplatform/models.py:231 governanceplatform/models.py:266
+#: governanceplatform/models.py:233 governanceplatform/models.py:268
 msgid "Full name"
 msgstr "Nom complet"
 
-#: governanceplatform/models.py:232 governanceplatform/models.py:267
+#: governanceplatform/models.py:234 governanceplatform/models.py:269
 #: incidents/models.py:278 reporting/filters.py:22
 #: securityobjectives/models.py:137 securityobjectives/models.py:253
 #: securityobjectives/models.py:417
 msgid "Description"
 msgstr "Description"
 
-#: governanceplatform/models.py:242 governanceplatform/models.py:277
+#: governanceplatform/models.py:244 governanceplatform/models.py:279
 msgid "E-mail address for incident notification"
 msgstr "Adresse électronique pour la notification d’incidents"
 
-#: governanceplatform/models.py:258 governanceplatform/models.py:449
-#: governanceplatform/models.py:585 incidents/admin.py:746
+#: governanceplatform/models.py:260 governanceplatform/models.py:451
+#: governanceplatform/models.py:591 incidents/admin.py:746
 #: incidents/models.py:342 incidents/models.py:543 reporting/models.py:397
 #: securityobjectives/models.py:281
 msgid "Regulator"
 msgstr "Régulateur"
 
-#: governanceplatform/models.py:291
+#: governanceplatform/models.py:293
 msgid "Default (e-mail when no active connector)"
 msgstr "Par défaut (e-mail en l'absence de connecteur actif)"
 
-#: governanceplatform/models.py:292
+#: governanceplatform/models.py:294
 msgid "E-mail and connectors"
 msgstr "Courriel et connecteurs"
 
-#: governanceplatform/models.py:293
+#: governanceplatform/models.py:295
 msgid "Connectors only (never e-mail)"
 msgstr "Uniquement via connecteur (jamais par e-mail)"
 
-#: governanceplatform/models.py:299
+#: governanceplatform/models.py:301
 msgid "Notification mode"
 msgstr "Mode de notification"
 
-#: governanceplatform/models.py:312 governanceplatform/models.py:418
+#: governanceplatform/models.py:314 governanceplatform/models.py:420
 msgid "Observers"
 msgstr "Observateurs"
 
-#: governanceplatform/models.py:324 incidents/models.py:331
+#: governanceplatform/models.py:326 incidents/models.py:331
 #: securityobjectives/models.py:263
 msgid "Active"
 msgstr "Actif"
 
-#: governanceplatform/models.py:325 reporting/models.py:304
+#: governanceplatform/models.py:327 reporting/models.py:304
 #: reporting/models.py:409
 msgid "Configuration"
 msgstr "Configuration"
 
-#: governanceplatform/models.py:371
+#: governanceplatform/models.py:373
 msgid "Unknown connector type"
 msgstr "Type de connecteur inconnu"
 
-#: governanceplatform/models.py:381
+#: governanceplatform/models.py:383
 msgid "Observer connector"
 msgstr "Connecteur d'observateur"
 
-#: governanceplatform/models.py:382
+#: governanceplatform/models.py:384
 msgid "Observer connectors"
 msgstr "Connecteurs d'observateur"
 
-#: governanceplatform/models.py:395
+#: governanceplatform/models.py:397
 msgid "An account with this email address already exists."
 msgstr "Un utilisateur est déjà enregistré avec cette adresse électronique."
 
-#: governanceplatform/models.py:422 governanceplatform/models.py:605
+#: governanceplatform/models.py:424 governanceplatform/models.py:611
 #: incidents/templatetags/custom_filters.py:85
 #: securityobjectives/templatetags/SO_custom_filters.py:139
 msgid "Administrator"
 msgstr "Administrateur"
 
-#: governanceplatform/models.py:424
+#: governanceplatform/models.py:426
 msgid "Determines if the user can log in via the administration interface."
 msgstr ""
 "Détermine si l'utilisateur peut se connecter à l'interface d'administration."
 
-#: governanceplatform/models.py:428
+#: governanceplatform/models.py:430
 msgid "Email verified"
 msgstr "Email vérifié"
 
-#: governanceplatform/models.py:430
+#: governanceplatform/models.py:432
 msgid "Indicates whether the user has verified their email address."
 msgstr "Indique si l'utilisateur a confirmé son adresse e-mail."
 
-#: governanceplatform/models.py:442
+#: governanceplatform/models.py:444
 msgid "Companies"
 msgstr "Entreprises"
 
-#: governanceplatform/models.py:520 incidents/admin.py:75
+#: governanceplatform/models.py:526 incidents/admin.py:75
 msgid "Users"
 msgstr "Utilisateurs"
 
-#: governanceplatform/models.py:521 governanceplatform/models.py:544
-#: governanceplatform/models.py:580 governanceplatform/models.py:616
+#: governanceplatform/models.py:527 governanceplatform/models.py:550
+#: governanceplatform/models.py:586 governanceplatform/models.py:622
 #: incidents/models.py:1016 incidents/models.py:1312
 #: incidents/templatetags/custom_filters.py:84 reporting/models.py:372
 #: securityobjectives/models.py:687 securityobjectives/models.py:723
@@ -918,64 +972,64 @@ msgstr "Utilisateurs"
 msgid "User"
 msgstr "Utilisateur"
 
-#: governanceplatform/models.py:546 governanceplatform/models.py:587
-#: governanceplatform/models.py:623
+#: governanceplatform/models.py:552 governanceplatform/models.py:593
+#: governanceplatform/models.py:629
 msgid "Is administrator"
 msgstr "Est administrateur"
 
-#: governanceplatform/models.py:554
+#: governanceplatform/models.py:560
 msgid "Company User"
 msgstr "Utilisateur de l’entreprise"
 
-#: governanceplatform/models.py:555
+#: governanceplatform/models.py:561
 msgid "Company Users"
 msgstr "Utilisateurs de l’entreprise"
 
-#: governanceplatform/models.py:569
+#: governanceplatform/models.py:575
 msgid "Incident users can only become administrator after being approved."
 msgstr ""
 "Les utilisateurs incidents ne peuvent devenir administrateurs qu'après avoir "
 "été approuvés."
 
-#: governanceplatform/models.py:572
+#: governanceplatform/models.py:578
 msgid "The first user of an operator must be an administrator."
 msgstr "Le premier utilisateur d'un opérateur doit être un administrateur."
 
-#: governanceplatform/models.py:588 governanceplatform/models.py:624
+#: governanceplatform/models.py:594 governanceplatform/models.py:630
 msgid "Can export incidents"
 msgstr "Peut exporter les incidents"
 
-#: governanceplatform/models.py:589
+#: governanceplatform/models.py:595
 msgid "Can export security objectives"
 msgstr "Peut exporter les objectifs de sécurité"
 
-#: governanceplatform/models.py:596
+#: governanceplatform/models.py:602
 msgid "Regulator user"
 msgstr "Utilisateur du régulateur"
 
-#: governanceplatform/models.py:597
+#: governanceplatform/models.py:603
 msgid "Regulator users"
 msgstr "Utilisateurs du régulateur"
 
-#: governanceplatform/models.py:608 governanceplatform/models.py:733
+#: governanceplatform/models.py:614 governanceplatform/models.py:739
 #, python-format
 msgid "%(count)d sector"
 msgid_plural "%(count)d sectors"
 msgstr[0] "%(count)d secteur"
 msgstr[1] "%(count)d secteurs"
 
-#: governanceplatform/models.py:642 governanceplatform/models.py:670
+#: governanceplatform/models.py:648 governanceplatform/models.py:676
 #: incidents/models.py:51 incidents/models.py:103 incidents/models.py:145
 #: incidents/models.py:277 securityobjectives/models.py:29
 #: securityobjectives/models.py:80 securityobjectives/models.py:252
 msgid "Label"
 msgstr "Intitulé"
 
-#: governanceplatform/models.py:661 incidents/admin.py:700
+#: governanceplatform/models.py:667 incidents/admin.py:700
 msgid "Regulations"
 msgstr "Régulations"
 
-#: governanceplatform/models.py:662 incidents/forms.py:1332
+#: governanceplatform/models.py:668 incidents/forms.py:1332
 #: incidents/globals.py:173 incidents/globals.py:188 incidents/models.py:503
 #: incidents/models.py:1319 incidents/tasks.py:265 reporting/admin.py:116
 #: reporting/forms.py:143 securityobjectives/forms.py:252
@@ -984,39 +1038,39 @@ msgstr "Régulations"
 msgid "Regulation"
 msgstr "Régulation"
 
-#: governanceplatform/models.py:675
+#: governanceplatform/models.py:681
 msgid "Code"
 msgstr "Référence"
 
-#: governanceplatform/models.py:687
+#: governanceplatform/models.py:693
 msgid "Entity category"
 msgstr "Catégorie de l'entité"
 
-#: governanceplatform/models.py:695 incidents/admin.py:613
+#: governanceplatform/models.py:701 incidents/admin.py:613
 #: incidents/models.py:65 incidents/models.py:337
 msgid "Legal basis"
 msgstr "Base légale"
 
-#: governanceplatform/models.py:705
+#: governanceplatform/models.py:711
 msgid "Incident rules"
 msgstr "Règles relatives aux incidents"
 
-#: governanceplatform/models.py:735
+#: governanceplatform/models.py:741
 msgid "All sectors"
 msgstr "Tous les secteurs"
 
-#: governanceplatform/models.py:738
+#: governanceplatform/models.py:744
 #, python-format
 msgid "%(count)d rule"
 msgid_plural "%(count)d rules"
 msgstr[0] "Règle « %(count)d »"
 msgstr[1] "Règles« %(count)d »"
 
-#: governanceplatform/models.py:738 incidents/filters.py:31
+#: governanceplatform/models.py:744 incidents/filters.py:31
 msgid "All incidents"
 msgstr "Tous les incidents"
 
-#: governanceplatform/models.py:745 incidents/models.py:905
+#: governanceplatform/models.py:751 incidents/models.py:905
 #: incidents/models.py:1019 incidents/models.py:1075 incidents/models.py:1096
 #: incidents/models.py:1298 incidents/models.py:1334 reporting/models.py:375
 #: reporting/models.py:590 securityobjectives/models.py:690
@@ -1024,40 +1078,40 @@ msgstr "Tous les incidents"
 msgid "Timestamp"
 msgstr "Horodatage"
 
-#: governanceplatform/models.py:746 incidents/admin.py:109
+#: governanceplatform/models.py:752 incidents/admin.py:109
 #: incidents/admin.py:191
 msgid "Activity"
 msgstr "Activité"
 
-#: governanceplatform/models.py:747
+#: governanceplatform/models.py:753
 msgid "Object id"
 msgstr "Identification de l’objet"
 
-#: governanceplatform/models.py:748
+#: governanceplatform/models.py:754
 msgid "Object representation"
 msgstr "Représentation de l’objet"
 
-#: governanceplatform/models.py:752 governanceplatform/models.py:753
+#: governanceplatform/models.py:758 governanceplatform/models.py:759
 msgid "Script execution logs"
 msgstr "Journal d’exécution de scripts"
 
-#: governanceplatform/models.py:778
+#: governanceplatform/models.py:784
 msgid "User session"
 msgstr "Session utilisateur"
 
-#: governanceplatform/models.py:779
+#: governanceplatform/models.py:785
 msgid "User sessions"
 msgstr "Sessions utilisateur"
 
-#: governanceplatform/models.py:798
+#: governanceplatform/models.py:804
 msgid "The expiry must be in the future."
 msgstr "La date d'expiration doit se situer dans le futur."
 
-#: governanceplatform/models.py:840
+#: governanceplatform/models.py:846
 msgid "User preference"
 msgstr "Préférences utilisateur"
 
-#: governanceplatform/models.py:841
+#: governanceplatform/models.py:847
 msgid "User preferences"
 msgstr "Préférences utilisateur"
 
@@ -1091,102 +1145,102 @@ msgstr "Hôte invalide"
 msgid "Internal addresses are not allowed"
 msgstr "Adresses internes ne sont pas autorisées"
 
-#: governanceplatform/views.py:71
+#: governanceplatform/views.py:73
 msgid "The account has successfully been saved."
 msgstr "Le compte a été sauvegardé avec succès."
 
-#: governanceplatform/views.py:100 governanceplatform/views.py:113
-#: governanceplatform/views.py:115
+#: governanceplatform/views.py:102 governanceplatform/views.py:115
+#: governanceplatform/views.py:117
 msgid "Home"
 msgstr "Accueil"
 
-#: governanceplatform/views.py:101
+#: governanceplatform/views.py:103
 msgid "Terms of service"
 msgstr "Conditions générales d'utilisation"
 
-#: governanceplatform/views.py:102
+#: governanceplatform/views.py:104
 msgid "Cookies policy"
 msgstr "Politique de cookies"
 
-#: governanceplatform/views.py:103
+#: governanceplatform/views.py:105
 msgid "Accessibility statement"
 msgstr "Déclaration d'accessibilité"
 
-#: governanceplatform/views.py:105 governanceplatform/views.py:117
+#: governanceplatform/views.py:107 governanceplatform/views.py:119
 msgid "Account"
 msgstr "Compte"
 
-#: governanceplatform/views.py:107
+#: governanceplatform/views.py:109
 msgid "Create account"
 msgstr "Créer un compte"
 
-#: governanceplatform/views.py:113 incidents/views.py:993
+#: governanceplatform/views.py:115 incidents/views.py:993
 #: reporting/globals.py:15
 msgid "Contact"
 msgstr "Contact"
 
-#: governanceplatform/views.py:118
+#: governanceplatform/views.py:120
 msgid "Account management"
 msgstr "Gestion du compte"
 
-#: governanceplatform/views.py:119
+#: governanceplatform/views.py:121
 msgid "Account security"
 msgstr "Sécurité du compte"
 
-#: governanceplatform/views.py:120
+#: governanceplatform/views.py:122
 msgid "Change password"
 msgstr "Changement de mot de passe"
 
-#: governanceplatform/views.py:121
+#: governanceplatform/views.py:123
 msgid "Log out"
 msgstr "Déconnexion"
 
-#: governanceplatform/views.py:128
+#: governanceplatform/views.py:130
 msgid "Overview"
 msgstr "Aperçu"
 
-#: governanceplatform/views.py:129
+#: governanceplatform/views.py:131
 msgid "Report an incident"
 msgstr "Signaler un incident"
 
-#: governanceplatform/views.py:134
+#: governanceplatform/views.py:136
 msgid "My reported incidents"
 msgstr "Mes incidents signalés"
 
-#: governanceplatform/views.py:142 governanceplatform/views.py:149
+#: governanceplatform/views.py:144 governanceplatform/views.py:151
 msgid "Dashboard"
 msgstr "Tableau de bord"
 
-#: governanceplatform/views.py:145 securityobjectives/apps.py:7
+#: governanceplatform/views.py:147 securityobjectives/apps.py:7
 #: securityobjectives/models.py:291
 msgid "Security objectives"
 msgstr "Objectifs de sécurité"
 
-#: governanceplatform/views.py:187
+#: governanceplatform/views.py:189
 msgid ""
 "Account created. A password reset email has been sent. Please check your "
 "inbox to set your password."
 msgstr ""
 "Compte créé. Un e-mail de réinitialisation du mot de passe vous a été envoyé."
 
-#: governanceplatform/views.py:272
+#: governanceplatform/views.py:278
 #, python-format
 msgid "%(name)s Contact page"
 msgstr "%(name)s Page de contact"
 
-#: governanceplatform/views.py:281
+#: governanceplatform/views.py:287
 msgid "Your message has been sent."
 msgstr "Votre message a été envoyé."
 
-#: governanceplatform/views.py:285
+#: governanceplatform/views.py:291
 msgid "Invalid captcha"
 msgstr "Captcha invalide"
 
-#: governanceplatform/views.py:365
+#: governanceplatform/views.py:371
 msgid "Invalid request."
 msgstr "Demande non valide."
 
-#: governanceplatform/views.py:368
+#: governanceplatform/views.py:374
 msgid "Invalid preference."
 msgstr "Préférence non valide."
 
@@ -1235,7 +1289,7 @@ msgstr ""
 "s'affichent."
 
 #: incidents/admin.py:648 incidents/admin.py:844 incidents/admin.py:957
-#: securityobjectives/admin.py:734
+#: securityobjectives/admin.py:735
 msgid "General"
 msgstr "Général"
 
@@ -1252,12 +1306,12 @@ msgid "Email type"
 msgstr "Type de courriel"
 
 #: incidents/admin.py:806 incidents/models.py:242
-#: securityobjectives/admin.py:1323 securityobjectives/models.py:216
+#: securityobjectives/admin.py:1325 securityobjectives/models.py:216
 msgid "Content"
 msgstr "Contenu"
 
 #: incidents/admin.py:851 incidents/admin.py:984
-#: securityobjectives/admin.py:741
+#: securityobjectives/admin.py:742
 msgid "Notification Email"
 msgstr "Courriel de notification"
 
@@ -2142,7 +2196,7 @@ msgid "Project name"
 msgstr "Nom du projet"
 
 #: reporting/forms.py:149 reporting/models.py:403 reporting/models.py:494
-#: securityobjectives/admin.py:1078 securityobjectives/admin.py:1228
+#: securityobjectives/admin.py:1080 securityobjectives/admin.py:1230
 #: securityobjectives/models.py:85 securityobjectives/models.py:377
 #: securityobjectives/models.py:490
 msgid "Standard"
@@ -2564,7 +2618,7 @@ msgid "This regulator already has this standard configured."
 msgstr "Ce standard est déjà configuré pour ce régulateur."
 
 #: reporting/models.py:426 reporting/models.py:431
-#: securityobjectives/admin.py:955 securityobjectives/models.py:38
+#: securityobjectives/admin.py:957 securityobjectives/models.py:38
 msgid "Color"
 msgstr "Couleur"
 
@@ -2782,44 +2836,44 @@ msgstr "La valeur de l'année n'est pas valide"
 msgid "Invalid year. Please provide a valid year."
 msgstr "Année non valide. Veuillez indiquer une année valide."
 
-#: securityobjectives/admin.py:356
+#: securityobjectives/admin.py:357
 msgid "domain"
 msgstr "domaine"
 
-#: securityobjectives/admin.py:357
+#: securityobjectives/admin.py:358
 msgid "Security objective objective"
 msgstr "Objectif de sécurité - objectif"
 
-#: securityobjectives/admin.py:358
+#: securityobjectives/admin.py:359
 msgid "Security objective description"
 msgstr "Description de l'objectif de sécurité"
 
-#: securityobjectives/admin.py:359
+#: securityobjectives/admin.py:360
 msgid "Security objective position"
 msgstr "Position de l'objectif de sécurité"
 
-#: securityobjectives/admin.py:360
+#: securityobjectives/admin.py:361
 msgid "Security objective priority"
 msgstr "Priorité de l'objectif de sécurité"
 
-#: securityobjectives/admin.py:361
+#: securityobjectives/admin.py:362
 msgid "maturity_level"
 msgstr "niveau_maturité"
 
-#: securityobjectives/admin.py:362
+#: securityobjectives/admin.py:363
 msgid "Security measure description"
 msgstr "Description de la mesure de sécurité"
 
-#: securityobjectives/admin.py:363
+#: securityobjectives/admin.py:364
 msgid "Security measure evidence"
 msgstr "Preuves relatives à la mesure de sécurité"
 
-#: securityobjectives/admin.py:399
+#: securityobjectives/admin.py:400
 #, python-format
 msgid "Regulation '%(label)s' does not exist. Check your data."
 msgstr "La régulation '%(label)s' n'existe pas. Veuillez vérifier vos données."
 
-#: securityobjectives/admin.py:414
+#: securityobjectives/admin.py:415
 #, python-format
 msgid ""
 "The standard '%(label)s' is not find for regulation '%(regulation)s' and "
@@ -2828,33 +2882,33 @@ msgstr ""
 "Le standard '%(label)s' n'existe pas pour la régulation '%(regulation)s' et "
 "pour ce régulateur."
 
-#: securityobjectives/admin.py:422
+#: securityobjectives/admin.py:423
 #, python-format
 msgid "Several '%(label)s' have been found. Check your data."
 msgstr "Plusieurs '%(label)s' ont été détectés. Veuillez vérifiez vos données."
 
-#: securityobjectives/admin.py:752
+#: securityobjectives/admin.py:753
 msgid "Columns display settings"
 msgstr "Paramètres d'affichage de colonnes"
 
-#: securityobjectives/admin.py:755
+#: securityobjectives/admin.py:756
 msgid "Leave a label empty to use the default translation."
 msgstr "Laissez un libellé vide pour utiliser la traduction par défaut."
 
-#: securityobjectives/admin.py:770
+#: securityobjectives/admin.py:771
 msgid "Score display settings"
 msgstr "Paramètres d'affichage du score"
 
-#: securityobjectives/admin.py:790
+#: securityobjectives/admin.py:791
 msgid "Export selected standards"
 msgstr "Exporter les standards sélectionnés"
 
-#: securityobjectives/admin.py:842 securityobjectives/admin.py:845
+#: securityobjectives/admin.py:843 securityobjectives/admin.py:846
 #, python-brace-format
 msgid "Default: {label}"
 msgstr "Valeur par défaut: {label}"
 
-#: securityobjectives/admin.py:856
+#: securityobjectives/admin.py:857
 msgid ""
 "This standard is in use: declarations already reference it. Its name and the "
 "configuration of the declaration table columns stay editable; the "
@@ -2866,7 +2920,7 @@ msgstr ""
 "modifiables; en revanche, la réglementation, les e-mails de notification et "
 "la liste des objectifs de sécurité ne le sont pas."
 
-#: securityobjectives/admin.py:1175
+#: securityobjectives/admin.py:1177
 msgid "Standard of security objective and maturity level must be the same"
 msgstr ""
 "Le standard des objectifs de sécurité et des niveaux de maturité doit être "
@@ -3188,14 +3242,10 @@ msgid "The security objectives declaration has been submitted."
 msgstr "La déclaration des objectifs de sécurité a été soumise."
 
 #: securityobjectives/views.py:676
-#| msgid "The security objectives declaration has been deleted."
 msgid "Only the latest version of a declaration can be deleted."
 msgstr ""
 
 #: securityobjectives/views.py:685
-#| msgid ""
-#| "A newer version of this declaration was submitted. Review that version "
-#| "instead."
 msgid ""
 "The latest version of the declaration has been deleted. The previous version "
 "is current again."
@@ -3218,7 +3268,6 @@ msgid ""
 msgstr ""
 
 #: securityobjectives/views.py:726
-#| msgid "The security objectives declaration has been duplicated."
 msgid "The review of this declaration can no longer be changed."
 msgstr ""
 
