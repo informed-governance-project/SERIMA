@@ -505,6 +505,11 @@ def test_inlines_leave_out_deactivated_accounts(otp_client, populate_db, viewer_
         # A platform administrator only sees the administrators of an observer.
         link.is_observer_administrator = True
         link.save()
+    if viewer_role == "RegulatorUser":
+        # A regulator user only sees the operators in one of their sectors.
+        sector = Sector.objects.first()
+        RegulatorUser.objects.get(user=viewer).sectors.add(sector)
+        link.company.sectors.add(sector)
     parent_pk = getattr(link, f"{parent}_id")
     url = reverse(f"admin:governanceplatform_{parent}_change", args=[parent_pk])
     client = otp_client(viewer)
@@ -621,5 +626,5 @@ def test_sidebar_categories_fold_with_a_button_and_keep_the_current_one_open(otp
     assert 'aria-controls="admin-nav-governanceplatform"' in body
     assert 'id="admin-nav-governanceplatform"' in body
     current = body[re.search(r'class="app-governanceplatform module\s+current-app\s*"', body).start() :]
-    assert current.index('x-data="{ open: true }"') < current.index("admin-nav-group-toggle")
-    assert "$persist(true).as('admin-nav-admin')" in body
+    assert current.index("open: $el.classList.contains('current-app')") < current.index("admin-nav-group-toggle")
+    assert "localStorage.setItem('admin-nav-admin', value)" in body
