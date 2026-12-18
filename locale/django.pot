@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 08:56+0100\n"
+"POT-Creation-Date: 2026-12-18 10:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,38 +18,48 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: governanceplatform/admin.py:97 governanceplatform/context_processors.py:32
+#: governanceplatform/admin.py:101 governanceplatform/context_processors.py:32
 #: governanceplatform/views.py:117
 msgid "Settings"
 msgstr ""
 
-#: governanceplatform/admin.py:270 governanceplatform/admin.py:271
+#: governanceplatform/admin.py:274 governanceplatform/admin.py:275
 msgid "Django Settings"
 msgstr ""
 
-#: governanceplatform/admin.py:348
+#: governanceplatform/admin.py:352
 msgid "Contact for company"
 msgstr ""
 
-#: governanceplatform/admin.py:349
+#: governanceplatform/admin.py:353
 msgid "Contacts for company"
 msgstr ""
 
-#: governanceplatform/admin.py:499 governanceplatform/admin.py:979
-#: governanceplatform/admin.py:992 incidents/globals.py:192
+#: governanceplatform/admin.py:357
+msgid "Remove this account from the operator"
+msgstr ""
+
+#: governanceplatform/admin.py:359
+msgid ""
+"This account will be removed from the operator when you save. It is not "
+"deleted; it is deactivated if it belongs to no other operator."
+msgstr ""
+
+#: governanceplatform/admin.py:510 governanceplatform/admin.py:983
+#: governanceplatform/admin.py:996 incidents/globals.py:192
 msgid "Contact information"
 msgstr ""
 
-#: governanceplatform/admin.py:510
+#: governanceplatform/admin.py:521
 msgid "Configuration information"
 msgstr ""
 
-#: governanceplatform/admin.py:519 governanceplatform/models.py:212
+#: governanceplatform/admin.py:530 governanceplatform/models.py:212
 #: governanceplatform/models.py:692
 msgid "Entity categories"
 msgstr ""
 
-#: governanceplatform/admin.py:528 governanceplatform/models.py:95
+#: governanceplatform/admin.py:539 governanceplatform/models.py:95
 #: governanceplatform/models.py:704 incidents/admin.py:595
 #: incidents/admin.py:664 incidents/admin.py:978 incidents/filters.py:21
 #: incidents/forms.py:867 incidents/globals.py:176 incidents/models.py:69
@@ -61,13 +71,19 @@ msgstr ""
 msgid "Sectors"
 msgstr ""
 
-#: governanceplatform/admin.py:586
+#: governanceplatform/admin.py:597
 msgid ""
 "Only your sectors are listed. The operator keeps its other sectors. If it "
 "has none of your sectors, you no longer see it after saving."
 msgstr ""
 
-#: governanceplatform/admin.py:594
+#: governanceplatform/admin.py:605
+msgid ""
+"This operator cannot be deleted: it still has accounts or data on the "
+"platform. Delete its unused accounts first; an operator with data is kept."
+msgstr ""
+
+#: governanceplatform/admin.py:610
 #, python-format
 msgid ""
 "%(operator)s will no longer be in any of your sectors. Once saved, the "
@@ -75,84 +91,104 @@ msgid ""
 "can give it one of your sectors back."
 msgstr ""
 
-#: governanceplatform/admin.py:603
+#: governanceplatform/admin.py:619
 #, python-format
 msgid ""
 "%(operator)s is no longer in any of your sectors: it no longer appears in "
 "your lists."
 msgstr ""
 
-#: governanceplatform/admin.py:635
+#: governanceplatform/admin.py:637
 msgid "Suggestion to Link a User Account with Your Company"
 msgstr ""
 
-#: governanceplatform/admin.py:809
+#: governanceplatform/admin.py:720
+msgid "Remove this account from the regulator"
+msgstr ""
+
+#: governanceplatform/admin.py:721
+msgid ""
+"This account will be removed from the regulator when you save. It is not "
+"deleted, but deactivated."
+msgstr ""
+
+#: governanceplatform/admin.py:813
 msgid "Reset 2FA"
 msgstr ""
 
-#: governanceplatform/admin.py:819 governanceplatform/models.py:261
+#: governanceplatform/admin.py:823 governanceplatform/models.py:261
 #: governanceplatform/models.py:415 governanceplatform/models.py:655
 #: governanceplatform/models.py:658 incidents/models.py:596
 #: incidents/views.py:995
 msgid "Regulators"
 msgstr ""
 
-#: governanceplatform/admin.py:838 governanceplatform/models.py:313
+#: governanceplatform/admin.py:842 governanceplatform/models.py:313
 #: governanceplatform/models.py:322 governanceplatform/models.py:458
 #: governanceplatform/models.py:627 governanceplatform/models.py:708
 msgid "Observer"
 msgstr ""
 
-#: governanceplatform/admin.py:857 governanceplatform/models.py:226
+#: governanceplatform/admin.py:861 governanceplatform/models.py:226
 #: governanceplatform/models.py:410
 msgid "Operators"
 msgstr ""
 
-#: governanceplatform/admin.py:879 governanceplatform/admin.py:1764
-#: governanceplatform/admin.py:1791 governanceplatform/models.py:125
+#: governanceplatform/admin.py:883 governanceplatform/admin.py:1811
+#: governanceplatform/admin.py:1838 governanceplatform/models.py:125
 #: governanceplatform/models.py:148 governanceplatform/models.py:465
 msgid "Roles"
 msgstr ""
 
-#: governanceplatform/admin.py:1014
+#: governanceplatform/admin.py:1018
 msgid "Create this user as an administrator"
 msgstr ""
 
-#: governanceplatform/admin.py:1119
+#: governanceplatform/admin.py:1123
 #, python-format
 msgid "%(user)s is now linked to your company."
 msgstr ""
 
-#: governanceplatform/admin.py:1131
+#: governanceplatform/admin.py:1135
 #, python-format
 msgid "The suggestion to link %(user)s has been rejected."
 msgstr ""
 
-#: governanceplatform/admin.py:1143
+#: governanceplatform/admin.py:1147
 #, python-format
 msgid "%(user)s is now an administrator of your company."
 msgstr ""
 
-#: governanceplatform/admin.py:1146
+#: governanceplatform/admin.py:1150
 #, python-format
 msgid "%(user)s is no longer an administrator of your company."
 msgstr ""
 
-#: governanceplatform/admin.py:1166
+#: governanceplatform/admin.py:1170
 #, python-format
 msgid "The 2FA token of %(user)s has been reset."
 msgstr ""
 
-#: governanceplatform/admin.py:1217
+#: governanceplatform/admin.py:1222
+msgid ""
+"This account cannot be deleted: it has been used or holds data on the "
+"platform. Turn off Active instead, which keeps its data."
+msgstr ""
+
+#: governanceplatform/admin.py:1227
 #, python-format
 msgid "Removing %(user)s will unlink the account from your company."
 msgstr ""
 
-#: governanceplatform/admin.py:1243
+#: governanceplatform/admin.py:1228
+msgid "Remove from operator"
+msgstr ""
+
+#: governanceplatform/admin.py:1254
 msgid "Unset Administrator"
 msgstr ""
 
-#: governanceplatform/admin.py:1245
+#: governanceplatform/admin.py:1256
 #, python-format
 msgid ""
 "Removing %(user)s’s administrator privileges will restrict their account "
@@ -160,90 +196,90 @@ msgid ""
 "current session."
 msgstr ""
 
-#: governanceplatform/admin.py:1249
+#: governanceplatform/admin.py:1260
 msgid "Set Administrator"
 msgstr ""
 
-#: governanceplatform/admin.py:1251
+#: governanceplatform/admin.py:1262
 #, python-format
 msgid ""
 "Adding %(user)s an Administrator will let the account manage your operator, "
 "its users and settings. The user will be logged out of the current session."
 msgstr ""
 
-#: governanceplatform/admin.py:1262
+#: governanceplatform/admin.py:1273
 msgid "Reset 2FA token"
 msgstr ""
 
-#: governanceplatform/admin.py:1263
+#: governanceplatform/admin.py:1274
 #, python-format
 msgid ""
 "Resetting the 2FA token of %(user)s will require the account to setup a new "
 "authenticator at the next login."
 msgstr ""
 
-#: governanceplatform/admin.py:1266 governanceplatform/admin.py:1308
+#: governanceplatform/admin.py:1277 governanceplatform/admin.py:1319
 msgid "Account actions"
 msgstr ""
 
-#: governanceplatform/admin.py:1279
+#: governanceplatform/admin.py:1290
 msgid "Approve"
 msgstr ""
 
-#: governanceplatform/admin.py:1281
+#: governanceplatform/admin.py:1292
 #, python-format
 msgid ""
 "Approving %(user)s will associate the account with your company. Their "
 "notified incidents stay with them until they assign them."
 msgstr ""
 
-#: governanceplatform/admin.py:1289
+#: governanceplatform/admin.py:1300
 msgid "Reject"
 msgstr ""
 
-#: governanceplatform/admin.py:1290
+#: governanceplatform/admin.py:1301
 #, python-format
 msgid "Rejecting %(user)s will remove the suggested link with your company."
 msgstr ""
 
-#: governanceplatform/admin.py:1328
+#: governanceplatform/admin.py:1339
 msgid "Cookies acceptation has been reseted"
 msgstr ""
 
-#: governanceplatform/admin.py:1336
+#: governanceplatform/admin.py:1347
 msgid "Terms acceptation has been reset"
 msgstr ""
 
-#: governanceplatform/admin.py:1351
+#: governanceplatform/admin.py:1362
 msgid ""
 "There is a suggestion to link a User Account to your company. Please Approve "
 "or Reject the suggestion."
 msgstr ""
 
-#: governanceplatform/admin.py:1356
+#: governanceplatform/admin.py:1367
 msgid "2FA Activated"
 msgstr ""
 
-#: governanceplatform/admin.py:1360
+#: governanceplatform/admin.py:1371
 msgid "Is Administrator"
 msgstr ""
 
-#: governanceplatform/admin.py:1364 governanceplatform/models.py:554
+#: governanceplatform/admin.py:1375 governanceplatform/models.py:554
 msgid "Approved"
 msgstr ""
 
-#: governanceplatform/admin.py:1446 governanceplatform/models.py:755
+#: governanceplatform/admin.py:1457 governanceplatform/models.py:755
 msgid "Additional information"
 msgstr ""
 
-#: governanceplatform/admin.py:1684
+#: governanceplatform/admin.py:1716
 #, python-format
 msgid ""
 "A password reset link has been sent to %(user)s. The user has to set a new "
 "password and set up 2FA again."
 msgstr ""
 
-#: governanceplatform/admin.py:1688
+#: governanceplatform/admin.py:1720
 #, python-format
 msgid ""
 "The account %(user)s is inactive, so no password reset link has been sent. "
@@ -251,48 +287,71 @@ msgid ""
 "forgotten?” on the login page."
 msgstr ""
 
-#: governanceplatform/admin.py:1720
+#: governanceplatform/admin.py:1752
 #, python-format
 msgid "The email address of your %(site_name)s account has been changed"
 msgstr ""
 
-#: governanceplatform/admin.py:1849 governanceplatform/models.py:726
+#: governanceplatform/admin.py:1781
+#, python-format
+msgid ""
+"%(user)s has been removed from your operator. The account itself is kept."
+msgstr ""
+
+#: governanceplatform/admin.py:1783
+#, python-format
+msgid ""
+"%(user)s has been deactivated, not deleted: an account that has been used is "
+"kept with its history."
+msgstr ""
+
+#: governanceplatform/admin.py:1896 governanceplatform/models.py:726
 msgid "Observer regulation"
 msgstr ""
 
-#: governanceplatform/admin.py:1851 governanceplatform/models.py:727
+#: governanceplatform/admin.py:1898 governanceplatform/models.py:727
 msgid "Observer regulations"
 msgstr ""
 
-#: governanceplatform/admin.py:1869 governanceplatform/models.py:636
+#: governanceplatform/admin.py:1916 governanceplatform/models.py:636
 msgid "Observer user"
 msgstr ""
 
-#: governanceplatform/admin.py:1870 governanceplatform/models.py:637
+#: governanceplatform/admin.py:1917 governanceplatform/models.py:637
 msgid "Observer users"
 msgstr ""
 
-#: governanceplatform/admin.py:2054
+#: governanceplatform/admin.py:1919
+msgid "Remove this account from the observer"
+msgstr ""
+
+#: governanceplatform/admin.py:1920
+msgid ""
+"This account will be removed from the observer when you save. It is not "
+"deleted."
+msgstr ""
+
+#: governanceplatform/admin.py:2103
 msgid "Now complete the connector configuration below."
 msgstr ""
 
-#: governanceplatform/admin.py:2123
+#: governanceplatform/admin.py:2172
 msgid "Test connection"
 msgstr ""
 
-#: governanceplatform/admin.py:2124
+#: governanceplatform/admin.py:2173
 msgid "Before testing the connection, make sure to save the configuration."
 msgstr ""
 
-#: governanceplatform/admin.py:2142
+#: governanceplatform/admin.py:2191
 msgid "Connector not found."
 msgstr ""
 
-#: governanceplatform/admin.py:2148
+#: governanceplatform/admin.py:2197
 msgid "Method not allowed."
 msgstr ""
 
-#: governanceplatform/admin.py:2153
+#: governanceplatform/admin.py:2202
 msgid "Permission denied."
 msgstr ""
 
@@ -658,7 +717,14 @@ msgstr ""
 msgid "These roles cannot access this functionality: %(roles)s"
 msgstr ""
 
-#: governanceplatform/formset.py:25
+#: governanceplatform/formset.py:29
+msgid ""
+"This account will be removed from the operator when you save. It is the "
+"operator's only administrator: saving is refused unless another account is "
+"made administrator in the same save."
+msgstr ""
+
+#: governanceplatform/formset.py:43
 msgid "There must be at least one administrator user."
 msgstr ""
 
@@ -697,7 +763,7 @@ msgstr ""
 msgid "Reporting"
 msgstr ""
 
-#: governanceplatform/helpers.py:176
+#: governanceplatform/helpers.py:222
 #, python-brace-format
 msgid ""
 "<strong>Modification and deletion actions are not allowed.</strong><br>- "
@@ -705,11 +771,11 @@ msgid ""
 "({creator_name})"
 msgstr ""
 
-#: governanceplatform/helpers.py:791
+#: governanceplatform/helpers.py:837
 msgid "Invalid legend state."
 msgstr ""
 
-#: governanceplatform/helpers.py:800
+#: governanceplatform/helpers.py:846
 msgid "Invalid choice of columns."
 msgstr ""
 
