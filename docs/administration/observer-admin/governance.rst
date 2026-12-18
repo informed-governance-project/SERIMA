@@ -155,8 +155,9 @@ Each row has:
   Changing it switches the role of the account and logs it out.
 - **Can export incidents**: whether the account can export the incidents your observer receives, read-only:
   the platform administrator sets it (see :ref:`incident-export`).
-- the bin icon at the right of the row: removes the account from your observer. The row is covered with
-  **This item will be deleted.**, and **Click to cancel** keeps it; the account is removed when you click **Save**.
+- the remove-person icon at the right of the row (tooltip **Remove this account from the observer**): removes the
+  account from your observer. The row is covered with **This account will be removed from the observer when you
+  save. It is not deleted.**, and **Click to cancel** keeps it; the account is removed when you click **Save**.
   It is logged out, and can no longer use the platform;
   an observer administrator left without any observer to administer is also deactivated.
 
@@ -165,7 +166,7 @@ and click **Save**. To add a row, click **Add another Observer user** and choose
 
 .. warning::
 
-   Your own row is in the list too. Turning off **Is administrator** or clicking its bin icon removes your access
+   Your own row is in the list too. Turning off **Is administrator** or clicking its remove-person icon removes your access
    to the console as soon as you save.
 
 .. _observer-admin-users:

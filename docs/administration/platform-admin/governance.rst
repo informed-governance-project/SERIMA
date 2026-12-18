@@ -90,8 +90,9 @@ Every export is recorded in the :doc:`log entries <administration>`.
 These switches control only the spreadsheet export. They do not restrict the read-only API, which is granted per role
 (see :doc:`/technical/api`).
 
-To remove an administrator from the regulator, click the bin icon at the right of its card: the card is covered
-with **This item will be deleted.**, and **Click to cancel** keeps it. Then click **Save**.
+To remove an administrator from the regulator, click the remove-person icon at the right of its card (tooltip
+**Remove this account from the regulator**): the card is covered with **This account will be removed from the
+regulator when you save. It is not deleted, but deactivated.**, and **Click to cancel** keeps it. Then click **Save**.
 The account is not deleted, but deactivated: its owner can no longer log in.
 
 .. warning::
@@ -381,8 +382,9 @@ leaves the **Regulator users** or **Observer users** section of its regulator or
 
 .. note::
 
-   The **Delete** button of a platform or regulator administrator deactivates the account rather than deleting it,
-   and is not offered once the account has log entries.
+   The **Delete** button of a platform or regulator administrator deletes the account for good if it has never been
+   used, such as one created by mistake. Otherwise it deactivates the account rather than deleting it, and the
+   message says so. It is not offered once the account has log entries, which it has once it has logged in.
 
 .. _change-email-address:
 

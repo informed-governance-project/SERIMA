@@ -769,6 +769,34 @@ def test_deleting_an_approved_account_only_unlinks_it(otp_client, operator_admin
 
 
 @pytest.mark.django_db
+def test_operator_admin_delete_button_says_remove_from_operator(otp_client, operator_admin_with_pending_link):
+    """It only unlinks the account: "Delete User" would announce what does not happen."""
+    context = operator_admin_with_pending_link
+
+    response = operator_client(otp_client, context["operator_admin"], context["company"]).get(
+        f"{CHANGELIST_URL}{context['member'].pk}/change/"
+    )
+
+    submit_row = response.content.decode().split('id="submit-row"', 1)[1]
+    assert "Remove from operator" in submit_row
+    assert "Delete User" not in submit_row
+
+
+@pytest.mark.django_db
+def test_unlinking_says_the_account_was_removed_from_the_operator(otp_client, operator_admin_with_pending_link):
+    """Not Django's "deleted successfully": the account is kept."""
+    context = operator_admin_with_pending_link
+
+    response = operator_client(otp_client, context["operator_admin"], context["company"]).post(
+        f"{CHANGELIST_URL}{context['member'].pk}/delete/", {"post": "yes"}, follow=True
+    )
+
+    shown = [str(message) for message in response.context["messages"]]
+    assert any("has been removed from your operator" in message for message in shown)
+    assert not any("deleted successfully" in message for message in shown)
+
+
+@pytest.mark.django_db
 def test_the_delete_link_carries_a_confirmation_message(otp_client, operator_admin_with_pending_link):
     """The dialog replaces Django's confirmation page, so the consequence has to reach the page."""
     context = operator_admin_with_pending_link

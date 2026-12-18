@@ -279,3 +279,113 @@ def test_account_they_create_stays_in_reach_until_added_to_an_operator(reguser_c
 
     assert created in listed(reguser_client, USER_URL)
     assert created in page.context["inline_admin_formsets"][0].formset.forms[0].fields["user"].queryset
+
+
+# --- The operator's administrator ---------------------------------------------------------------
+
+
+def row_of(page, email):
+    """The prefix of the row of an account in the operator's accounts."""
+    formset = page.context["inline_admin_formsets"][0].formset
+    return next(form.prefix for form in formset.forms if form.instance.pk and form.instance.user.email == email)
+
+
+@pytest.mark.django_db
+def test_row_of_the_only_administrator_warns_before_its_removal(reguser_client, scope):
+    content = reguser_client.get(f"{COMPANY_URL}{scope['com1'].pk}/change/").content.decode()
+
+    assert "It is the operator&#x27;s only administrator" in content
+
+
+@pytest.mark.django_db
+def test_row_of_the_only_account_warns_too(reguser_client, scope):
+    """Removing it would leave an operator that has an account without any."""
+    CompanyUser.objects.filter(company=scope["com1"]).exclude(user__email="opadmin@com1.lu").delete()
+
+    content = reguser_client.get(f"{COMPANY_URL}{scope['com1'].pk}/change/").content.decode()
+
+    assert "It is the operator&#x27;s only administrator" in content
+
+
+@pytest.mark.django_db
+def test_row_of_an_operator_user_has_the_plain_message(reguser_client, scope):
+    page = reguser_client.get(f"{COMPANY_URL}{scope['com1'].pk}/change/")
+
+    formset = page.context["inline_admin_formsets"][0].formset
+    form = next(form for form in formset.forms if form.instance.pk and form.instance.user.email == "opuser@com1.lu")
+    assert not hasattr(form, "unlink_message")
+
+
+@pytest.mark.django_db
+def test_removing_the_only_administrator_is_refused_while_accounts_remain(reguser_client, scope):
+    page = reguser_client.get(f"{COMPANY_URL}{scope['com1'].pk}/change/")
+    data = form_data(page, **{f"{row_of(page, 'opadmin@com1.lu')}-DELETE": "on"})
+
+    response = reguser_client.post(f"{COMPANY_URL}{scope['com1'].pk}/change/", data)
+
+    assert response.status_code == 200
+    assert "There must be at least one administrator user." in response.content.decode()
+    assert CompanyUser.objects.filter(company=scope["com1"], user__email="opadmin@com1.lu").exists()
+
+
+@pytest.mark.django_db
+def test_administrator_is_swapped_in_one_save(reguser_client, scope):
+    page = reguser_client.get(f"{COMPANY_URL}{scope['com1'].pk}/change/")
+    changes = {
+        f"{row_of(page, 'opadmin@com1.lu')}-DELETE": "on",
+        f"{row_of(page, 'opuser@com1.lu')}-is_company_administrator": "on",
+    }
+
+    response = reguser_client.post(f"{COMPANY_URL}{scope['com1'].pk}/change/", form_data(page, **changes))
+
+    assert response.status_code == 302
+    assert CompanyUser.objects.get(company=scope["com1"]).user.email == "opuser@com1.lu"
+
+
+@pytest.mark.django_db
+def test_operator_without_accounts_can_be_saved(reguser_client, scope):
+    """An operator whose unused accounts were deleted (#954) stays editable."""
+    CompanyUser.objects.filter(company=scope["com1"]).delete()
+    page = reguser_client.get(f"{COMPANY_URL}{scope['com1'].pk}/change/")
+
+    response = reguser_client.post(f"{COMPANY_URL}{scope['com1'].pk}/change/", form_data(page, name="Renamed"))
+
+    assert response.status_code == 302
+    assert Company.objects.get(pk=scope["com1"].pk).name == "Renamed"
+
+
+@pytest.mark.django_db
+def test_removing_every_account_is_refused(reguser_client, scope):
+    page = reguser_client.get(f"{COMPANY_URL}{scope['com1'].pk}/change/")
+    changes = {f"{row_of(page, email)}-DELETE": "on" for email in ("opadmin@com1.lu", "opuser@com1.lu")}
+
+    response = reguser_client.post(f"{COMPANY_URL}{scope['com1'].pk}/change/", form_data(page, **changes))
+
+    assert response.status_code == 200
+    assert CompanyUser.objects.filter(company=scope["com1"]).count() == 2
+
+
+@pytest.mark.django_db
+def test_removing_the_only_account_is_refused(reguser_client, scope):
+    CompanyUser.objects.filter(company=scope["com1"]).exclude(user__email="opadmin@com1.lu").delete()
+    page = reguser_client.get(f"{COMPANY_URL}{scope['com1'].pk}/change/")
+
+    response = reguser_client.post(
+        f"{COMPANY_URL}{scope['com1'].pk}/change/", form_data(page, **{f"{row_of(page, 'opadmin@com1.lu')}-DELETE": "on"})
+    )
+
+    assert response.status_code == 200
+    assert CompanyUser.objects.filter(company=scope["com1"], user__email="opadmin@com1.lu").exists()
+
+
+@pytest.mark.django_db
+def test_form_count_cannot_hide_the_accounts(reguser_client, scope):
+    """The rule reads the operator's accounts from the database, not from the posted form count."""
+    page = reguser_client.get(f"{COMPANY_URL}{scope['com1'].pk}/change/")
+    data = {key: value for key, value in form_data(page).items() if not key.startswith("companyuser_set-")}
+    data.update({"companyuser_set-TOTAL_FORMS": "0", "companyuser_set-INITIAL_FORMS": "0"})
+
+    response = reguser_client.post(f"{COMPANY_URL}{scope['com1'].pk}/change/", data)
+
+    assert response.status_code == 200
+    assert "There must be at least one administrator user." in response.content.decode()

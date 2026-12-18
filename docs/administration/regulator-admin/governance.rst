@@ -170,8 +170,9 @@ attached to no regulator. Attach it to your regulator as above: the **User** dro
 Remove an account
 """""""""""""""""
 
-Click the bin icon at the right of the card of the account: the card is covered with **This item will be deleted.**,
-and **Click to cancel** keeps it. Then click **Save**. The account is not deleted, but deactivated:
+Click the remove-person icon at the right of the card of the account (tooltip **Remove this account from the
+regulator**): the card is covered with **This account will be removed from the regulator when you save. It is not
+deleted, but deactivated.**, and **Click to cancel** keeps it. Then click **Save**. The account is deactivated:
 its owner can no longer log in.
 
 .. warning::
@@ -218,18 +219,29 @@ You can reset the two-factor authentication of the accounts of your regulator, w
 or the **Reset 2FA** action, as described in :ref:`platform-users`. You cannot reset it for operator accounts,
 nor for your own: use **Account security** in the menu under your name, at the top right of the console.
 
+.. _regulator-delete-account:
+
 Delete an account
 """""""""""""""""
 
 The **Delete** button of an account behaves differently depending on the account:
 
-- for a regulator account, it deactivates the account rather than deleting it;
-- for an operator or incident user account, it deletes the account for good.
+- for a regulator account, it deletes the account for good if it has never been used, such as one created by
+  mistake with **Add User**; otherwise it deactivates the account rather than deleting it, and the message says so;
+- for an operator or incident user account, it deletes the account for good, after a confirmation page,
+  and records the deletion in the administration log.
 
 .. note::
 
-   **Delete** is not offered for an account that has log entries: a regulator account once it has logged in,
-   an operator administrator once they have made a change in the console. Turn off **Active** instead.
+   **Delete** is offered for an operator or incident user account only if it has never been used: nobody has
+   ever logged in with it, its email address was never verified, and it has no two-factor authentication, no API
+   key, no change in the console and no data in any module, such as an incident it notified or a declaration it
+   submitted. It is meant for accounts created by mistake. The form of any other operator or incident user account
+   says why it cannot be deleted: turn off **Active** instead, which keeps its data.
+   Regulator users can delete the unused accounts of the operators in their sectors too.
+
+   For a regulator account, **Delete** is not offered once it has log entries, which it has once it has logged in.
+   Used or not is judged as for operator accounts.
 
 .. _regulator-sectors:
 
@@ -295,7 +307,10 @@ The operator then needs its first operator administrator, which a regulator user
 
 .. note::
 
-   An operator that still has accounts cannot be deleted: the platform keeps it and shows a warning.
+   **Delete** is offered for an operator only if it has no account and no data: no incident, no security
+   objectives declaration and no reporting data. The form of any other operator says why it cannot be deleted.
+   To remove an operator created by mistake, delete its unused accounts first (see :ref:`regulator-delete-account`),
+   then the operator; one with data stays.
 
 Read-only items
 ~~~~~~~~~~~~~~~

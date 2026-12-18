@@ -46,7 +46,8 @@ you add or remove only your own.
 
 .. note::
 
-   You cannot delete an operator.
+   You cannot delete an operator. To remove one created by mistake, delete its unused accounts
+   (see :ref:`regulator-user-delete-account`), then ask a regulator administrator to delete it.
 
 .. _regulator-user-contacts:
 
@@ -67,7 +68,8 @@ Each row has:
   Changing it switches the role of the account and logs it out.
 - **Approved**: whether the account is linked to the operator. The platform sets it when you save,
   and it is read-only once the operator has an administrator (see `Incident user accounts`_).
-- the bin icon at the right of the row: removes the account from the operator (see `Remove an account`_).
+- the remove-person icon at the right of the row (tooltip **Remove this account from the operator**): removes the
+  account from the operator (see `Remove an account`_).
 
 Add an account
 """"""""""""""
@@ -85,9 +87,10 @@ A new account has no password yet. Its owner chooses one with **Password forgott
 
 .. important::
 
-   An operator must always have an administrator: the form is not saved otherwise. While an operator has
-   no administrator yet, its first account must be one, so create a new operator with its administrator only,
-   save it, then add its other accounts.
+   An operator that has accounts must keep an administrator among them: the form is not saved otherwise, even
+   to remove all its accounts. While an operator has no administrator yet, its first account must be one, so
+   create a new operator with its administrator only, save it, then add its other accounts. An operator that has
+   no account at all, such as one whose unused accounts were deleted, can still be saved.
 
 Incident user accounts
 """"""""""""""""""""""
@@ -102,9 +105,13 @@ When the operator has no administrator yet, the account is linked as soon as you
 Remove an account
 """""""""""""""""
 
-Click the bin icon at the right of the row of the account: the row is covered with **This item will be deleted.**,
+Click the remove-person icon at the right of the row of the account: the row is covered with **This account will be
+removed from the operator when you save. It is not deleted; it is deactivated if it belongs to no other operator.**,
 and **Click to cancel** keeps it. Then click **Save**. The account is logged out and loses access
 to the operator. An account left without any operator is deactivated.
+
+The row of the operator's only administrator warns instead that saving will be refused. To replace the
+administrator, tick **Is administrator** on another account and remove the previous one in the same save.
 
 .. _regulator-user-users:
 
@@ -152,9 +159,19 @@ as described in :ref:`change-email-address`.
 You can also change the contact details of your own account, except its email address. The other accounts of your regulator open read-only:
 the regulator administrator manages them (see :ref:`regulator-accounts`).
 
-.. note::
+.. _regulator-user-delete-account:
 
-   You cannot delete an account. Turn off **Active** instead.
+Delete an unused account
+""""""""""""""""""""""""
+
+You can delete an operator or incident user account created by mistake, as long as it has never been used:
+nobody has ever logged in with it, its email address was never verified, and it has no two-factor authentication,
+no API key, no change in the console and no data in any module, such as an incident it notified or a declaration
+it submitted. Open the account and click **Delete**, at the bottom of the form; a confirmation page lists what is
+deleted with it. The deletion is recorded in the administration log.
+
+**Delete** is not offered for any other account, and its form says why: turn off **Active** instead, which keeps
+its data. You cannot delete the accounts of your regulator.
 
 Reset two-factor authentication
 """""""""""""""""""""""""""""""

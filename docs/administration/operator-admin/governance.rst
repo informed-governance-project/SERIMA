@@ -80,7 +80,7 @@ Click a name to open the account. You can change its **First name**, **Last name
 Its **Email address** and the **Additional information** are read-only.
 
 .. figure:: /_static/images/administration/operator-admin/governance-05.png
-   :alt: Change User form of an operator user with the Reset 2FA token, Set Administrator and Delete buttons outlined
+   :alt: Change User form of an operator user with the Reset 2FA token, Set Administrator and Remove from operator buttons outlined
    :target: ../../_static/images/administration/operator-admin/governance-05.png
 
 The **Reset 2FA token** and **Set Administrator** or **Unset Administrator** buttons sit beside the fields they change,
@@ -131,11 +131,11 @@ in **Account actions**.
 Remove an account
 """""""""""""""""
 
-Open the account, click **Delete** and confirm. The account is not deleted: it is removed from your operator
-and logged out. An account left without any operator is deactivated.
+Open the account, click **Remove from operator** and confirm. The account is not deleted: it is removed from your
+operator and logged out. An account left without any operator is deactivated.
 
 .. note::
 
-   **Delete** is not shown for an operator administrator whose account has log entries, which it has as soon as
+   **Remove from operator** is not shown for an operator administrator whose account has log entries, which it has as soon as
    its owner has changed something in the console: click **Unset Administrator** first.
    For a suggested account, click **Reject** instead.
