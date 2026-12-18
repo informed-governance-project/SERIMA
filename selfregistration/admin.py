@@ -245,6 +245,7 @@ class ProcedureGroupContentInline(ProcedureContentsInline):
 
 
 class ProcedurePageContentInline(ProcedureContentsInline):
+    classes = ("collapse",)
     fk_name = "page"
     verbose_name = _("page item")
     verbose_name_plural = _("Page contents")

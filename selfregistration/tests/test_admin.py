@@ -916,7 +916,9 @@ def test_sr_can_remove_an_assigned_page_only_from_a_draft(sr_regulator_admin, ot
     url = reverse("admin:selfregistration_proceduretemplate_change", args=[version.pk]) + "?language=en"
 
     draft = state == ProcedureTemplate.State.DRAFT
-    assert ("pages-0-DELETE" in client.get(url).content.decode()) == draft
+    form = client.get(url).content.decode()
+    assert ("pages-0-DELETE" in form) == draft
+    assert re.search(r"<button[^>]*aria-expanded[^>]*>\s*Page contents", form)
     response = client.post(url, data)
 
     assert response.status_code == (302 if draft else 403)
