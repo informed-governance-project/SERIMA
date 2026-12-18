@@ -44,7 +44,7 @@ from .globals import (
     REFERENCE_TOKEN_LENGTH,
     SESSION_ONLY_LIST_PARAMS,
 )
-from .models import CompanyUser, User, UserPreference
+from .models import Company, CompanyUser, User, UserPreference
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -57,7 +57,7 @@ if TYPE_CHECKING:
     from django.utils.functional import Promise
     from django_filters import FilterSet
 
-    from .models import Company, Sector
+    from .models import Sector
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +116,52 @@ def regulator_user_visible_users(user: User) -> Q:
             )
         )
     )
+
+
+# Rows that belong to an account and go with it: its links to entities, sessions, preferences and past
+# passwords. They are not data the account produced, so they do not make it a used account (#954).
+ACCOUNT_OWN_RELATIONS = {
+    "governanceplatform.CompanyUser",
+    "governanceplatform.RegulatorUser",
+    "governanceplatform.ObserverUser",
+    "governanceplatform.PasswordUserHistory",
+    "governanceplatform.UserSession",
+    "governanceplatform.UserPreference",
+}
+
+# Rows of an operator that are not its data: its accounts, counted apart, their API keys, and its
+# reporting project links, which follow its sectors (reporting/signals.py) (#954).
+OPERATOR_OWN_RELATIONS = {
+    "governanceplatform.CompanyUser",
+    "governanceplatform.APIKey",
+    "reporting.CompanyProject",
+}
+
+
+def unreferenced_filter(model: type[Model], ignored: set[str]) -> Q:
+    """
+    Rows of `model` that no other row points to, except through the relations named in `ignored`.
+    Read from the model's relations, so the data a new module adds is counted without changing this.
+    """
+    condition = Q()
+    for relation in model._meta.related_objects:
+        if relation.many_to_many or relation.related_model._meta.label in ignored:
+            continue
+        condition &= ~Q(Exists(relation.related_model._base_manager.filter(**{relation.field.name: OuterRef("pk")})))
+    return condition
+
+
+def unused_account_filter() -> Q:
+    """
+    The accounts never used, which a regulator may delete for good (#954): never logged in, email never
+    verified, and nothing else points to them: no 2FA device, admin history, API key or record of any module.
+    """
+    return Q(last_login__isnull=True, email_verified=False) & unreferenced_filter(User, ACCOUNT_OWN_RELATIONS)
+
+
+def deletable_operator_filter() -> Q:
+    """The operators a regulator administrator may delete (#954): no account attached and no data in any module."""
+    return ~Q(Exists(CompanyUser.objects.filter(company=OuterRef("pk")))) & unreferenced_filter(Company, OPERATOR_OWN_RELATIONS)
 
 
 def get_active_company_from_session(request: HttpRequest) -> Company | None:

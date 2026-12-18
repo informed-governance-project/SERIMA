@@ -4,6 +4,8 @@ from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin import SimpleListFilter
+from django.contrib.admin.options import IS_POPUP_VAR
+from django.contrib.admin.templatetags.admin_urls import add_preserved_filters
 from django.contrib.auth.models import Group
 from django.contrib.sites.models import Site
 from django.core.exceptions import ObjectDoesNotExist
@@ -47,6 +49,7 @@ from .forms import (
 )
 from .formset import CompanyUserInlineFormset
 from .helpers import (
+    deletable_operator_filter,
     delete_file_and_parents,
     generate_display_methods,
     get_active_company_from_session,
@@ -57,6 +60,7 @@ from .helpers import (
     regulator_user_visible_users,
     render_to_string_multi_languages,
     set_creator,
+    unused_account_filter,
     user_in_group,
 )
 from .mixins import ShowReminderForTranslationsMixin
@@ -348,6 +352,13 @@ class CompanyUserInline(TabularInline):
     verbose_name = _("Contact for company")
     verbose_name_plural = _("Contacts for company")
     extra = 0
+    # Removing a row unlinks the account, it does not delete it: shown instead of Unfold's "Delete"
+    # (theme: unfold/helpers/edit_inline/inline_delete*.html). The signals of the link say what follows.
+    unlink_title = _("Remove this account from the operator")
+    unlink_message = _(
+        "This account will be removed from the operator when you save. It is not deleted; "
+        "it is deactivated if it belongs to no other operator."
+    )
     formset = CompanyUserInlineFormset  # define formset for the clean function
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
@@ -589,6 +600,11 @@ class CompanyAdmin(ModelAdmin):
         return form
 
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        if change and super().has_delete_permission(request, obj) and not self.is_deletable(obj):
+            context["delete_unavailable_message"] = _(
+                "This operator cannot be deleted: it still has accounts or data on the platform. "
+                "Delete its unused accounts first; an operator with data is kept."
+            )
         if change and user_in_group(request.user, "RegulatorUser") and "sectors" in context["adminform"].form.fields:
             context["sector_removal_message"] = _(
                 "%(operator)s will no longer be in any of your sectors. Once saved, the operator and its users leave "
@@ -606,27 +622,13 @@ class CompanyAdmin(ModelAdmin):
             return redirect(reverse("admin:governanceplatform_company_changelist"))
         return super().response_change(request, obj)
 
-    # we don't delete company with users
-    def delete_queryset(self, request, queryset):
-        annotated = queryset.annotate(_user_count=Count("user"))
-        if annotated.filter(_user_count__gt=0).exists():
-            messages.add_message(
-                request,
-                messages.WARNING,
-                "Some companies haven't been deleted because they contain users",
-            )
-        annotated.filter(_user_count=0).delete()
+    def is_deletable(self, obj: Company) -> bool:
+        return Company.objects.filter(pk=obj.pk).filter(deletable_operator_filter()).exists()
 
-    def delete_model(self, request, obj):
-        if obj.user_set.count() > 0:
-            messages.set_level(request, messages.WARNING)
-            messages.add_message(
-                request,
-                messages.WARNING,
-                "The company has user attached and can't be deleted",
-            )
-        else:
-            obj.delete()
+    # Deleting an operator orphans its incidents and declarations and deletes its reporting data:
+    # only one with no account and no data, typically created by mistake (#954).
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and (obj is None or self.is_deletable(obj))
 
     def save_formset(self, request, form, formset, change):
         def send_suggestion_email(context, email_list):
@@ -715,6 +717,8 @@ class userRegulatorInline(StackedInline):
     extra = 0
     min_num = 1
     collapsible = True
+    unlink_title = _("Remove this account from the regulator")
+    unlink_message = _("This account will be removed from the regulator when you save. It is not deleted, but deactivated.")
 
     filter_horizontal = [
         "sectors",
@@ -1213,8 +1217,15 @@ class UserAdmin(ModelAdmin):
         if change and "email" in context["adminform"].form.fields:
             context["email_change_confirm"] = True
 
+        if change and self.deletes_only_if_unused(request, obj) and super().has_delete_permission(request, obj) and not self.is_unused(obj):
+            context["delete_unavailable_message"] = _(
+                "This account cannot be deleted: it has been used or holds data on the platform. "
+                "Turn off Active instead, which keeps its data."
+            )
+
         if is_operator_admin and obj is not None:
             context["delete_confirm_message"] = _("Removing %(user)s will unlink the account from your company.") % {"user": obj.email}
+            context["delete_button_label"] = _("Remove from operator")
 
             if self.is_awaiting_approval(request, obj):
                 # Reused rather than restated, so the prompt cannot drift from the changelist buttons.
@@ -1605,8 +1616,29 @@ class UserAdmin(ModelAdmin):
             return True
         return super().has_change_permission(request, obj)
 
+    def deletes_only_if_unused(self, request, obj) -> bool:
+        """
+        A regulator deletes an operator or incident-user account for good, with whatever points to it lost
+        or orphaned: only one never used, typically created by mistake (#954). Delete is not offered for the
+        others: turning off Active keeps them with their data.
+        """
+        user = request.user
+        return (
+            obj is not None
+            and (user_in_group(user, "RegulatorAdmin") or user_in_group(user, "RegulatorUser"))
+            and not (is_user_regulator(obj) or user_in_group(obj, "PlatformAdmin"))
+        )
+
+    def is_unused(self, obj: User) -> bool:
+        return User.objects.filter(pk=obj.pk).filter(unused_account_filter()).exists()
+
     def has_delete_permission(self, request, obj=None):
         if self.is_awaiting_approval(request, obj):
+            return False
+        if self.deletes_only_if_unused(request, obj):
+            return self.is_unused(obj) and super().has_delete_permission(request, obj)
+        # The accounts of a regulator are the regulator administrator's to deactivate.
+        if obj is not None and user_in_group(request.user, "RegulatorUser"):
             return False
         if obj:
             if (
@@ -1723,8 +1755,6 @@ class UserAdmin(ModelAdmin):
         transaction.on_commit(send_emails)
 
     # OperatorAdmin (remove the link with the company)
-    # override delete to don't delete RegulatorAdmin RegulatorUser
-    # PlatformAdmin (put them inactive)
     def delete_model(self, request, obj):
         if user_in_group(request.user, "OperatorAdmin"):
             company_in_use = get_active_company_from_session(request)
@@ -1733,11 +1763,28 @@ class UserAdmin(ModelAdmin):
                 self.log_change(request, obj, "Removed from the operator.")
                 return
 
-        if user_in_group(obj, "PlatformAdmin") or is_user_regulator(obj):
+        # A platform or regulator account that has been used keeps its history: it is deactivated. One never
+        # used, typically created by mistake, has none to keep (#954).
+        if (user_in_group(obj, "PlatformAdmin") or is_user_regulator(obj)) and not self.is_unused(obj):
             obj.is_active = False
             obj.save()
+            self.log_change(request, obj, "Deactivated instead of deleted.")
         else:
             obj.delete()
+
+    def response_delete(self, request, obj_display, obj_id):
+        # delete_model keeps some accounts: Django's "deleted successfully" would then be false.
+        if IS_POPUP_VAR in request.POST or not User.objects.filter(pk=obj_id).exists():
+            return super().response_delete(request, obj_display, obj_id)
+
+        if user_in_group(request.user, "OperatorAdmin"):
+            message = _("%(user)s has been removed from your operator. The account itself is kept.")
+        else:
+            message = _("%(user)s has been deactivated, not deleted: an account that has been used is kept with its history.")
+        self.message_user(request, message % {"user": obj_display}, messages.WARNING)
+        changelist_url = reverse("admin:governanceplatform_user_changelist", current_app=self.admin_site.name)
+        filters = {"preserved_filters": self.get_preserved_filters(request), "opts": self.opts}
+        return redirect(add_preserved_filters(filters, changelist_url))
 
     def has_export_permission(self, request):
         return self.has_view_permission(request)
@@ -1869,6 +1916,8 @@ class ObserverUserInline(TabularInline):
     verbose_name = _("Observer user")
     verbose_name_plural = _("Observer users")
     extra = 0
+    unlink_title = _("Remove this account from the observer")
+    unlink_message = _("This account will be removed from the observer when you save. It is not deleted.")
     min_num = 0
 
     def get_queryset(self, request):

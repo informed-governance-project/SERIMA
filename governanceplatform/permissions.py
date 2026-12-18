@@ -75,7 +75,7 @@ GROUP_PERMISSIONS = {
         "logstandardanswer": ["view"],
     },
     "RegulatorUser": {
-        "user": ["add", "view"],
+        "user": ["add", "view", "delete"],
         "companyuser": ["add", "view", "change", "delete"],
         "company": ["add", "view", "change"],
         "observationrecommendation": ["add", "view", "change", "delete"],
