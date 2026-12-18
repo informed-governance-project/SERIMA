@@ -21,6 +21,12 @@ On the **Confirmation** tab, select **Passed** or **Revision required** and add 
 The dashboard shows the latest submitted version of each procedure. Use **More options** (the three-dot icon) and then **Version control**
 to read older submissions and their regulator feedback. When a new version is submitted, any earlier version
 can be opened from this history in read-only mode.
+
+Use **More options** > **Access Log** to see your regulator’s activity across the submitted versions
+of a procedure, including reads, downloads, decisions and register changes. The log hides applicant
+activity. **Date** shows when the action took place and **Version submitted at** identifies the submission.
+A download of the full history has a dash in that column.
+
 On the dashboard, **Export**, in the Self-registration menu bar, opens a window where you choose the **Regulation**,
 the **Status** of the procedures to include (all are selected at first) and the **File format**, Excel (``.xlsx``)
 or CSV (``.csv``), and click **Export** to download it. The file lists each procedure of that regulation with one of

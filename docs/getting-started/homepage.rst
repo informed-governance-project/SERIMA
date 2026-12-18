@@ -66,6 +66,12 @@ The new draft keeps the procedure reference and starts with the latest submitted
 You can have one draft per procedure. **Version control**, in the **More options** menu (the three-dot icon), opens a dialog listing past
 submissions. Open a version to read its answers and regulator feedback. **Close** returns to the dashboard.
 
+Open **More options** > **Access Log** on a procedure to see actions across its versions.
+You see the activity of the confirmed operator, or only your own actions for a procedure filed without
+a linked operator. Regulator activity is hidden. **Date** shows when the action took place.
+**Version submitted at** shows the submission date for that version. A dash marks an action on a
+draft or a download of the full history.
+
 Operators and regulators can select **Download PDF report** on a dashboard row to download all
 submissions for that reference, newest first. The report includes the answers, decision, feedback
 and any deregistration requests or decisions for each version. Drafts are excluded, even when the

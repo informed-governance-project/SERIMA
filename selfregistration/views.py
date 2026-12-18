@@ -45,6 +45,7 @@ from .access_control import (
     registrable_version,
     registrable_versions,
     regulator_submissions,
+    visible_procedure_logs,
     visible_procedure_versions,
 )
 from .dashboard import ALLOWED_SORT_FIELDS, STATUS_APPEARANCES, STATUS_GROUPS, STATUS_LEGEND
@@ -59,7 +60,7 @@ from .forms import (
     RegisterPopulationForm,
 )
 from .globals import COMPANY_CHOICE_SESSION_KEY, CONFIRM_COMPANY_PARAMETER, REGISTER_PAGE, REGISTER_SESSION_KEY
-from .helpers import creation_salt, export_response, initial_procedure_draft, page_responses, procedure_regulations
+from .helpers import create_entry_log, creation_salt, export_response, initial_procedure_draft, page_responses, procedure_regulations
 from .models import Deregistration, ProcedureQuestionResponse, ProcedureTemplateAnswer, RegisterEntry, RegisterValue
 from .register import (
     DATE_COLUMNS,
@@ -282,7 +283,11 @@ def save_register(request: HttpRequest, public_id: UUID) -> HttpResponse:
         form = RegisterPopulationForm(rows, request.POST)
         if not form.is_valid():
             return render_procedure_review(request, answer, register_form=form)
+        edited = any(form.cleaned_data[row.name] != row.value for row in rows)
         save_to_register(answer, rows, form.cleaned_data, user)
+        if edited:
+            create_entry_log(user, answer, "EDIT REGISTER DATA")
+        create_entry_log(user, answer, "UPDATE REGISTER" if entry else "REGISTER")
     messages.success(request, _("The procedure was saved to the register."))
     return redirect(f"{reverse('selfregistration_snapshot', args=[answer.public_id])}?step=confirmation")
 
@@ -413,16 +418,19 @@ def new_procedure(request: HttpRequest) -> HttpResponse:
                 error = _("Select a regulation and one of its procedures.")
             else:
                 # The form token supplies the record ID so retrying the same POST doesn't create another draft.
-                answer, _created = ProcedureTemplateAnswer.objects.get_or_create(
-                    public_id=public_id,
-                    company=company,
-                    defaults={
-                        "procedure_template": selected,
-                        "created_by": user,
-                        "creator_name": (user.get_full_name() or user.email)[:255],
-                        "company_name": company.name if company else "",
-                    },
-                )
+                with transaction.atomic():
+                    answer, created = ProcedureTemplateAnswer.objects.get_or_create(
+                        public_id=public_id,
+                        company=company,
+                        defaults={
+                            "procedure_template": selected,
+                            "created_by": user,
+                            "creator_name": (user.get_full_name() or user.email)[:255],
+                            "company_name": company.name if company else "",
+                        },
+                    )
+                    if created:
+                        create_entry_log(user, answer, "CREATE")
                 return redirect("selfregistration_procedure", public_id=answer.public_id)
     return render(
         request,
@@ -462,6 +470,7 @@ def new_version(request: HttpRequest, public_id: UUID) -> HttpResponse:
                 creator_name=(user.get_full_name() or user.email)[:255],
                 company_name=company.name if company else "",
             )
+            create_entry_log(user, draft, "CREATE")
     return redirect("selfregistration_procedure", public_id=draft.public_id)
 
 
@@ -479,6 +488,7 @@ def delete_procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
             return redirect("selfregistration")
         # Earlier versions are all submitted, so dropping an empty draft never loses anything the group relies on.
         if answer.status == ProcedureTemplateAnswer.Status.UNSUBMITTED and not answer.question_responses.exists():
+            create_entry_log(request.user, answer, "DELETE")
             answer.delete()
     return redirect("selfregistration")
 
@@ -520,6 +530,8 @@ def handle_deregistration(
             form.save()
             answer.status = dialog.new_status
             answer.save(update_fields=["status", "last_update"])
+            action = "REQUEST DEREGISTRATION" if dialog.initiator == Deregistration.Initiator.OPERATOR else "DEREGISTER"
+            create_entry_log(user, answer, action)
         messages.success(request, dialog.success_message)
         return redirect(dialog.return_url)
     return render(
@@ -581,6 +593,16 @@ def deregister_operator(request: HttpRequest, public_id: UUID) -> HttpResponse:
 
 
 @login_required
+@otp_required
+@check_user_is_correct
+@require_safe
+@never_cache
+def access_log(request: HttpRequest, public_id: UUID) -> HttpResponse:
+    answer = get_object_or_404(visible_procedure_versions(request), public_id=public_id)
+    return render(request, "modals/sr_access_log.html", {"answer": answer, "log": visible_procedure_logs(request.user, answer)})
+
+
+@login_required
 @check_user_is_correct
 @require_safe
 @never_cache
@@ -628,7 +650,7 @@ def procedure_pdf(request: HttpRequest, public_id: UUID, include_history: bool) 
         "selfregistration",
         generate_selfregistration_pdf_task,
         (ids, version, translation.get_language()),
-        {"answer_ids": ids, "filename": f"{answer.reference}_{suffix}.pdf"},
+        {"answer_ids": ids, "include_history": include_history, "filename": f"{answer.reference}_{suffix}.pdf"},
     )
 
 
@@ -644,15 +666,18 @@ def selfregistration_pdf_download(request: HttpRequest, task_id: UUID) -> FileRe
     ids = pending["answer_ids"]
     try:
         visible = visible_procedure_versions(request).filter(pk__in=ids).exclude(status=ProcedureTemplateAnswer.Status.UNSUBMITTED)
-        if visible.count() != len(ids):
+        answers = list(visible.only("company_id", "procedure_template_id", "reference_group", "submission_date"))
+        if len(answers) != len(ids):
             raise Http404
     except Http404:
         discard_pdf(key)
         raise
     try:
-        return serve_pdf(key, pending["filename"])
+        response = serve_pdf(key, pending["filename"])
     except FileNotFoundError as exc:
         raise Http404 from exc
+    create_entry_log(request.user, answers[0], "DOWNLOAD HISTORY" if pending["include_history"] else "DOWNLOAD")
+    return response
 
 
 @login_required
@@ -694,6 +719,9 @@ def render_procedure_review(
                 "rows": [(row, form[row.name]) for row in rows],
                 "saved": entry is not None and entry.answer_id == answer.pk,
             }
+    if request.method == "GET" and ("step" not in request.GET or request.session.get("sr_open_version") != str(answer.public_id)):
+        create_entry_log(user, answer, "READ")
+        request.session["sr_open_version"] = str(answer.public_id)
     return render(
         request,
         "selfregistration/procedure_version.html",
@@ -746,6 +774,10 @@ def review_procedure(request: HttpRequest, user: User, public_id: UUID) -> HttpR
                 last_update=timezone.now(),
             ):
                 raise Http404
+            status = decision.cleaned_data["review_status"].replace("_", " ")
+            create_entry_log(user, answer, f"REVIEW STATUS: {status}")
+            if decision.cleaned_data["review_comment"]:
+                create_entry_log(user, answer, "COMMENT")
         return redirect("selfregistration")
 
     return render_procedure_review(request, answer, decision)
@@ -782,6 +814,8 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
         action = request.POST.get("action", "")
     else:
         draft = initial_procedure_draft(answer, pages)
+        if request.method == "GET":
+            create_entry_log(user, answer, "READ")
 
     def saved_form(page_index: int) -> ProcedurePageForm:
         key = str(page_index)
@@ -874,6 +908,8 @@ def procedure(request: HttpRequest, public_id: UUID) -> HttpResponse:
                                 last_update=submitted_at,
                             )
                             if submitted:
+                                answer.submission_date = submitted_at
+                                create_entry_log(user, answer, "SUBMIT")
                                 creator_name = (user.get_full_name() or user.email)[:255]
                                 ProcedureQuestionResponse.objects.bulk_create(
                                     [

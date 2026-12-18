@@ -14,10 +14,16 @@ from governanceplatform.helpers import get_active_company_from_session, is_user_
 from .access_control import SUBMISSION_ORDER
 from .forms import ConfirmCompanyForm, ProcedurePageForm
 from .globals import CONFIRM_COMPANY_PARAMETER
-from .models import ProcedureQuestionResponse, ProcedureTemplate, ProcedureTemplateAnswer, ProcedureTemplateQuestionPlacement
+from .models import (
+    LogProcedureAnswer,
+    ProcedureQuestionResponse,
+    ProcedureTemplate,
+    ProcedureTemplateAnswer,
+    ProcedureTemplateQuestionPlacement,
+)
 
 if TYPE_CHECKING:
-    from governanceplatform.models import Company
+    from governanceplatform.models import Company, User
 
     from .models import PageInTemplate
 
@@ -111,3 +117,23 @@ def export_response(prefix: str, title: str, table: list[list[str]], file_format
         response = HttpResponse(workbook.getvalue(), content_type=XLSX_CONTENT_TYPE)
     response["Content-Disposition"] = content_disposition_header(as_attachment=True, filename=filename)
     return response
+
+
+def create_entry_log(user: User, answer: ProcedureTemplateAnswer, action: str) -> None:
+    regulator = answer.procedure_template.regulator if user.is_regulator() else None
+    company = None if regulator else answer.company
+    roles = ("RegulatorAdmin", "RegulatorUser") if regulator else ("OperatorAdmin", "OperatorUser", "IncidentUser")
+    role = next(name for name in roles if user.in_group(name))
+    history = action == "DOWNLOAD HISTORY"
+    LogProcedureAnswer.objects.create(
+        user=user,
+        user_full_name=(user.get_full_name() or user.email)[:250],
+        role=role,
+        entity_name=str(regulator or company or ""),
+        company=company,
+        regulator=regulator,
+        procedure_answer=None if history else answer,
+        reference_group=answer.reference_group,
+        version_submitted_at=None if history else answer.submission_date,
+        action=action,
+    )

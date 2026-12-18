@@ -231,6 +231,11 @@ def test_required_page_answers_are_retained_and_summarized(wizard):
     assert client.get(confirmation.request["PATH_INFO"]).url == submitted.url
     assert answer.question_responses.count() == 2
     assert ProcedureTemplateAnswer.objects.get(pk=answer.pk).submission_date == answer.submission_date
+    assert list(answer.logs.values_list("action", "version_submitted_at")) == [
+        ("SUBMIT", answer.submission_date),
+        ("READ", None),
+        ("CREATE", None),
+    ]
 
 
 def test_step_bar_only_lets_the_operator_return_to_reached_steps(wizard):

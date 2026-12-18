@@ -206,6 +206,8 @@ def test_a_new_passed_version_keeps_corrections_only_for_unchanged_answers(regis
     entry = RegisterEntry.objects.get()
     assert entry.answer == second
     assert entry.first_registered_at == first_registered_at
+    assert list(first.logs.values_list("action", flat=True)) == ["REGISTER", "EDIT REGISTER DATA"]
+    assert list(second.logs.values_list("action", flat=True)) == ["UPDATE REGISTER", "READ"]
     assert RegisterValue.objects.get(column=register["columns"]["address"]).edited_at is None
 
 

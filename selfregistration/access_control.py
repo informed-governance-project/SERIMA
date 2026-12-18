@@ -13,7 +13,7 @@ from governanceplatform.helpers import get_active_company_from_session, is_user_
 from governanceplatform.models import Company, RegulatorUser, User
 
 from .globals import COMPANY_CHOICE_SESSION_KEY
-from .models import ProcedureTemplate, ProcedureTemplateAnswer
+from .models import LogProcedureAnswer, ProcedureTemplate, ProcedureTemplateAnswer
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -103,3 +103,14 @@ def deregistrable_version(scope: QuerySet[ProcedureTemplateAnswer], answer: Proc
         return False
     latest = scope.filter(reference_group=answer.reference_group).order_by(*APPLICANT_ORDER).first()
     return latest is not None and latest.pk == answer.pk
+
+
+def visible_procedure_logs(user: User, answer: ProcedureTemplateAnswer) -> QuerySet[LogProcedureAnswer]:
+    """Restrict an already authorised procedure to the actor's side at the time of each event."""
+    logs = LogProcedureAnswer.objects.filter(reference_group=answer.reference_group)
+    if is_user_regulator(user):
+        return logs.filter(regulator_id=answer.procedure_template.regulator_id)
+    logs = logs.filter(regulator__isnull=True, role__in=["OperatorAdmin", "OperatorUser", "IncidentUser"])
+    if answer.company_id is None:
+        return logs.filter(company__isnull=True, user=user)
+    return logs.filter(company_id=answer.company_id)

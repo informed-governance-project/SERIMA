@@ -583,3 +583,29 @@ class RegisterValue(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["entry", "column"], name="sr_register_value_per_column")]
+
+
+class LogProcedureAnswer(models.Model):
+    """Keep the actor and submission date as they were when the action took place."""
+
+    user = models.ForeignKey("governanceplatform.User", on_delete=models.SET_NULL, null=True, verbose_name=_("User"))
+    timestamp = models.DateTimeField(default=timezone.now, verbose_name=_("Timestamp"))
+    user_full_name = models.CharField(max_length=250, verbose_name=_("Full username"))
+    role = models.CharField(max_length=250, verbose_name=_("Role"))
+    entity_name = models.CharField(max_length=250, verbose_name=_("Entity name"))
+    procedure_answer = models.ForeignKey(
+        ProcedureTemplateAnswer, on_delete=models.SET_NULL, related_name="logs", null=True, verbose_name=_("Procedure answer")
+    )
+    reference_group = models.UUIDField(editable=False, verbose_name=_("Reference group"))
+    version_submitted_at = models.DateTimeField(null=True, blank=True, verbose_name=_("Version submitted at"))
+    action = models.CharField(max_length=250, verbose_name=_("Action performed"))
+    company = models.ForeignKey("governanceplatform.Company", on_delete=models.SET_NULL, null=True, blank=True, verbose_name=_("Company"))
+    regulator = models.ForeignKey(
+        "governanceplatform.Regulator", on_delete=models.SET_NULL, null=True, blank=True, verbose_name=_("Regulator")
+    )
+
+    class Meta:
+        verbose_name = _("Procedure access log")
+        verbose_name_plural = _("Procedure access logs")
+        ordering = ["-timestamp", "-pk"]
+        indexes = [models.Index(fields=["reference_group", "-timestamp"], name="sr_log_group_timestamp_idx")]

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Self-registration now has a per-procedure **Access Log**. Applicants and regulators each see their own side’s activity across versions.
+
 - Operators and regulators can download a PDF of a Self-registration procedure’s submission history from the dashboard or a single submission from **Version control**.
 
 - Self-registration questionnaires can include a repeatable group inside another repeatable group, with separate minimum and maximum counts for each parent entry.

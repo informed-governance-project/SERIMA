@@ -11,6 +11,7 @@ urlpatterns = [
     path("procedures/<uuid:public_id>/", views.procedure, name="selfregistration_procedure"),
     path("procedures/<uuid:public_id>/delete/", views.delete_procedure, name="selfregistration_delete_procedure"),
     path("procedures/<uuid:public_id>/new-version/", views.new_version, name="selfregistration_new_version"),
+    path("procedures/<uuid:public_id>/access-log/", views.access_log, name="selfregistration_access_log"),
     path("procedures/<uuid:public_id>/versions/", views.procedure_versions, name="selfregistration_versions"),
     path("procedures/<uuid:public_id>/deregistration/", views.request_deregistration, name="selfregistration_request_deregistration"),
     path("procedures/<uuid:public_id>/deregister/", views.deregister_operator, name="selfregistration_deregister_operator"),

@@ -112,6 +112,7 @@ def test_submitted_request_is_saved_and_awaits_the_regulator(operator_client):
     assert response.url == reverse("selfregistration")
     passed.refresh_from_db()
     assert passed.status == Status.DEREGISTRATION_REQUESTED
+    assert passed.logs.get().action == "REQUEST DEREGISTRATION"
     saved = Deregistration.objects.get(procedure_answer=passed)
     assert (saved.reason, saved.justification) == ("Transfer to a group entity", "Our numbering resources moved to another group entity.")
     assert saved.effective_date == timezone.localdate() + timedelta(days=30)
@@ -267,6 +268,7 @@ def test_regulator_user_deregisters_as_an_administrator_does(regulator, otp_clie
     assert client.post(deregister_url(passed), valid_request()).status_code == 302
     passed.refresh_from_db()
     assert passed.status == Status.DEREGISTERED
+    assert passed.logs.get().action == "DEREGISTER"
 
 
 def test_regulator_dialog_names_the_operator_and_confirms_with_deregister(regulator, otp_client):
@@ -295,6 +297,7 @@ def test_regulator_deregisters_the_operator_at_once(regulator, otp_client):
     assert response.url == reverse("selfregistration_register_data")
     passed.refresh_from_db()
     assert passed.status == Status.DEREGISTERED
+    assert passed.logs.get().action == "DEREGISTER"
     saved = Deregistration.objects.get(procedure_answer=passed)
     assert (saved.initiated_by, saved.created_by) == (Deregistration.Initiator.REGULATOR, regulator["admin"])
     assert [str(message) for message in get_messages(response.wsgi_request)] == ["The operator has been deregistered."]
@@ -373,3 +376,4 @@ def test_deregistration_from_the_dashboard_returns_to_it(regulator, otp_client):
     assert response.url == reverse("selfregistration")
     passed.refresh_from_db()
     assert passed.status == Status.DEREGISTERED
+    assert passed.logs.get().action == "DEREGISTER"

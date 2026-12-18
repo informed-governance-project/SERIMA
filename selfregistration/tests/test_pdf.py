@@ -10,6 +10,7 @@ from weasyprint import HTML
 from governanceplatform.async_pdf import get_pdf_file_path
 from selfregistration.models import (
     Deregistration,
+    LogProcedureAnswer,
     ProcedureTemplateAnswer,
     ProcedureTemplatePage,
     ProcedureTemplateQuestion,
@@ -95,6 +96,10 @@ def test_pdf_contents_and_one_time_download(dossier, world, otp_client, history)
     assert b"".join(response.streaming_content).startswith(b"%PDF")
     assert not Path(get_pdf_file_path(task["task_id"])).exists()
     assert client.get(task["download_url"]).status_code == 404
+    log = LogProcedureAnswer.objects.get()
+    assert log.reference_group == first.reference_group
+    assert log.action == ("DOWNLOAD HISTORY" if history else "DOWNLOAD")
+    assert log.version_submitted_at == (None if history else second.submission_date)
 
 
 def test_regulator_pdf_status_checks_interactive_worker(dossier, world, otp_client):
