@@ -4,7 +4,8 @@ import pytest
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.urls import reverse
-from unfold.admin import BaseInlineMixin, ModelAdmin
+from unfold.admin import ModelAdmin
+from unfold.admin.base import BaseInlineMixin
 from unfold.sites import UnfoldAdminSite
 from unfold.widgets import UnfoldAdminSelectWidget
 
