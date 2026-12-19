@@ -930,8 +930,7 @@ def get_forms_list(
             is_new_incident_workflow,
         )
 
-        for _ in categories:
-            category_tree.append(QuestionForm)
+        category_tree.extend([QuestionForm] * len(categories))
 
         if workflow.is_impact_needed:
             regulation_sector_has_impacts = Impact.objects.filter(
