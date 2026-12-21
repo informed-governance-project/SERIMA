@@ -165,9 +165,9 @@ A module must be **Active**. Access is then checked in two steps, in this order:
    - Security objectives: RegulatorAdmin, RegulatorUser, OperatorAdmin, OperatorUser.
    - Reporting: RegulatorAdmin, RegulatorUser.
    - Self-registration: RegulatorAdmin, RegulatorUser, OperatorAdmin, OperatorUser, IncidentUser, ObserverAdmin,
-     ObserverUser. Self-registration does not yet have pages for IncidentUser and the observer roles,
-     which get a "not found" error: choose only RegulatorAdmin, RegulatorUser, OperatorAdmin and OperatorUser for now.
-     RegulatorUser accounts can only read the register.
+     ObserverUser. IncidentUser accounts can file individual applications without a linked operator.
+     Observer roles have no Self-registration dashboard.
+     Both regulator roles can :ref:`review submissions and manage register entries <sr-regulator-dashboard>`.
 
    Any other role is refused when you save, with the message *These roles cannot access this functionality*.
 
@@ -177,8 +177,8 @@ A module must be **Active**. Access is then checked in two steps, in this order:
 
 To enable Self-registration, add a functionality of type **Self-registration** and select
 the roles that need it. For **RegulatorAdmin** and **RegulatorUser**, also assign it to the relevant regulators.
-The module menu opens the regulator dashboard for regulator administrators, the register for regulator users,
-and the operator dashboard for operators.
+The module menu opens the regulator dashboard for both regulator roles and the operator dashboard for operators.
+Only regulator administrators can configure :doc:`/administration/regulator-admin/self-registration`.
 
 If a role is not chosen, the regulator setting is not checked: the module stays hidden from the menu
 and its pages return a "not found" error. A new functionality has no role chosen, so nobody can use it

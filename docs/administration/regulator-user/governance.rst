@@ -180,11 +180,10 @@ You can reset the two-factor authentication of the operator and incident user ac
 button or the **Reset 2FA** action, as described in :ref:`platform-users`. You cannot reset it for regulator accounts,
 nor for your own: use **Account security** in the menu under your name, at the top right of the console.
 
-Self-registration register
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+Self-registration
+~~~~~~~~~~~~~~~~~
 
-When the platform administrator enables **Self-registration** for your role and regulator, you use it as a regulator
-administrator does, on every procedure of your regulator whatever its sectors: the dashboard, reviewing procedures,
-**Register data**, saving to the register, exports and deregistering operators all work as described in
-:doc:`/administration/regulator-admin/governance`. Only the procedure templates and register configurations in the
-administration console stay with regulator administrators.
+When the module is enabled for your role and regulator, you can review submissions across all
+your regulator's sectors, save entries to the register, export data and deregister operators.
+See :ref:`sr-regulator-dashboard` for the steps. Regulator administrators configure the
+questionnaires, register columns, emails and reminders.

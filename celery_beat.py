@@ -9,6 +9,11 @@ app = Celery("governanceplatform")
 app.config_from_object("django.conf:settings", namespace="CELERY")
 
 app.conf.beat_schedule = {
+    # Stagger SR sends with the incident reminders scheduled on the hour.
+    "selfregistration_reminders": {
+        "task": "selfregistration.tasks.process_procedure_reminders",
+        "schedule": crontab(minute=10),
+    },
     "email_reminder": {
         "task": "email_reminder",
         "schedule": crontab(minute=0),  # every hour

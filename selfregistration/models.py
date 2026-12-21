@@ -94,7 +94,9 @@ class ProcedureTemplateAnswer(models.Model):
     status = models.CharField(max_length=24, choices=Status, default=Status.UNSUBMITTED)
     creation_date = models.DateTimeField(auto_now_add=True)
     submission_date = models.DateTimeField(null=True, blank=True, db_index=True, verbose_name=_("Submission date"))
-    revision_deadline = models.DateField(null=True, blank=True, verbose_name=_("Revision deadline"))
+    # Freeze the deadline at approval so later edits to the submission cannot extend its validity.
+    next_update_deadline = models.DateField(null=True, blank=True, db_index=True, verbose_name=_("Next update deadline"))
+    revision_deadline = models.DateField(null=True, blank=True, db_index=True, verbose_name=_("Revision deadline"))
     review_comment = models.TextField(blank=True, verbose_name=_("Review comment"))
     last_update = models.DateTimeField(auto_now=True)
     created_by = models.ForeignKey("governanceplatform.User", on_delete=models.SET_NULL, null=True)
@@ -103,6 +105,10 @@ class ProcedureTemplateAnswer(models.Model):
 
     def __str__(self) -> str:
         return self.reference
+
+    @property
+    def dashboard_label(self) -> str:
+        return str(self.Status(getattr(self, "dashboard_status", self.status)).label)
 
     def lock_group(self) -> None:
         type(self).objects.select_for_update().get(public_id=self.reference_group)
@@ -609,3 +615,81 @@ class LogProcedureAnswer(models.Model):
         verbose_name_plural = _("Procedure access logs")
         ordering = ["-timestamp", "-pk"]
         indexes = [models.Index(fields=["reference_group", "-timestamp"], name="sr_log_group_timestamp_idx")]
+
+
+class SelfRegistrationEmail(TranslatableModel):
+    regulator = models.ForeignKey("governanceplatform.Regulator", on_delete=models.PROTECT)
+    name = models.CharField(max_length=255, verbose_name=_("Name"))
+    translations = TranslatedFields(
+        subject=models.CharField(max_length=255, verbose_name=_("Subject")),
+        content=models.TextField(verbose_name=_("Content")),
+    )
+
+    class Meta:
+        verbose_name = _("Email")
+        verbose_name_plural = _("Emails")
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ProcedureReminder(models.Model):
+    class Event(models.TextChoices):
+        PERIODIC_UPDATE = "PERIODIC_UPDATE", _("Periodic update")
+        REVISION = "REVISION", _("Revision")
+
+    procedure_template = models.ForeignKey(ProcedureTemplate, related_name="reminders", on_delete=models.CASCADE)
+    trigger_event = models.CharField(max_length=20, choices=Event, default=Event.PERIODIC_UPDATE, verbose_name=_("Deadline"))
+    days_before = models.PositiveIntegerField(verbose_name=_("Days before"))
+    email = models.ForeignKey(SelfRegistrationEmail, on_delete=models.PROTECT, verbose_name=_("Email"))
+    notify_operator_admin = models.BooleanField(default=True, verbose_name=_("Operator admins"))
+    notify_operator_user = models.BooleanField(default=True, verbose_name=_("Operator users"))
+    notify_regulator_admin = models.BooleanField(default=True, verbose_name=_("Regulator admins"))
+    notify_regulator_user = models.BooleanField(default=True, verbose_name=_("Regulator users"))
+    active = models.BooleanField(default=True, verbose_name=_("Active"))
+    # A newly configured threshold must not trigger a backlog of historical emails.
+    configured_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("Reminder")
+        verbose_name_plural = _("Reminders")
+        ordering = ["trigger_event", "-days_before"]
+        constraints = [
+            models.UniqueConstraint(fields=["procedure_template", "trigger_event", "days_before"], name="sr_unique_reminder_threshold"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_trigger_event_display()} (-{self.days_before})"
+
+    def clean(self) -> None:
+        super().clean()
+        if not any((self.notify_operator_admin, self.notify_operator_user, self.notify_regulator_admin, self.notify_regulator_user)):
+            raise ValidationError(_("Select at least one recipient role."))
+        if self.procedure_template_id:
+            if self.email_id and self.email.regulator_id != self.procedure_template.regulator_id:
+                raise ValidationError({"email": _("Select an email from the procedure's regulator.")})
+            if self.active and self.trigger_event == self.Event.PERIODIC_UPDATE and not self.procedure_template.periodic_update:
+                raise ValidationError(_("Set a positive update period before enabling periodic reminders."))
+
+
+class ReminderDelivery(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Pending")
+        SENT = "sent", _("Sent")
+        FAILED = "failed", _("Failed")
+
+    # Keep the delivery history when an administrator removes a reminder.
+    reminder = models.ForeignKey(ProcedureReminder, on_delete=models.SET_NULL, null=True)
+    procedure_answer = models.ForeignKey(ProcedureTemplateAnswer, on_delete=models.CASCADE)
+    recipient = models.ForeignKey("governanceplatform.User", on_delete=models.SET_NULL, null=True)
+    deadline = models.DateField()
+    status = models.CharField(max_length=10, choices=Status, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True)
+    attempts = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            # A changed deadline starts a new delivery cycle. Concurrent workers share one row for the same cycle.
+            models.UniqueConstraint(fields=["reminder", "procedure_answer", "recipient", "deadline"], name="sr_unique_reminder_delivery"),
+        ]

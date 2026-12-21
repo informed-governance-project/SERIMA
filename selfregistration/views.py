@@ -48,7 +48,7 @@ from .access_control import (
     visible_procedure_logs,
     visible_procedure_versions,
 )
-from .dashboard import ALLOWED_SORT_FIELDS, STATUS_APPEARANCES, STATUS_GROUPS, STATUS_LEGEND
+from .dashboard import ALLOWED_SORT_FIELDS, STATUS_APPEARANCES, STATUS_GROUPS, STATUS_LEGEND, with_dashboard_status
 from .filters import ProcedureAnswerFilter, RegisterEntryFilter
 from .forms import (
     ConfirmCompanyForm,
@@ -243,7 +243,9 @@ def dashboard_export(request: HttpRequest) -> HttpResponse:
     # One row per procedure: its latest submitted version, as on the dashboard.
     latest_version = submissions.filter(reference_group=OuterRef("reference_group")).order_by(*SUBMISSION_ORDER).values("pk")[:1]
     answers = (
-        submissions.filter(pk=Subquery(latest_version), procedure_template__regulation=regulation, status__in=form.cleaned_data["statuses"])
+        # Apply the dashboard rules before filtering so an overdue approval appears in the same group in the export.
+        with_dashboard_status(submissions.filter(pk=Subquery(latest_version), procedure_template__regulation=regulation))
+        .filter(dashboard_status__in=form.cleaned_data["statuses"])
         .select_related("company")
         .order_by(*SUBMISSION_ORDER)
     )
@@ -251,7 +253,7 @@ def dashboard_export(request: HttpRequest) -> HttpResponse:
         [_("Status"), _("Creation date"), _("Operator"), _("Regulation"), _("Reference")],
         *(
             [
-                answer.get_status_display(),
+                answer.dashboard_label,
                 format_export_datetime(answer.creation_date),
                 answer.company_name or (answer.company.name if answer.company else ""),
                 str(regulation),
@@ -318,7 +320,7 @@ def render_dashboard(
     answer_filter, filter_params = bind_applicable_filters(
         partial(
             ProcedureAnswerFilter,
-            queryset=scoped_answers.filter(pk=Subquery(latest_version)),
+            queryset=with_dashboard_status(scoped_answers.filter(pk=Subquery(latest_version)), scoped_answers if applicant else None),
             scoped_answers=scoped_answers,
             applicant=applicant,
             company=company,
@@ -350,15 +352,15 @@ def render_dashboard(
     else:
         answers = answers.select_related("company")
         group_counts: Counter[str] = Counter()
-        status_counts = answers.order_by().values("status").annotate(total=Count("pk", distinct=True))
+        status_counts = answers.order_by().values("dashboard_status").annotate(total=Count("pk", distinct=True))
         for row in status_counts:
-            tone, _icon = STATUS_APPEARANCES.get(row["status"], ("", ""))
+            tone, _icon = STATUS_APPEARANCES.get(row["dashboard_status"], ("", ""))
             group_counts[tone] += row["total"]
         # A status group narrows the filtered list after the counts are taken, so every group's count stays visible.
         selected_group = filter_params.get("group", "")
         if selected_group:
             answers = answers.filter(
-                status__in=[status for status, appearance in STATUS_APPEARANCES.items() if appearance[0] == selected_group]
+                dashboard_status__in=[status for status, appearance in STATUS_APPEARANCES.items() if appearance[0] == selected_group]
             )
         dashboard_options = {
             "status_groups": [(key, label, group_counts[key]) for key, label in STATUS_GROUPS],
@@ -373,7 +375,7 @@ def render_dashboard(
         template_name,
         {
             "answers": page,
-            "answer_rows": [(answer, *STATUS_APPEARANCES.get(answer.status, ("", ""))) for answer in page],
+            "answer_rows": [(answer, *STATUS_APPEARANCES.get(answer.dashboard_status, ("", ""))) for answer in page],
             "filter": answer_filter,
             "is_filtered": any(key not in ("page", "per_page", "group") for key in filter_params),
             "sort_field": sort_field,
@@ -767,11 +769,16 @@ def review_procedure(request: HttpRequest, user: User, public_id: UUID) -> HttpR
     if decision.is_valid():
         with transaction.atomic():
             answer.lock_group()
+            # Use the local approval time so a period of whole days keeps the same calendar offset across daylight saving changes.
+            reviewed_at = timezone.now()
+            period = answer.procedure_template.periodic_update
+            passed = decision.cleaned_data["review_status"] == ProcedureTemplateAnswer.Status.PASSED
             if not pending.update(
+                next_update_deadline=(timezone.localtime(reviewed_at) + period).date() if passed and period else None,
                 status=decision.cleaned_data["review_status"],
                 revision_deadline=decision.cleaned_data["revision_deadline"],
                 review_comment=decision.cleaned_data["review_comment"],
-                last_update=timezone.now(),
+                last_update=reviewed_at,
             ):
                 raise Http404
             status = decision.cleaned_data["review_status"].replace("_", " ")

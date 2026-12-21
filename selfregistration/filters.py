@@ -26,7 +26,11 @@ class ProcedureAnswerFilter(django_filters.FilterSet):
         method="filter_submission_date", label=_("Last submission date"), widget=forms.DateInput(attrs={"type": "date"})
     )
     status = django_filters.MultipleChoiceFilter(
-        choices=ProcedureTemplateAnswer.Status.choices, widget=DropdownCheckboxSelectMultiple(), label=_("Status")
+        # An approved registration can appear under Update required or Update overdue on the dashboard.
+        field_name="dashboard_status",
+        choices=ProcedureTemplateAnswer.Status.choices,
+        widget=DropdownCheckboxSelectMultiple(),
+        label=_("Status"),
     )
     sector = django_filters.ChoiceFilter(field_name="procedure_template__sectors__acronym", label=_("Sector"), empty_label=_("All sectors"))
     regulator = django_filters.ChoiceFilter(method="filter_regulator", label=_("Regulator"), empty_label=_("All regulators"))

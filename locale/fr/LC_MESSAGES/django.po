@@ -3378,3 +3378,60 @@ msgstr "Délai de mise à jour dépassé"
 
 msgid "Update required"
 msgstr "Mise à jour requise"
+
+msgid "Procedure"
+msgstr "Procédure"
+
+msgid "Next update deadline"
+msgstr "Échéance de la prochaine mise à jour"
+
+msgid "Manage reminders"
+msgstr "Gérer les rappels"
+
+msgid "Reminders"
+msgstr "Rappels"
+
+msgid "Reminder"
+msgstr "Rappel"
+
+msgid "Periodic update"
+msgstr "Mise à jour périodique"
+
+msgid "Revision"
+msgstr "Révision"
+
+msgid "Days before"
+msgstr "Jours avant l’échéance"
+
+msgid "Days remaining"
+msgstr "Jours restants"
+
+msgid "Operator admins"
+msgstr "Administrateurs de l’opérateur"
+
+msgid "Operator users"
+msgstr "Utilisateurs de l’opérateur"
+
+msgid "Regulator admins"
+msgstr "Administrateurs du régulateur"
+
+msgid "Select at least one recipient role."
+msgstr "Sélectionnez au moins un rôle destinataire."
+
+msgid "Select an email from the procedure's regulator."
+msgstr "Choisissez un e-mail du régulateur de la procédure."
+
+msgid "Set a positive update period before enabling periodic reminders."
+msgstr "Définissez une période de mise à jour positive avant d’activer les rappels périodiques."
+
+msgid "Disable periodic reminders before clearing the update period."
+msgstr "Désactivez les rappels périodiques avant de supprimer la période de mise à jour."
+
+msgid "Reviewed OK, updated data required"
+msgstr "Enregistrement validé, mise à jour requise"
+
+msgid "The registration is due for an update."
+msgstr "L’enregistrement doit être mis à jour."
+
+msgid "Enter days and time, e.g. 365 00:00:00 for 365 days from approval."
+msgstr "Indiquez les jours et l’heure, par exemple 365 00:00:00 pour 365 jours à compter de la validation."

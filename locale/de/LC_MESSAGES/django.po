@@ -3384,3 +3384,60 @@ msgstr "Aktualisierung überfällig"
 
 msgid "Update required"
 msgstr "Aktualisierung erforderlich"
+
+msgid "Procedure"
+msgstr "Verfahren"
+
+msgid "Next update deadline"
+msgstr "Frist für die nächste Aktualisierung"
+
+msgid "Manage reminders"
+msgstr "Erinnerungen verwalten"
+
+msgid "Reminders"
+msgstr "Erinnerungen"
+
+msgid "Reminder"
+msgstr "Erinnerung"
+
+msgid "Periodic update"
+msgstr "Regelmäßige Aktualisierung"
+
+msgid "Revision"
+msgstr "Überarbeitung"
+
+msgid "Days before"
+msgstr "Tage vor Fristablauf"
+
+msgid "Days remaining"
+msgstr "Verbleibende Tage"
+
+msgid "Operator admins"
+msgstr "Administratoren des Betreibers"
+
+msgid "Operator users"
+msgstr "Benutzer des Betreibers"
+
+msgid "Regulator admins"
+msgstr "Administratoren der Regulierungsbehörde"
+
+msgid "Select at least one recipient role."
+msgstr "Wählen Sie mindestens eine Empfängerrolle aus."
+
+msgid "Select an email from the procedure's regulator."
+msgstr "Wählen Sie eine E-Mail der zuständigen Regulierungsbehörde aus."
+
+msgid "Set a positive update period before enabling periodic reminders."
+msgstr "Legen Sie vor der Aktivierung regelmäßiger Erinnerungen ein positives Aktualisierungsintervall fest."
+
+msgid "Disable periodic reminders before clearing the update period."
+msgstr "Deaktivieren Sie die regelmäßigen Erinnerungen, bevor Sie das Aktualisierungsintervall löschen."
+
+msgid "Reviewed OK, updated data required"
+msgstr "Geprüft und genehmigt, Aktualisierung erforderlich"
+
+msgid "The registration is due for an update."
+msgstr "Die Registrierung muss aktualisiert werden."
+
+msgid "Enter days and time, e.g. 365 00:00:00 for 365 days from approval."
+msgstr "Geben Sie Tage und Uhrzeit ein, z. B. 365 00:00:00 für 365 Tage ab der Genehmigung."

@@ -26,6 +26,7 @@ EXPECTED_QUEUES = {
     # Scheduled jobs and cleanups.
     "clean_incident_user": "celery",
     "email_reminder": "celery",
+    "selfregistration.tasks.process_procedure_reminders": "celery",
     "incident_cleaning": "celery",
     "log_cleaning": "celery",
     "so_declarations_cleaning": "celery",

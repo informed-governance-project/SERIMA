@@ -3353,3 +3353,60 @@ msgstr "Bijwerking te laat"
 
 msgid "Update required"
 msgstr "Bijwerking vereist"
+
+msgid "Procedure"
+msgstr "Procedure"
+
+msgid "Next update deadline"
+msgstr "Deadline voor de volgende bijwerking"
+
+msgid "Manage reminders"
+msgstr "Herinneringen beheren"
+
+msgid "Reminders"
+msgstr "Herinneringen"
+
+msgid "Reminder"
+msgstr "Herinnering"
+
+msgid "Periodic update"
+msgstr "Periodieke bijwerking"
+
+msgid "Revision"
+msgstr "Herziening"
+
+msgid "Days before"
+msgstr "Dagen voor de deadline"
+
+msgid "Days remaining"
+msgstr "Resterende dagen"
+
+msgid "Operator admins"
+msgstr "Beheerders van de operator"
+
+msgid "Operator users"
+msgstr "Gebruikers van de operator"
+
+msgid "Regulator admins"
+msgstr "Beheerders van de toezichthouder"
+
+msgid "Select at least one recipient role."
+msgstr "Selecteer minstens één ontvangersrol."
+
+msgid "Select an email from the procedure's regulator."
+msgstr "Kies een e-mail van de toezichthouder van de procedure."
+
+msgid "Set a positive update period before enabling periodic reminders."
+msgstr "Stel een positieve bijwerkingsperiode in voordat u periodieke herinneringen inschakelt."
+
+msgid "Disable periodic reminders before clearing the update period."
+msgstr "Schakel periodieke herinneringen uit voordat u de bijwerkingsperiode verwijdert."
+
+msgid "Reviewed OK, updated data required"
+msgstr "Goedgekeurd, bijgewerkte gegevens vereist"
+
+msgid "The registration is due for an update."
+msgstr "De registratie moet worden bijgewerkt."
+
+msgid "Enter days and time, e.g. 365 00:00:00 for 365 days from approval."
+msgstr "Voer dagen en tijd in, bijvoorbeeld 365 00:00:00 voor 365 dagen vanaf de goedkeuring."

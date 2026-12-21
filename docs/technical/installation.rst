@@ -260,6 +260,11 @@ Celery beat triggers these tasks (times in the ``TIME_ZONE`` of ``config.py``):
    * - ``email_reminder``
      - Every hour
      - Sends the reminders configured on the incident workflows.
+   * - ``selfregistration.tasks.process_procedure_reminders``
+     - Every hour at minute 10
+     - Sends due self-registration update and revision reminders. Migration 0011
+       restores periodic deadlines only for registrations with a recorded approval
+       event and a positive period. Review older approvals without logs separately.
    * - ``workflow_update_status``
      - Every hour
      - For ongoing incidents, sends the workflow's "report status changed" email when an unsubmitted report

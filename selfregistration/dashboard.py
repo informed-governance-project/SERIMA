@@ -1,6 +1,10 @@
+from django.db.models import Case, CharField, DateField, ExpressionWrapper, F, OuterRef, QuerySet, Subquery, Value, When
+from django.db.models.functions import Coalesce
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from .models import ProcedureTemplateAnswer
+from .access_control import SUBMISSION_ORDER
+from .models import ProcedureReminder, ProcedureTemplateAnswer
 
 Status = ProcedureTemplateAnswer.Status
 
@@ -50,8 +54,8 @@ STATUS_LEGEND = (
     (
         "update",
         _("Orange · Update requested"),
-        _("Reviewed OK, regulator asks for updated data"),
-        ((Status.UPDATE_REQUIRED, "ico-update-required", _("The regulator requests an update of a submitted registration.")),),
+        _("Reviewed OK, updated data required"),
+        ((Status.UPDATE_REQUIRED, "ico-update-required", _("The registration is due for an update.")),),
     ),
 )
 
@@ -62,7 +66,7 @@ STATUS_APPEARANCES: dict[str, tuple[str, str]] = {
 # The keys are the dashboard's sortable columns; last_update is the default order and has no column.
 ALLOWED_SORT_FIELDS: dict[str, dict[str, str]] = {
     "last_update": {"field": "last_update", "type": "datetime"},
-    "status": {"field": "status", "type": "string"},
+    "status": {"field": "dashboard_status", "type": "string"},
     "creation_date": {"field": "creation_date", "type": "datetime"},
     "operator": {"field": "company_name", "type": "string"},
     "procedure": {"field": "procedure_template__translations__name", "type": "string"},
@@ -79,3 +83,39 @@ STATUS_GROUPS = (
     ("update", _("Update")),
     ("passed", _("Up to date")),
 )
+
+
+def with_dashboard_status(answers: QuerySet, scope: QuerySet | None = None) -> QuerySet:
+    """Keep the review decision intact, even when the next update is due."""
+    today = timezone.localdate()
+    # The largest lead time triggers the first alert, even if the email worker has not run yet.
+    thresholds = ProcedureReminder.objects.filter(
+        procedure_template_id=OuterRef("procedure_template_id"), active=True, trigger_event=ProcedureReminder.Event.PERIODIC_UPDATE
+    ).order_by("-days_before")
+    # PostgreSQL date - integer is a date, including across daylight saving changes.
+    first_alert = ExpressionWrapper(F("next_update_deadline") - Subquery(thresholds.values("days_before")[:1]), output_field=DateField())
+    # An overdue deadline takes precedence over any reminder and still applies when all reminders are disabled.
+    alert = Case(
+        When(status=Status.PASSED, next_update_deadline__lt=today, then=Value(Status.UPDATE_OVERDUE)),
+        When(status=Status.PASSED, first_alert__lte=today, then=Value(Status.UPDATE_REQUIRED)),
+        When(status=Status.REVISION_REQUIRED, revision_deadline__lt=today, then=Value(Status.REVISION_OVERDUE)),
+        When(status=Status.REVISION_REQUIRED, then=F("status")),
+        output_field=CharField(),
+    )
+    deadline = Case(
+        When(status=Status.PASSED, then=F("next_update_deadline")),
+        When(status=Status.REVISION_REQUIRED, then=F("revision_deadline")),
+    )
+    if scope is not None:
+        # A newer draft is visible only to the applicant and does not discharge the previous obligation.
+        latest = (
+            scope.filter(reference_group=OuterRef("reference_group"))
+            .exclude(status=Status.UNSUBMITTED)
+            .order_by(*SUBMISSION_ORDER)
+            .alias(first_alert=first_alert)
+            .annotate(alert=alert, deadline=deadline)
+        )
+        alert = Case(When(status=Status.UNSUBMITTED, then=Subquery(latest.values("alert")[:1])), default=alert)
+        deadline = Case(When(status=Status.UNSUBMITTED, then=Subquery(latest.values("deadline")[:1])), default=deadline)
+    # Only the displayed status changes. Register and deregistration actions still rely on the stored review decision.
+    return answers.alias(first_alert=first_alert).annotate(dashboard_status=Coalesce(alert, "status"), deadline=deadline)

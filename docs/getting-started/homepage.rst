@@ -44,6 +44,19 @@ The trash icon opens a confirmation dialog for an unsubmitted procedure with no 
 including the draft of a new version of a submitted procedure. Select **Delete** to confirm or
 **Cancel** to keep the draft. Deleting a new version's draft keeps the submitted versions.
 
+.. _sr-dashboard-reminders:
+
+.. note::
+
+   When an approved registration needs a periodic update, the dashboard shows the
+   deadline and turns orange (**Update required**) at the first reminder. After
+   the deadline it turns red (**Update overdue**). For corrections, **Revision required**
+   becomes **Revision overdue** after the date set by the regulator. Depending on your
+   role and the configured schedule, you may also receive an email.
+
+   Starting a draft keeps the alert visible. Submit the new version to stop reminders
+   for the previous one. Approval starts a new update period.
+
 The procedure's pages appear in the step menu after **Procedure information**. Use **Previous**, **Next**
 or a link to a step you have already reached to review or change your answers. Each data page checks
 its required fields before you can continue. Each repeating group shows how many entries have an answer

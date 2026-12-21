@@ -24,10 +24,13 @@ from unfold.widgets import UnfoldAdminRelatedFieldWrapperWidget
 from governanceplatform.admin import CustomTranslatableAdmin, CustomTranslatableTabularInline, admin_site
 from governanceplatform.forms import CustomTranslatableAdminForm
 from governanceplatform.helpers import user_in_group
+from governanceplatform.mixins import EmailPlaceholdersMixin
 from governanceplatform.models import Regulator, RegulatorUser, User
 
+from .email import SR_EMAIL_PLACEHOLDERS
 from .models import (
     PageInTemplate,
+    ProcedureReminder,
     ProcedureTemplate,
     ProcedureTemplateChoice,
     ProcedureTemplateConditionalQuestion,
@@ -37,15 +40,17 @@ from .models import (
     ProcedureTemplateQuestionPlacement,
     RegisterColumn,
     RegisterConfiguration,
+    SelfRegistrationEmail,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from typing import Any
+    from uuid import UUID
 
     from django.contrib.admin.options import InlineModelAdmin
     from django.db.models import Field, ForeignKey, Model, QuerySet
-    from django.http import HttpRequest
+    from django.http import HttpRequest, HttpResponse
 
 
 def administered_regulators(request: HttpRequest) -> QuerySet:
@@ -150,6 +155,13 @@ class ProcedureTemplateAdminForm(CustomTranslatableAdminForm):
         regulation = data.get("regulation")
         if regulator and regulation and not regulation.regulators.filter(pk=regulator.pk).exists():
             self.add_error("regulation", _("Select a regulation assigned to this regulator."))
+        # The schedule has its own form, so editing the questionnaire would otherwise bypass reminder validation.
+        if (
+            self.instance.pk
+            and not data.get("periodic_update")
+            and self.instance.reminders.filter(active=True, trigger_event=ProcedureReminder.Event.PERIODIC_UPDATE).exists()
+        ):
+            self.add_error("periodic_update", _("Disable periodic reminders before clearing the update period."))
         return data
 
 
@@ -319,6 +331,68 @@ class ProcedurePageInline(StackedInline):
         return field
 
 
+@admin.register(SelfRegistrationEmail, site=admin_site)
+class SelfRegistrationEmailAdmin(EmailPlaceholdersMixin, ProcedureConfigurationAdmin[SelfRegistrationEmail], CustomTranslatableAdmin):
+    form = CustomTranslatableAdminForm
+    regulator_field = "regulator_id"
+    relation_scopes = {"regulator": "pk"}
+    fixed_fields = ("regulator",)
+    list_display = ("name", "regulator")
+    email_placeholders = SR_EMAIL_PLACEHOLDERS
+    fieldsets = ((None, {"fields": ("regulator", "name", "subject")}), (_("Content"), {"fields": ("content",)}))
+
+    def has_configuration_permission(self, request: HttpRequest, action: str) -> bool:
+        # Email templates follow the same permissions as the questionnaires that use them.
+        return request.user.has_perm(f"selfregistration.{action}_proceduretemplate")
+
+    def has_view_permission(self, request: HttpRequest, obj=None) -> bool:
+        return self.has_sr_access(request) and self.has_configuration_permission(request, "view")
+
+
+class ReminderInline(TabularInline):
+    model = ProcedureReminder
+    extra = 0
+
+    def has_change_permission(self, request: HttpRequest, obj=None) -> bool:
+        return request.user.has_perm("selfregistration.change_proceduretemplate")
+
+    # Adding or removing a reminder edits the schedule of an existing procedure.
+    has_view_permission = has_add_permission = has_delete_permission = has_change_permission
+
+    def formfield_for_foreignkey(self, db_field: ForeignKey, request: HttpRequest, **kwargs):
+        if db_field.name == "email":
+            kwargs["queryset"] = SelfRegistrationEmail.objects.filter(regulator_id__in=questionnaire_regulators(request))
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+class ReminderEditor(ProcedureConfigurationAdmin[ProcedureTemplate]):
+    """Separate change form with no writable parent fields or questionnaire inlines."""
+
+    regulator_field = "regulator_id"
+    inlines = [ReminderInline]
+
+    def get_fieldsets(self, request: HttpRequest, obj=None):
+        return []
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+    def save_model(self, request, obj, form, change) -> None:
+        # Even saving an unchanged template would change its edition timestamp.
+        pass
+
+    def edit(self, request: HttpRequest, reference: UUID) -> HttpResponse:
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        template = get_object_or_404(self.get_queryset(request), reference=reference)
+        # An administrator may manage several regulators. Only emails owned by this edition’s regulator are eligible.
+        request._sr_questionnaire_regulator_id = template.regulator_id  # type: ignore[attr-defined]
+        return self.change_view(request, str(template.pk), extra_context={"title": _("Reminders"), "show_save_and_continue": False})
+
+
 @admin.register(ProcedureTemplate, site=admin_site)
 class ProcedureTemplateAdmin(ProcedureConfigurationAdmin[ProcedureTemplate], CustomTranslatableAdmin):
     """Edit dated drafts and manage their publication lifecycle."""
@@ -328,7 +402,7 @@ class ProcedureTemplateAdmin(ProcedureConfigurationAdmin[ProcedureTemplate], Cus
     relation_scopes = {"regulator": "pk", "regulation": "regulators__pk"}
     fixed_fields = ("regulator", "regulation", "creation_date", "last_update")
     add_readonly_fields = ("state", "published_at")
-    list_display = ("name", "regulator", "regulation", "state", "last_update", "creation_date", "active")
+    list_display = ("name", "regulator", "regulation", "state", "last_update", "creation_date", "active", "edit_reminders")
     list_select_related = ("regulator", "regulation")
     list_filter = ("state", "active", "public_registry_enabled", "signature_required")
     filter_horizontal = ("sectors",)
@@ -338,6 +412,22 @@ class ProcedureTemplateAdmin(ProcedureConfigurationAdmin[ProcedureTemplate], Cus
 
     class Media:
         js = ["js/selfregistration/page_related.js"]
+
+    def formfield_for_dbfield(self, db_field: Field, request: HttpRequest, **kwargs: Any) -> forms.Field | None:
+        if db_field.name == "periodic_update":
+            kwargs["help_text"] = _("Enter days and time, e.g. 365 00:00:00 for 365 days from approval.")
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+    def get_urls(self):
+        # Keep the schedule editable after publication without granting write access to the questionnaire.
+        editor = ReminderEditor(ProcedureTemplate, self.admin_site)
+        return [
+            path("<uuid:reference>/reminders/", self.admin_site.admin_view(editor.edit), name="selfregistration_reminders")
+        ] + super().get_urls()
+
+    @admin.display(description=_("Reminders"))
+    def edit_reminders(self, obj: ProcedureTemplate):
+        return format_html('<a href="{}">{}</a>', reverse("admin:selfregistration_reminders", args=[obj.reference]), _("Manage reminders"))
 
     @admin.action(description=_("Publish procedure"), permissions=["change"])
     def publish_procedure(self, request: HttpRequest, queryset: QuerySet[ProcedureTemplate]) -> None:
@@ -378,6 +468,8 @@ class ProcedureTemplateAdmin(ProcedureConfigurationAdmin[ProcedureTemplate], Cus
 
     def get_readonly_fields(self, request: HttpRequest, obj: ProcedureTemplate | None = None) -> tuple[str, ...]:
         fields = super().get_readonly_fields(request, obj)
+        if obj:
+            fields = (*fields, "edit_reminders")
         if obj and self.is_editable(obj) and request.user.has_perm("selfregistration.add_proceduretemplateconditionalquestion"):
             return (*fields, "add_conditional_rule")
         return fields
