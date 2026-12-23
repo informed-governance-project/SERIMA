@@ -26,6 +26,7 @@ from governanceplatform.forms import CustomTranslatableAdminForm
 from governanceplatform.helpers import user_in_group
 from governanceplatform.mixins import EmailPlaceholdersMixin
 from governanceplatform.models import Regulator, RegulatorUser, User
+from governanceplatform.widgets import MultilineSelectWidget
 
 from .email import SR_EMAIL_PLACEHOLDERS
 from .models import (
@@ -611,6 +612,29 @@ class ProcedureTemplateQuestionGroupAdmin(ProcedureConfigurationAdmin[ProcedureT
         super().save_model(request, obj, form, change)
 
 
+class PlacementSelect(MultilineSelectWidget):
+    """Keep the full native label and expose its parts for the searchable picker."""
+
+    @staticmethod
+    def placement_option(item: ProcedureTemplateQuestionPlacement) -> dict[str, str]:
+        page = item.containing_page
+        location = [str(page)] if page else []
+        if (group := item.group_placement) and group.parent_group_id:
+            location.append(str(group.parent_group))
+        if item.parent_group:
+            location.append(str(item.parent_group))
+        title = str(item)
+        return {"label": " / ".join([*location, title]), "title": title, "path": " › ".join(location)}
+
+    def create_option(self, name, value, label, *args, **kwargs):
+        option = super().create_option(name, value, label, *args, **kwargs)
+        if value:
+            parts = self.placement_option(value.instance)
+            option["label"] = parts["label"]
+            option["attrs"].update({"data-title": parts["title"], "data-path": parts["path"]})
+        return option
+
+
 @admin.register(ProcedureTemplateConditionalQuestion, site=admin_site)
 class ProcedureTemplateConditionalQuestionAdmin(ProcedureConfigurationAdmin[ProcedureTemplateConditionalQuestion]):
     """Configure the answer that reveals a question or group on the same page."""
@@ -653,15 +677,12 @@ class ProcedureTemplateConditionalQuestionAdmin(ProcedureConfigurationAdmin[Proc
             )
         return None
 
-    @staticmethod
-    def placement_label(item: ProcedureTemplateQuestionPlacement) -> str:
-        page = item.containing_page
-        location = [str(page)] if page else []
-        if (group := item.group_placement) and group.parent_group_id:
-            location.append(str(group.parent_group))
-        if item.parent_group:
-            location.append(str(item.parent_group))
-        return " / ".join([*location, str(item)])
+    def formfield_for_foreignkey(self, db_field: ForeignKey, request: HttpRequest, **kwargs):
+        if db_field.name in ("target", "trigger_question"):
+            kwargs["widget"] = PlacementSelect
+        elif db_field.name == "trigger_choice":
+            kwargs["widget"] = MultilineSelectWidget
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def option_querysets(self, request: HttpRequest, selected: Mapping[str, object]):
         versions = (
@@ -730,8 +751,6 @@ class ProcedureTemplateConditionalQuestionAdmin(ProcedureConfigurationAdmin[Proc
             selected = request.GET
         for name, queryset in self.option_querysets(request, selected).items():
             form.base_fields[name].queryset = queryset
-        for name in ("target", "trigger_question"):
-            form.base_fields[name].label_from_instance = self.placement_label
         form.base_fields["trigger_question"].error_messages["invalid_choice"] = _(
             "Select an eligible trigger question on the same page as the conditional item."
         )
@@ -755,8 +774,9 @@ class ProcedureTemplateConditionalQuestionAdmin(ProcedureConfigurationAdmin[Proc
         if field not in self.fields[1:] or not (self.has_add_permission(request) or self.has_change_permission(request)):
             raise Http404
         queryset = self.option_querysets(request, request.GET)[field]
-        label = str if field == "trigger_choice" else self.placement_label
-        return JsonResponse({"options": [{"id": item.pk, "label": label(item)} for item in queryset]})
+        if field == "trigger_choice":
+            return JsonResponse({"options": [{"id": item.pk, "label": str(item)} for item in queryset]})
+        return JsonResponse({"options": [{"id": item.pk, **PlacementSelect.placement_option(item)} for item in queryset]})
 
 
 class ProcedureTemplateChoicesFormSet(TranslatableBaseInlineFormSet):

@@ -121,6 +121,10 @@ on the same page.
    visible, use **Delete rule** for each rule targeting it, confirm, then clear
    **Conditional display** on the address in the draft.
 
+All three lists support text search. To distinguish similar questions, search
+for a page or group name in the path shown below each question. On a phone,
+the list opens full screen. Select an option to return to the form.
+
 A conditional item stays hidden until at least one of its rules matches.
 A rule can reveal a question or a group. Its trigger must be an unconditional
 single- or multiple-choice question, with or without comments. Each choice of a

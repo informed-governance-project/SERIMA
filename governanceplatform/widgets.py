@@ -1,5 +1,6 @@
+from django.utils.translation import gettext_lazy as _
 from import_export import widgets
-from unfold.widgets import UnfoldAdminColorInputWidget
+from unfold.widgets import UnfoldAdminColorInputWidget, UnfoldAdminSelect2Widget
 
 from .settings import LANGUAGES
 
@@ -51,3 +52,14 @@ class ColorPickerWidget(UnfoldAdminColorInputWidget):
     """Unfold's colour picker, made to work in an inline (see the template)."""
 
     template_name = "widgets/color_picker.html"
+
+
+class MultilineSelectWidget(UnfoldAdminSelect2Widget):
+    """Search long labels in Unfold. Options can provide data-title and data-path for a two-level display."""
+
+    def __init__(self, attrs=None, choices=()):
+        super().__init__({"data-multiline": "", "data-cancel": _("Cancel"), **(attrs or {})}, choices)
+
+    class Media:
+        css = {"screen": ("css/admin_multiline_select.css",)}
+        js = ("js/admin_multiline_select.js",)

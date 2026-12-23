@@ -779,12 +779,18 @@ def test_sr_admin_saves_a_rule_for_a_group_on_the_trigger_page(sr_regulator_admi
     assert list(fields) == ["template_version", "target", "trigger_question", "trigger_choice"]
     assert list(fields["template_version"].queryset) == [version]
     assert set(fields["target"].queryset) == {target, other_target}
+    for field in ("target", "trigger_question", "trigger_choice"):
+        assert "data-multiline" in fields[field].widget.attrs
+    assert 'data-title="Contacts"' in response.content.decode()
+    assert f'data-path="{page}"' in response.content.decode()
     assert not fields["trigger_question"].queryset.exists()
 
     options_url = reverse("admin:selfregistration_conditional_options")
     path = {"template_version": version.pk, "target": target.pk}
     triggers = client.get(options_url, {**path, "field": "trigger_question"}).json()["options"]
     assert [option["id"] for option in triggers] == [trigger.pk]
+    assert triggers[0]["path"] == str(page)
+    assert triggers[0]["title"] == str(trigger)
     answers = client.get(options_url, {**path, "trigger_question": trigger.pk, "field": "trigger_choice"}).json()["options"]
     assert answers == [{"id": choice.pk, "label": "Yes"}]
 
